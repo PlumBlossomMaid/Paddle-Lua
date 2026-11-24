@@ -62,7 +62,7 @@ local opt = paddle.optimizer.SGD{ learning_rate = 0.01,
 | [paddle.optimizer](api/optimizer.html) | 优化器 |
 | [paddle.io](api/io.html) | Dataset / Sampler / DataLoader |
 | [paddle.autograd](api/autograd.html) | 自动微分 |
-| [paddle.vision.transforms](api/vision-transforms.html) | 图像变换 |
+| [paddle.vision.transforms](api/vision/transforms.html) | 图像变换 |
 
 ## 与 Python Paddle 的关系
 

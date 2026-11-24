@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CIFAR-10 图像分类 · paddle.lua</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="site">
+<a class="brand" href="../index.html">paddle<span class="dot">.lua</span></a>
+<span class="tagline">PaddlePaddle 的 Lua 前端 —— 无需 Python 运行时</span>
+</header>
+<div class="layout">
+<nav class="sidebar">
+<div class="group">指南</div>
+<a href="../index.html">paddle.lua</a>
+<a href="../install.html">安装</a>
+<div class="group">API 参考</div>
+<a href="../api/autograd.html">paddle.autograd</a>
+<a href="../api/index.html">API 参考</a>
+<a href="../api/insight.html">Insight7(numpy 替身)</a>
+<a href="../api/io.html">paddle.io</a>
+<a href="../api/jit.html">paddle.jit</a>
+<a href="../api/optimizer.html">paddle.optimizer</a>
+<a href="../api/tensor.html">paddle.Tensor</a>
+<a href="../api/top.html">paddle 顶层算子</a>
+<div class="group">paddle.nn</div>
+<a href="../api/nn/functional.html">paddle.nn.functional</a>
+<a href="../api/nn/index.html">paddle.nn</a>
+<div class="group">层类</div>
+<a href="../api/nn/layers/activation.html">paddle.nn.activation</a>
+<a href="../api/nn/layers/common.html">paddle.nn.common</a>
+<a href="../api/nn/layers/conv.html">paddle.nn.conv</a>
+<a href="../api/nn/layers/linear.html">paddle.nn.linear</a>
+<a href="../api/nn/layers/loss.html">paddle.nn.loss</a>
+<a href="../api/nn/layers/norm.html">paddle.nn.norm</a>
+<a href="../api/nn/layers/pooling.html">paddle.nn.pooling</a>
+<div class="group">utils</div>
+<a href="../api/utils/cpp_extension.html">paddle.utils.cpp_extension</a>
+<a href="../api/utils/download.html">paddle.utils.download</a>
+<div class="group">vision</div>
+<a href="../api/vision/models.html">paddle.vision.models</a>
+<a href="../api/vision/transforms.html">paddle.vision.transforms</a>
+<div class="group">datasets</div>
+<a href="../api/vision/datasets/cifar10.html">paddle.vision.datasets.cifar10</a>
+<a href="../api/vision/datasets/fashion_mnist.html">paddle.vision.datasets.fashion_mnist</a>
+<a href="../api/vision/datasets/index.html">paddle.vision.datasets</a>
+<a href="../api/vision/datasets/mnist.html">paddle.vision.datasets.mnist</a>
+<div class="group">教程</div>
+<a href="../tutorials/cifar10.html" class="active">CIFAR-10 图像分类</a>
+<a href="../tutorials/index.html">教程</a>
+<a href="../tutorials/mnist.html">MNIST 手写数字识别</a></nav>
+<main class="content">
+<h1 id="cifar-10-图像分类">CIFAR-10 图像分类</h1><blockquote><p>判据:ResNet18,10 epoch,测试集准确率 &gt; 78%(M2 3.4 验收;实测 0.7905)。
+完整脚本:仓库 <code>examples/cifar10.lua</code>。</p></blockquote><h2 id="数据与增强">数据与增强</h2><pre data-lang="lua"><code>local paddle = require &quot;paddle&quot;
+local vision = paddle.vision
+
+-- CIFAR-10 统计量(逐通道归一化)
+local MEAN = { 0.4914, 0.4822, 0.4465 }
+local STD  = { 0.2023, 0.1994, 0.2010 }
+
+local train_t = vision.transforms.Compose{
+  transforms = {
+    vision.transforms.RandomCrop{ size = 32, padding = 4 },
+    vision.transforms.RandomHorizontalFlip{},
+    vision.transforms.Normalize{
+      mean = { MEAN[1]*255, MEAN[2]*255, MEAN[3]*255 },
+      std  = { STD[1]*255,  STD[2]*255,  STD[3]*255  },
+      data_format = &quot;HWC&quot;,
+    },
+    vision.transforms.ToTensor{},   -- HWC uint8 → CHW f32 /255
+  },
+}
+
+local train_ds = vision.datasets.Cifar10{
+  data_file = CIFAR_TAR,            -- 本地归档,零网络
+  mode = &quot;train&quot;,
+  transform = train_t,
+}
+</code></pre><h2 id="模型">模型</h2><pre data-lang="lua"><code>local net = vision.models.resnet18{ num_classes = 10 }
+</code></pre><blockquote><p>📌 <code>resnet18/34/50</code> 的 <code>fc</code>(Linear)默认全零初始化,训练前需显式初始化
+(<code>examples/cifar10.lua</code> 用 no_grad 下 gaussian,同 MNIST 教程的做法)。</p></blockquote><h2 id="训练">训练</h2><pre data-lang="lua"><code>local criterion = paddle.nn.CrossEntropyLoss{}
+local opt = paddle.optimizer.Adam{
+  parameters = net:parameters(),
+  learning_rate = 0.001,
+}
+
+for epoch = 1, 10 do
+  for _, batch in train_loader:iter() do
+    local x, y = batch[1], batch[2]
+    local loss = criterion(net(x), y)
+    loss:backward()
+    opt:step()
+    opt:clear_grad()
+  end
+  -- 学习率手动衰减(调度器随后续批次落地)
+end
+</code></pre><p>要点与 MNIST 教程相同:表调用、1-based label、显式 GC。额外注意:</p><ul>
+<li><code>Normalize</code> 在 <code>ToTensor</code> <strong>之前</strong>时作用在 <code>uint8</code>(0-255)上,所以 mean/std 要乘 255(见上面代码)</li>
+<li><code>DataLoader</code> 用 <code>for _, batch in loader:iter()</code>(双返回值,只取第二个)</li>
+</ul></main>
+</div>
+<footer class="site">paddle.lua · 由 <code>tools/gen/gen_site.lua</code> 从 markdown 生成(纯 Lua,零依赖) · 源:<code>docs/web/src/</code></footer>
+</body>
+</html>

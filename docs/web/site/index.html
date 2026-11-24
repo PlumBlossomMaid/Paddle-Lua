@@ -21,10 +21,10 @@
 <a href="api/index.html">API 参考</a>
 <a href="api/insight.html">Insight7(numpy 替身)</a>
 <a href="api/io.html">paddle.io</a>
+<a href="api/jit.html">paddle.jit</a>
 <a href="api/optimizer.html">paddle.optimizer</a>
 <a href="api/tensor.html">paddle.Tensor</a>
 <a href="api/top.html">paddle 顶层算子</a>
-<a href="api/vision-transforms.html">paddle.vision.transforms</a>
 <div class="group">paddle.nn</div>
 <a href="api/nn/functional.html">paddle.nn.functional</a>
 <a href="api/nn/index.html">paddle.nn</a>
@@ -36,7 +36,19 @@
 <a href="api/nn/layers/loss.html">paddle.nn.loss</a>
 <a href="api/nn/layers/norm.html">paddle.nn.norm</a>
 <a href="api/nn/layers/pooling.html">paddle.nn.pooling</a>
+<div class="group">utils</div>
+<a href="api/utils/cpp_extension.html">paddle.utils.cpp_extension</a>
+<a href="api/utils/download.html">paddle.utils.download</a>
+<div class="group">vision</div>
+<a href="api/vision/models.html">paddle.vision.models</a>
+<a href="api/vision/transforms.html">paddle.vision.transforms</a>
+<div class="group">datasets</div>
+<a href="api/vision/datasets/cifar10.html">paddle.vision.datasets.cifar10</a>
+<a href="api/vision/datasets/fashion_mnist.html">paddle.vision.datasets.fashion_mnist</a>
+<a href="api/vision/datasets/index.html">paddle.vision.datasets</a>
+<a href="api/vision/datasets/mnist.html">paddle.vision.datasets.mnist</a>
 <div class="group">教程</div>
+<a href="tutorials/cifar10.html">CIFAR-10 图像分类</a>
 <a href="tutorials/index.html">教程</a>
 <a href="tutorials/mnist.html">MNIST 手写数字识别</a></nav>
 <main class="content">
@@ -70,7 +82,7 @@ local model = nn.Sequential()
 
 local opt = paddle.optimizer.SGD{ learning_rate = 0.01,
                                    parameters = model:parameters() }
-</code></pre><p>完整可运行示例见 <a href="tutorials/index.html">tutorials/</a>。</p><h2 id="api-文档">API 文档</h2><table><thead><tr><th>模块</th><th>说明</th></tr></thead><tbody><tr><td><a href="api/tensor.html">paddle.Tensor</a></td><td>张量类型:方法、属性、元方法</td></tr><tr><td><a href="api/top.html">paddle 顶层函数</a></td><td>创建/逻辑/数学/归约算子</td></tr><tr><td><a href="api/nn/index.html">paddle.nn</a></td><td>Layer 基类、容器与层类总览</td></tr><tr><td><a href="api/nn/functional.html">paddle.nn.functional</a></td><td>函数式接口</td></tr><tr><td><a href="api/optimizer.html">paddle.optimizer</a></td><td>优化器</td></tr><tr><td><a href="api/io.html">paddle.io</a></td><td>Dataset / Sampler / DataLoader</td></tr><tr><td><a href="api/autograd.html">paddle.autograd</a></td><td>自动微分</td></tr><tr><td><a href="api/vision-transforms.html">paddle.vision.transforms</a></td><td>图像变换</td></tr></tbody></table><h2 id="与-python-paddle-的关系">与 Python Paddle 的关系</h2><p>paddle.lua 是 Python Paddle API 的<strong>忠实迁移</strong>:API 名字、参数名、
+</code></pre><p>完整可运行示例见 <a href="tutorials/index.html">tutorials/</a>。</p><h2 id="api-文档">API 文档</h2><table><thead><tr><th>模块</th><th>说明</th></tr></thead><tbody><tr><td><a href="api/tensor.html">paddle.Tensor</a></td><td>张量类型:方法、属性、元方法</td></tr><tr><td><a href="api/top.html">paddle 顶层函数</a></td><td>创建/逻辑/数学/归约算子</td></tr><tr><td><a href="api/nn/index.html">paddle.nn</a></td><td>Layer 基类、容器与层类总览</td></tr><tr><td><a href="api/nn/functional.html">paddle.nn.functional</a></td><td>函数式接口</td></tr><tr><td><a href="api/optimizer.html">paddle.optimizer</a></td><td>优化器</td></tr><tr><td><a href="api/io.html">paddle.io</a></td><td>Dataset / Sampler / DataLoader</td></tr><tr><td><a href="api/autograd.html">paddle.autograd</a></td><td>自动微分</td></tr><tr><td><a href="api/vision/transforms.html">paddle.vision.transforms</a></td><td>图像变换</td></tr></tbody></table><h2 id="与-python-paddle-的关系">与 Python Paddle 的关系</h2><p>paddle.lua 是 Python Paddle API 的<strong>忠实迁移</strong>:API 名字、参数名、
 默认值与 Paddle 一致;numpy 的位置由 <a href="api/insight.html">Insight7</a> 承担。
 迁移标注与设计文档见仓库 <code>docs/migration/</code>。</p><hr><p>更多: <a href="install.html">安装</a> · <a href="tutorials/index.html">教程</a> · <a href="api/index.html">API 参考</a></p></main>
 </div>

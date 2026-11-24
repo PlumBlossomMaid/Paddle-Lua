@@ -233,6 +233,7 @@ local function scan_module(lua_path)
       local rv = body:find("M%[opname%]%s*=%s*rule%s*%(")
       local cob = body:find("Cls%.[%w_]+%s*=%s*rule%s*%{")
       local crv = body:find("Cls%.[%w_]+%s*=%s*rule%s*%(")
+      local rrb = body:find("return%s+rule%s*%{")
       if rob then
         local ob = body:find("{", rob)
         local cb = match_brace(body, ob)
@@ -250,6 +251,12 @@ local function scan_module(lua_path)
         local method = body:match("Cls%.([%w_]+)%s*=%s*rule", crv)
         local _, _, var = body:find("Cls%.[%w_]+%s*=%s*rule%s*%(([%w_]+)%)", crv)
         generators[fname] = { var = var, kind = "class", method = method or "_init" }
+      elseif rrb then
+        -- 模板 3: return rule { ... } —— 生成器返回 rule;
+        -- 调用点是 M.<name> = gen("name", ...)
+        local ob = body:find("{", rrb)
+        local cb = match_brace(body, ob)
+        generators[fname] = { table_text = body:sub(ob, cb), kind = "returnrule" }
       end
       gi = ename + 1
     else gi = mf + 1 end
@@ -295,7 +302,9 @@ local function scan_module(lua_path)
     else di = oe + 1 end
   end
 
-  -- 3b) generator 调用展开:<gen>("name"[, ...]) / local X = <gen>("X", ...)
+  -- 3b) generator 调用展开:
+  --   kind M/class: <gen>("name"[, ...]) / local X = <gen>("X", ...)
+  --   kind returnrule: M.<name> = <gen>("name", ...)(规则来自 return rule{...})
   for fname, tmpl in pairs(generators) do
     local tmpl_entries = nil
     if tmpl.table_text then
@@ -304,19 +313,32 @@ local function scan_module(lua_path)
       tmpl_entries = vars[tmpl.var]
     end
     if tmpl_entries then
-      local ci = 1
-      while true do
-        local call = src:find(fname .. '%s*%("%s*([%w_]+)"', ci)
-        if not call then break end
-        local _, ecall, gname = src:find(fname .. '%s*%("%s*([%w_]+)"', ci)
-        if ecall then
-          if tmpl.kind == "class" then
-            push(gname, tmpl.method or "_init", tmpl_entries)
-          else
-            push("M", gname, tmpl_entries)
-          end
-          ci = ecall + 1
-        else ci = call + 1 end
+      if tmpl.kind == "returnrule" then
+        local ci = 1
+        while true do
+          local s, e, aname = src:find(
+            "M%.([%w_]+)%s*=%s*" .. fname .. '%s*%("%s*([%w_]+)"', ci)
+          if not s then break end
+          if e then
+            push("M", aname, tmpl_entries)
+            ci = e + 1
+          else ci = s + 1 end
+        end
+      else
+        local ci = 1
+        while true do
+          local call = src:find(fname .. '%s*%("%s*([%w_]+)"', ci)
+          if not call then break end
+          local _, ecall, gname = src:find(fname .. '%s*%("%s*([%w_]+)"', ci)
+          if ecall then
+            if tmpl.kind == "class" then
+              push(gname, tmpl.method or "_init", tmpl_entries)
+            else
+              push("M", gname, tmpl_entries)
+            end
+            ci = ecall + 1
+          else ci = call + 1 end
+        end
       end
     end
   end
@@ -335,7 +357,11 @@ local function render_module(mod)
     "` 的 argrule schema 自动生成。**不要手改** —— 改 API 请改源码再重跑生成器。\n"
 
   if #mod.funcs == 0 then
-    out[#out + 1] = "_(本模块暂无 argrule 化的导出)_\n"
+    if mod.extra then
+      out[#out + 1] = mod.extra .. "\n"
+    else
+      out[#out + 1] = "_(本模块暂无 argrule 化的导出)_\n"
+    end
     return table.concat(out, "\n")
   end
 
@@ -394,24 +420,36 @@ local MODULES = {
   { file = "lua/paddle/nn/functional.lua",         out = "api/nn/functional.md",     title = "paddle.nn.functional" },
   { file = "lua/paddle/optimizer.lua",             out = "api/optimizer.md",         title = "paddle.optimizer" },
   { file = "lua/paddle/io.lua",                    out = "api/io.md",                title = "paddle.io" },
-  { file = "lua/paddle/vision/transforms/init.lua", out = "api/vision-transforms.md", title = "paddle.vision.transforms" },
-  { dir = "lua/paddle/nn/layers", out_dir = "api/nn/layers", title_prefix = "paddle.nn." },
+  { file = "lua/paddle/jit/init.lua",              out = "api/jit.md",                title = "paddle.jit" },
+  { file = "lua/paddle/utils/download.lua",        out = "api/utils/download.md",    title = "paddle.utils.download" },
+  { file = "lua/paddle/utils/cpp_extension.lua",   out = "api/utils/cpp_extension.md", title = "paddle.utils.cpp_extension" },
+  { file = "lua/paddle/vision/transforms/init.lua", out = "api/vision/transforms.md", title = "paddle.vision.transforms" },
+  { file = "lua/paddle/vision/models/resnet.lua",  out = "api/vision/models.md",     title = "paddle.vision.models" },
+  { dir = "lua/paddle/nn/layers",        out_dir = "api/nn/layers",        title_prefix = "paddle.nn." },
+  { dir = "lua/paddle/vision/datasets", out_dir = "api/vision/datasets",  title_prefix = "paddle.vision.datasets.",
+    -- 无独立 rule 的文件的手写说明(继承类/聚合文件)
+    extras = {
+      fashion_mnist = "FashionMNIST 继承 MNIST(仅覆写 URL/NAME/FILES,其余同 MNIST)——构造签名见 [MNIST](mnist.html)。",
+    } },
 }
 
--- 展开 dir 型模块为每文件一项
+-- 展开 dir 型模块为每文件一项(init.lua 聚合文件跳过)
 local function expand_modules(mods)
   local out = {}
   for _, m in ipairs(mods) do
     if m.file then
       out[#out + 1] = m
     else
-      local files = scan_dir(m.dir, function(p) return p:match("%.lua$") ~= nil end)
+      local files = scan_dir(m.dir, function(p)
+        return p:match("%.lua$") ~= nil and p:match("init%.lua$") == nil
+      end)
       for _, f in ipairs(files) do
         local base = f:match("([^/]+)%.lua$")
         out[#out + 1] = {
           file = m.dir .. "/" .. f,
           out = m.out_dir .. "/" .. base .. ".md",
           title = m.title_prefix .. base,
+          extra = m.extras and m.extras[base] or nil,
         }
       end
     end
@@ -424,7 +462,8 @@ local function build()
   for _, mod in ipairs(expand_modules(MODULES)) do
     local funcs = scan_module(mod.file)
     funcs = funcs or {}
-    local full = { file = mod.file, title = mod.title, out = mod.out, funcs = funcs }
+    local full = { file = mod.file, title = mod.title, out = mod.out,
+      funcs = funcs, extra = mod.extra }
     local md = render_module(full)
     local dst = SRC_WEB .. "/" .. mod.out
     local d = dst:match("^(.*)/[^/]+$")

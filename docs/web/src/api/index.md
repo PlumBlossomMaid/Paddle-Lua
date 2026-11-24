@@ -30,7 +30,9 @@ paddle.lua 的公开 API 与 Python PaddlePaddle 一一对应(命名铁律:忠�
 
 ## 视觉
 
-- [paddle.vision.transforms](vision-transforms.html) ⚙
+- [paddle.vision.transforms](vision/transforms.html) ⚙
+- [paddle.vision.datasets](vision/datasets/index.html)? 见 [MNIST](vision/datasets/mnist.html) ⚙ / [Cifar10](vision/datasets/cifar10.html) ⚙ / [FashionMNIST](vision/datasets/fashion_mnist.html) ⚙
+- [paddle.vision.models](vision/models.html) ⚙ —— resnet18 / 34 / 50
 
 ---
 
