@@ -18,11 +18,16 @@
 <a href="../install.html">安装</a>
 <div class="group">API 参考</div>
 <a href="../api/autograd.html">paddle.autograd</a>
+<a href="../api/device.html">paddle.device(place)</a>
+<a href="../api/dtype.html">paddle.dtype</a>
+<a href="../api/gc.html">paddle 显存追踪(GC)</a>
 <a href="../api/index.html">API 参考</a>
 <a href="../api/insight.html">Insight7(numpy 替身)</a>
 <a href="../api/io.html">paddle.io</a>
 <a href="../api/jit.html">paddle.jit</a>
 <a href="../api/optimizer.html">paddle.optimizer</a>
+<a href="../api/scope.html">paddle.scope</a>
+<a href="../api/serialization.html">paddle.save / paddle.load</a>
 <a href="../api/tensor.html" class="active">paddle.Tensor</a>
 <a href="../api/top.html">paddle 顶层算子</a>
 <div class="group">paddle.nn</div>
@@ -53,27 +58,26 @@
 <a href="../tutorials/mnist.html">MNIST 手写数字识别</a></nav>
 <main class="content">
 <h1 id="paddle.tensor">paddle.Tensor</h1><p><code>paddle.Tensor</code> 是 paddle.lua 的核心类型(sol2 usertype)。方法分三层:
-<strong>核心方法</strong>(手写绑定)、<strong>算子方法</strong>(<code>x:abs()</code> 等,由生成器批量挂载,
-签名与顶层函数共用同一张 argrule 规则表)、<strong>元方法</strong>(Lua 运算符)。</p><h2 id="核心方法">核心方法</h2><table><thead><tr><th>方法</th><th>说明</th></tr></thead><tbody><tr><td><code>x:backward([gradient])</code></td><td>反向传播;与 <code>paddle.autograd.backward</code> 同底层</td></tr><tr><td><code>x:item()</code></td><td>取元素为 Lua 标量(0-d 或带坐标)</td></tr><tr><td><code>x:to_insight()</code></td><td>转 <code>insight.Array</code>(numpy→Insight,D26)</td></tr><tr><td><code>x:from_insight(arr)</code></td><td>从 <code>insight.Array</code> 建 Tensor</td></tr><tr><td><code>x:clone()</code></td><td>深拷贝</td></tr><tr><td><code>x:detach()</code></td><td>断开 autograd(共享内存)</td></tr><tr><td><code>x:clear_grad()</code></td><td>清梯度</td></tr><tr><td><code>x:to{ place=..., dtype=... }</code></td><td>换 place / 换 dtype</td></tr><tr><td><code>x:cpu()</code></td><td>拷贝到 CPU</td></tr><tr><td><code>x:tolist()</code></td><td>转嵌套 Lua 表</td></tr><tr><td><code>x:fill_(v)</code></td><td>就地填充</td></tr><tr><td><code>x:copy_(src)</code></td><td>就地拷贝</td></tr><tr><td><code>x:register_hook(fn)</code></td><td>反向钩子</td></tr><tr><td><code>x:element_size()</code></td><td>单元素字节数</td></tr></tbody></table><h2 id="属性方法形式">属性(方法形式)</h2><table><thead><tr><th>属性</th><th>说明</th></tr></thead><tbody><tr><td><code>x:shape()</code></td><td>形状,返回 <code>pl.List</code>(1-based 尺寸)</td></tr><tr><td><code>x:ndim()</code></td><td>维数</td></tr><tr><td><code>x:dtype()</code></td><td>数据类型(<code>paddle.dtype</code> 值)</td></tr><tr><td><code>x:place()</code></td><td>所在设备(<code>paddle.Place</code> 值)</td></tr><tr><td><code>x:stop_gradient()</code> / <code>x:set_stop_gradient(v)</code></td><td>是否阻断梯度(<strong>不是</strong> <code>requires_grad</code>)</td></tr><tr><td><code>x:grad()</code></td><td>梯度(无梯度时 nil)</td></tr><tr><td><code>x:name()</code> / <code>x:set_name()</code></td><td>调试名</td></tr><tr><td><code>x:T()</code></td><td>转置视图</td></tr></tbody></table><h2 id="元方法">元方法</h2><table><thead><tr><th>Lua 写法</th><th>对应</th></tr></thead><tbody><tr><td><code>x[i]</code> / <code>x[{i,j}]</code> / <code>x[{&quot;1:3&quot;, &quot;:&quot;}]</code></td><td>索引与切片(1-based;字符串切片语法)</td></tr><tr><td><code>x[i] = v</code></td><td>就地写入</td></tr><tr><td><code>x + y</code>、<code>x - y</code>、<code>x * y</code>、<code>x / y</code>、<code>-x</code></td><td>算术(逐元素)</td></tr><tr><td><code>x == y</code></td><td>逐元素比较(<strong>返回 Tensor</strong>,不是布尔)</td></tr><tr><td><code>#x</code> / <code>x:len()</code></td><td>第一维尺寸(5.1 显式 <code>x:len()</code>)</td></tr><tr><td><code>tostring(x)</code></td><td>形状/类型摘要</td></tr></tbody></table><h2 id="示例">示例</h2><pre data-lang="lua"><code>local paddle = require &quot;paddle&quot;
+<strong>核心方法</strong>(C++ 绑定 + Lua 包装)、<strong>算子方法</strong>(<code>x:abs()</code> 等,由生成器
+批量挂载,签名与顶层函数共用同一张 argrule 规则表)、<strong>元方法</strong>(Lua 运算符)。</p><h2 id="核心方法已落地">核心方法(已落地)</h2><table><thead><tr><th>方法</th><th>说明</th></tr></thead><tbody><tr><td><code>x:shape()</code></td><td>形状,Lua 表(1-based 尺寸)</td></tr><tr><td><code>x:ndim()</code></td><td>维数</td></tr><tr><td><code>x:dtype()</code></td><td>数据类型(<code>paddle_core.PD_DTYPE_*</code> 枚举值;显示名用 <code>paddle.dtype.to_name</code>)</td></tr><tr><td><code>x:numel()</code></td><td>元素总数</td></tr><tr><td><code>x:is_contiguous()</code></td><td>是否连续</td></tr><tr><td><code>x:place_kind_index()</code></td><td>所在设备(kind + 0-based 设备号)</td></tr><tr><td><code>x:item([i])</code></td><td>取元素为 Lua 标量;0-d 直接取,带 1-based 平铺下标 <code>x:item(i)</code></td></tr><tr><td><code>x:to_host_bytes()</code></td><td>原始字节(Lua 字符串)</td></tr><tr><td><code>x:backward()</code></td><td>反向传播;与 <code>paddle.autograd.backward</code> 同底层,支持 <code>x:backward{grad_tensors=, retain_graph=}</code></td></tr></tbody></table><blockquote><p>📌 <code>item</code> 在 <code>paddle.jit.trace</code> 期间会报错而不是取值——用张量值
+分支会冻结控制流(已知陷阱,提前挡掉)。</p></blockquote><h2 id="元方法">元方法</h2><table><thead><tr><th>Lua 写法</th><th>对应</th></tr></thead><tbody><tr><td><code>x[i]</code> / <code>x[{i,j}]</code> / <code>x[{&quot;1:3&quot;, &quot;:&quot;}]</code></td><td>索引与切片(1-based;字符串切片语法)</td></tr><tr><td><code>x + y</code>、<code>x - y</code>、<code>x * y</code>、<code>x / y</code>、<code>-x</code></td><td>逐元素算术(<strong>两侧须为 Tensor</strong>;标量操作数随 broadcast 批次)</td></tr><tr><td><code>x == y</code></td><td><strong>未绑定</strong> <code>__eq</code>(Lua 要求布尔;逐元素比较用 <code>paddle.equal{x, y}</code>)</td></tr><tr><td><code>tostring(x)</code></td><td>形状/dtype/place 摘要(截断,不全量打印)</td></tr></tbody></table><blockquote><p>索引赋值(<code>x[i] = v</code>)尚未绑定(<code>__newindex</code> 随后续批次)。</p></blockquote><h2 id="示例">示例</h2><pre data-lang="lua"><code>local paddle = require &quot;paddle&quot;
 
-local x = paddle.randn{2, 3}
-print(x:shape())          -- {2, 3}
-print(x:dtype())          -- float32
+local x = paddle.ones{2, 3}
+print(x:shape())     -- {2, 3}
+print(x:ndim())      -- 2
+print(x:numel())     -- 6
+print(x:item(1))     -- 1.0(1-based 平铺下标)
 
--- 索引(1-based)+ 切片
-local row  = x[1]          -- 第一行
-local cols = x[{&quot;1:2&quot;, &quot;:&quot;}]  -- 前两行(闭区间,1-based)
+-- 切片(1-based,闭区间)
+local row = x[1]              -- 第一行
+local cols = x[{&quot;1:2&quot;, &quot;:&quot;}]   -- 前两行
 
--- autograd
-x:set_stop_gradient(false)
-local y = x * 2
-y:backward()
-print(x:grad())           -- 全 2
-</code></pre><h2 id="与-python-的差异">与 Python 的差异</h2><ul>
-<li><strong>1-based 索引</strong>:<code>x[1]</code> 是第一行;切片 <code>{i,j}</code> 是闭区间(上游 Python 是左闭右开)</li>
-<li><strong><code>x:numpy()</code> → <code>x:to_insight()</code></strong>:numpy 的位置由 Insight7 承担</li>
-<li><strong>方法即属性</strong>:属性以方法形式暴露(<code>x:shape()</code>),与 Lua 无属性访问的 usertype 惯例一致</li>
-</ul></main>
+-- 逐元素算术(两侧都是 Tensor)
+local y = x * x
+</code></pre><h2 id="完整契约面随阶段落地">完整契约面(随阶段落地)</h2><p><code>to{place/dtype}</code> / <code>clone</code> / <code>detach</code> / <code>to_insight</code> / <code>clear_grad</code> /
+<code>register_hook</code> / <code>name</code> / <code>T</code> 等在契约文档
+<code>docs/migration/plan/api/tensor.md</code> 中定义,随 P5+/P9 阶段落地;
+算子方法(<code>x:abs()</code> / <code>x:sum()</code> 等)由生成器批量挂载。</p></main>
 </div>
 <footer class="site">paddle.lua · 由 <code>tools/gen/gen_site.lua</code> 从 markdown 生成(纯 Lua,零依赖) · 源:<code>docs/web/src/</code></footer>
 </body>

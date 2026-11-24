@@ -18,11 +18,16 @@
 <a href="install.html" class="active">安装</a>
 <div class="group">API 参考</div>
 <a href="api/autograd.html">paddle.autograd</a>
+<a href="api/device.html">paddle.device(place)</a>
+<a href="api/dtype.html">paddle.dtype</a>
+<a href="api/gc.html">paddle 显存追踪(GC)</a>
 <a href="api/index.html">API 参考</a>
 <a href="api/insight.html">Insight7(numpy 替身)</a>
 <a href="api/io.html">paddle.io</a>
 <a href="api/jit.html">paddle.jit</a>
 <a href="api/optimizer.html">paddle.optimizer</a>
+<a href="api/scope.html">paddle.scope</a>
+<a href="api/serialization.html">paddle.save / paddle.load</a>
 <a href="api/tensor.html">paddle.Tensor</a>
 <a href="api/top.html">paddle 顶层算子</a>
 <div class="group">paddle.nn</div>
@@ -59,7 +64,7 @@ luarocks make rockspecs/paddle-lua-scm-1.rockspec
 </code></pre><p>前置:本机需已有 libpaddle(无 Python 构建产物),构建脚本通过环境变量
 <code>PADDLE_ROOT</code> 定位 Paddle 源码树。</p><h2 id="验证">验证</h2><pre data-lang="lua"><code>local paddle = require &quot;paddle&quot;
 print(paddle._version)
-local x = paddle.randn{2, 3}
+local x = paddle.zeros{2, 3}
 print(x:shape())    -- {2, 3}
 </code></pre><h2 id="构建-libpaddle无-python">构建 libpaddle(无 Python)</h2><p>M0 已验证 Paddle 的 <code>WITH_PYTHON=OFF</code> + <code>ON_INFER=OFF</code> 训练态构建可行
 (见仓库 <code>docs/migration/process/</code> 的 M0_REPORT)。简要步骤:</p><pre data-lang="bash"><code>git clone https://github.com/PaddlePaddle/Paddle.git

@@ -6,12 +6,14 @@
 ```lua
 local paddle = require "paddle"
 
-local x = paddle.randn{3, 4}
-local w = paddle.randn{4, 5}
-local y = paddle.mm(x, w)
+local x = paddle.ones{3, 4}
+local w = paddle.ones{3, 4}
+local y = paddle.multiply(x, w)      -- 逐元素
+local s = paddle.sum{ x = y }         -- 全量归约
 
-print(y:shape())        -- {3, 5}
-print(y:dtype())        -- float32
+print(y:shape())          -- {3, 4}
+print(s:ndim())           -- 0(标量)
+print(paddle.float32)     -- "float32"
 ```
 
 ## 特性

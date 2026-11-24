@@ -32,7 +32,7 @@ luarocks make rockspecs/paddle-lua-scm-1.rockspec
 ```lua
 local paddle = require "paddle"
 print(paddle._version)
-local x = paddle.randn{2, 3}
+local x = paddle.zeros{2, 3}
 print(x:shape())    -- {2, 3}
 ```
 

@@ -19,6 +19,36 @@ jobs:
       # 工程树是执行计划:✅/🔵 节点断链 = 有任务永远不会被执行(plan/ci.md §5)
       - run: lua tools/ci/check_doctree.lua
 
+  docs-site:
+    name: docs-site (web links + regen sync)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # 系统 lua5.1 + apt lua-filesystem(Debian 打包保证 cpath 覆盖,
+      # 不依赖外部 action 版本;三个站点工具都需要 lfs)
+      - name: install lua5.1 + lua-filesystem
+        run: sudo apt-get update && sudo apt-get install -y lua5.1 lua-filesystem
+      # 死链门:site/ 产物里 1300+ 站内链接全部可解析
+      - name: dead-link gate
+        run: lua5.1 tools/ci/check_site_links.lua
+      # 再生同步:API 参考页从源码 argrule schema 重生成后必须与 commit 一致
+      # (改了 API/doc 字段忘了重跑生成器,在这里现形)
+      - name: API reference regen sync
+        run: |
+          lua5.1 tools/gen/gen_api_docs.lua
+          git diff --exit-code docs/web/src/api || {
+            echo "FAIL: docs/web/src/api is stale - run: lua tools/gen/gen_api_docs.lua"
+            exit 1
+          }
+      # 再生同步:站点 HTML 从 src/ 重建后必须与 commit 一致
+      - name: site build sync
+        run: |
+          lua5.1 tools/gen/gen_site.lua
+          git diff --exit-code docs/web/site || {
+            echo "FAIL: docs/web/site is stale - run: lua tools/gen/gen_site.lua"
+            exit 1
+          }
+
   redlines:
     name: redlines (conventions; plan/ci.md §6)
     runs-on: ubuntu-latest

@@ -18,11 +18,16 @@
 <a href="../install.html">安装</a>
 <div class="group">API 参考</div>
 <a href="../api/autograd.html">paddle.autograd</a>
+<a href="../api/device.html">paddle.device(place)</a>
+<a href="../api/dtype.html">paddle.dtype</a>
+<a href="../api/gc.html">paddle 显存追踪(GC)</a>
 <a href="../api/index.html">API 参考</a>
 <a href="../api/insight.html" class="active">Insight7(numpy 替身)</a>
 <a href="../api/io.html">paddle.io</a>
 <a href="../api/jit.html">paddle.jit</a>
 <a href="../api/optimizer.html">paddle.optimizer</a>
+<a href="../api/scope.html">paddle.scope</a>
+<a href="../api/serialization.html">paddle.save / paddle.load</a>
 <a href="../api/tensor.html">paddle.Tensor</a>
 <a href="../api/top.html">paddle 顶层算子</a>
 <div class="group">paddle.nn</div>
@@ -53,22 +58,11 @@
 <a href="../tutorials/mnist.html">MNIST 手写数字识别</a></nav>
 <main class="content">
 <h1 id="insight7numpy-替身">Insight7(numpy 替身)</h1><p><a href="https://github.com/PlumBlossomMaid/Insight7">Insight7</a> 在 paddle-lua 生态里
-顶替 <strong>numpy</strong> 的位置(D26):一等公民、软强制依赖。</p><h2 id="与-paddle-互转">与 paddle 互转</h2><pre data-lang="lua"><code>local paddle  = require &quot;paddle&quot;
-local insight = require &quot;insight&quot;
-
--- Tensor -&gt; insight.Array(numpy() 的对应)
-local t = paddle.randn{2, 3}
-local a = t:to_insight()
-
--- insight.Array -&gt; Tensor(from_numpy 的对应)
-local t2 = paddle.from_insight(a)
-</code></pre><p>命名规则:<strong>参数类型即 numpy 对象的入口换 Insight</strong>
-(<code>x:numpy()</code> → <code>x:to_insight()</code>、<code>paddle.from_numpy</code> → <code>paddle.from_insight</code>),
-其余 API 一律忠实迁移(如 <code>paddle.to_tensor</code> 不改名)。</p><h2 id="何时需要它">何时需要它</h2><ul>
-<li><code>paddle.np</code> / <code>paddle.from_insight</code> / Tensor 的 <code>to_insight</code></li>
-<li><code>paddle.vision.transforms</code>(图像预处理)</li>
-</ul><p>Insight7 缺失时这些入口会报<strong>可操作的错误</strong>(装哪个 rock、怎么装),不是
-<code>module not found</code>。</p></main>
+顶替 <strong>numpy</strong> 的位置(D26):一等公民、软强制依赖。</p><h2 id="已在哪些场景落地">已在哪些场景落地</h2><table><thead><tr><th>场景</th><th>行为</th></tr></thead><tbody><tr><td><code>paddle.vision.datasets.MNIST/Cifar10</code> 的 <code>get(i)</code></td><td>返回 <code>insight.Array</code> 图像</td></tr><tr><td><code>paddle.vision.transforms</code></td><td>Normalize / Resize 在 Insight 层运算</td></tr><tr><td>训练数据管线</td><td>DataLoader 的 collate 边界</td></tr></tbody></table><h2 id="命名规则">命名规则</h2><p><strong>参数类型即 numpy 对象的入口换 Insight</strong>(numpy 在 Lua 生态的位置由
+Insight7 顶替,D26),其余 API 一律忠实迁移(如 <code>paddle.to_tensor</code> 不改名)。</p><h2 id="未落地部分契约面">未落地部分(契约面)</h2><p>逐 Tensor 的 <code>x:to_insight()</code> / <code>paddle.from_insight(arr)</code> 互转接口在
+契约文档 <code>docs/migration/plan/api/tensor.md</code> 中定义,随 P5+/P9 落地
+(当前跨层互转走 dataset/transform 边界)。</p><h2 id="缺失时的行为">缺失时的行为</h2><p>Insight7 缺失时相关入口报<strong>可操作的错误</strong>(装哪个 rock、怎么装),
+不是 <code>module not found</code>。</p></main>
 </div>
 <footer class="site">paddle.lua · 由 <code>tools/gen/gen_site.lua</code> 从 markdown 生成(纯 Lua,零依赖) · 源:<code>docs/web/src/</code></footer>
 </body>
