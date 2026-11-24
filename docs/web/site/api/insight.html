@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Insight7(numpy 替身) · paddle.lua</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="site">
+<a class="brand" href="../index.html">paddle<span class="dot">.lua</span></a>
+<span class="tagline">PaddlePaddle 的 Lua 前端 —— 无需 Python 运行时</span>
+</header>
+<div class="layout">
+<nav class="sidebar">
+<div class="group">指南</div>
+<a href="../index.html">paddle.lua</a>
+<a href="../install.html">安装</a>
+<div class="group">API 参考</div>
+<a href="../api/autograd.html">paddle.autograd</a>
+<a href="../api/index.html">API 参考</a>
+<a href="../api/insight.html" class="active">Insight7(numpy 替身)</a>
+<a href="../api/io.html">paddle.io</a>
+<a href="../api/optimizer.html">paddle.optimizer</a>
+<a href="../api/tensor.html">paddle.Tensor</a>
+<a href="../api/top.html">paddle 顶层算子</a>
+<a href="../api/vision-transforms.html">paddle.vision.transforms</a>
+<div class="group">paddle.nn</div>
+<a href="../api/nn/functional.html">paddle.nn.functional</a>
+<a href="../api/nn/index.html">paddle.nn</a>
+<div class="group">层类</div>
+<a href="../api/nn/layers/activation.html">paddle.nn.activation</a>
+<a href="../api/nn/layers/common.html">paddle.nn.common</a>
+<a href="../api/nn/layers/conv.html">paddle.nn.conv</a>
+<a href="../api/nn/layers/linear.html">paddle.nn.linear</a>
+<a href="../api/nn/layers/loss.html">paddle.nn.loss</a>
+<a href="../api/nn/layers/norm.html">paddle.nn.norm</a>
+<a href="../api/nn/layers/pooling.html">paddle.nn.pooling</a>
+<div class="group">教程</div>
+<a href="../tutorials/index.html">教程</a>
+<a href="../tutorials/mnist.html">MNIST 手写数字识别</a></nav>
+<main class="content">
+<h1 id="insight7numpy-替身">Insight7(numpy 替身)</h1><p><a href="https://github.com/PlumBlossomMaid/Insight7">Insight7</a> 在 paddle-lua 生态里
+顶替 <strong>numpy</strong> 的位置(D26):一等公民、软强制依赖。</p><h2 id="与-paddle-互转">与 paddle 互转</h2><pre data-lang="lua"><code>local paddle  = require &quot;paddle&quot;
+local insight = require &quot;insight&quot;
+
+-- Tensor -&gt; insight.Array(numpy() 的对应)
+local t = paddle.randn{2, 3}
+local a = t:to_insight()
+
+-- insight.Array -&gt; Tensor(from_numpy 的对应)
+local t2 = paddle.from_insight(a)
+</code></pre><p>命名规则:<strong>参数类型即 numpy 对象的入口换 Insight</strong>
+(<code>x:numpy()</code> → <code>x:to_insight()</code>、<code>paddle.from_numpy</code> → <code>paddle.from_insight</code>),
+其余 API 一律忠实迁移(如 <code>paddle.to_tensor</code> 不改名)。</p><h2 id="何时需要它">何时需要它</h2><ul>
+<li><code>paddle.np</code> / <code>paddle.from_insight</code> / Tensor 的 <code>to_insight</code></li>
+<li><code>paddle.vision.transforms</code>(图像预处理)</li>
+</ul><p>Insight7 缺失时这些入口会报<strong>可操作的错误</strong>(装哪个 rock、怎么装),不是
+<code>module not found</code>。</p></main>
+</div>
+<footer class="site">paddle.lua · 由 <code>tools/gen/gen_site.lua</code> 从 markdown 生成(纯 Lua,零依赖) · 源:<code>docs/web/src/</code></footer>
+</body>
+</html>

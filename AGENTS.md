@@ -216,44 +216,52 @@ README.md            英文(默认)
 README.zh-CN.md      简体中文
 README.zh-TW.md      繁體中文
 docs/
-└── migration/       ← 目前 docs/ 下唯一的子目录:完整的 Paddle-Lua 构建计划
-    ├── WORKPLAN.md        ★★ 总工程树:DFS 遍历它,遍历完 = 工程完成。**执行入口**
-    ├── README.md          计划总索引
-    ├── plan/              做什么、什么顺序、怎么做
-    │   ├── overview.md        范围与总账
-    │   ├── roadmap.md         ★ 阶段顺序 P0–P18:依赖图、开工条件与完工判据
-    │   ├── layout.md          ★ 代码目录与模块清单 + 文件级落地顺序
-    │   ├── ci.md              ★ CI 计划:四层、阶段解锁表、红线
-    │   ├── foundations.md     ★ 生态基座:Penlight 与 Insight7(跨阶段,P0 前就该读)
-    │   ├── argrule.md         ★ 新时代 argcheck 的孵化说明书(独立项目,建仓后迁走)
-    │   ├── api/               ★ 按 Lua 模块的接口设计(先接口后实现)
-    │   │   ├── README.md          模块总清单 + 跨模块硬规则 + 骨架
-    │   │   └── io.md              paddle.io —— 样板文档
-    │   └── modules/           ★ 19 份实现设计,每阶段一份
-    │       ├── README.md          模块索引 + 固定写作骨架
-    │       ├── 00-build.md        无 Python 构建
-    │       ├── ...                (完整清单见 modules/README.md)
-    │       └── 18-script.md       script 模式
-    ├── process/           现在做到哪了、下一步做啥(高频变更)
-    │   ├── status.md          当前闸门 / 任务 / 环境记录
-    │   ├── tasks.md           原子任务板
-    │   ├── conventions.md     代码约定
-    │   ├── decisions.md       决策理由 + 翻案记录
-    │   └── open-questions.md  未解问题
-    └── research/          能不能做、怎么做才对(结论冻结)
-        ├── feasibility.md     可行性主报告
-        ├── architecture.md    绑定层路线
-        ├── gc.md              显存生命周期
-        ├── dataloader.md      多 worker
-        ├── reuse.md           可复用 C++ 资产
-        ├── to-static.md       动转静
-        └── _ref/              外部参考源码出处
+├── migration/       ← Paddle-Lua 构建计划(内部工作文档)
+│   ├── WORKPLAN.md        ★★ 总工程树:DFS 遍历它,遍历完 = 工程完成。**执行入口**
+│   ├── README.md          计划总索引
+│   ├── plan/              做什么、什么顺序、怎么做
+│   │   ├── overview.md        范围与总账
+│   │   ├── roadmap.md         ★ 阶段顺序 P0–P18:依赖图、开工条件与完工判据
+│   │   ├── layout.md          ★ 代码目录与模块清单 + 文件级落地顺序
+│   │   ├── ci.md              ★ CI 计划:四层、阶段解锁表、红线
+│   │   ├── foundations.md     ★ 生态基座:Penlight 与 Insight7(跨阶段,P0 前就该读)
+│   │   ├── argrule.md         ★ 新时代 argcheck 的孵化说明书(独立项目,建仓后迁走)
+│   │   ├── api/               ★ 按 Lua 模块的接口设计(先接口后实现)
+│   │   │   ├── README.md          模块总清单 + 跨模块硬规则 + 骨架
+│   │   │   └── io.md              paddle.io —— 样板文档
+│   │   └── modules/           ★ 19 份实现设计,每阶段一份
+│   │       ├── README.md          模块索引 + 固定写作骨架
+│   │       ├── 00-build.md        无 Python 构建
+│   │       ├── ...                (完整清单见 modules/README.md)
+│   │       └── 18-script.md       script 模式
+│   ├── process/           现在做到哪了、下一步做啥(高频变更)
+│   │   ├── status.md          当前闸门 / 任务 / 环境记录
+│   │   ├── tasks.md           原子任务板
+│   │   ├── conventions.md     代码约定
+│   │   ├── decisions.md       决策理由 + 翻案记录
+│   │   └── open-questions.md  未解问题
+│   └── research/          能不能做、怎么做才对(结论冻结)
+│       ├── feasibility.md     可行性主报告
+│       ├── architecture.md    绑定层路线
+│       ├── gc.md              显存生命周期
+│       ├── dataloader.md      多 worker
+│       ├── reuse.md           可复用 C++ 资产
+│       ├── to-static.md       动转静
+│       └── _ref/              外部参考源码出处
+└── web/              ← paddle.lua 官网(面向最终用户的新用途,2026-11-25)
+    ├── README.md          站点说明:结构/构建/部署
+    ├── src/               markdown 源(手写内容 + 自动生成的 API 参考页)
+    └── site/              构建产物(纯静态 HTML,直接部署;零 Python/零 JS/零 CDN)
 tools/
 ├── ci/                  ★ L0 CI 脚本(plan/ci.md §2,每个阶段完工前的门)
 │   ├── check_doctree.lua   WORKPLAN 工程树链接完整性(§5)
+│   ├── check_site_links.lua  文档站(docs/web)死链检查
 │   └── lua_matrix.lua      M0 #23/#24 五版本断言(5.1/5.2/5.3/5.4/LuaJIT)
 ├── lint_51.lua          Lua 5.1 子集检查器(C3)
-├── gen/                 ★ 算子生成器(纯 Lua 5.1 子集,零 Python,C9/R42)
+├── gen/                 ★ 生成器(纯 Lua 5.1 子集,零 Python,C9/R42)
+│   ├── (算子生成器)          ops.yaml → lua/paddle/_ops/
+│   ├── gen_api_docs.lua     argrule schema → docs/web/src/api/*.md(API 参考自动生成)
+│   └── gen_site.lua         docs/web/src/**/*.md → docs/web/site/**/*.html(文档站)
 └── smoke/
     └── smoke.cc         M0 冒烟:P0 产物 egr::Backward 反向验证(数值与手算一致)
 ```
@@ -291,6 +299,7 @@ tools/
 | `process/decisions.md` | 决策记录 + 翻案记录 | 想改已定决策时 |
 | `process/open-questions.md` | 未解问题 | 卡住时写、开工时扫一眼 |
 | `docs/migration/README.md` | 计划总索引 | 找不到东西时 |
+| **`docs/web/README.md`** | paddle.lua 官网(文档站):结构/构建/部署 | 改站点内容、重新构建、部署时 |
 
 **阅读优先级:**
 

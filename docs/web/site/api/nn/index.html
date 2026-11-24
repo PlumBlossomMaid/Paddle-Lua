@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>paddle.nn · paddle.lua</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<header class="site">
+<a class="brand" href="../../index.html">paddle<span class="dot">.lua</span></a>
+<span class="tagline">PaddlePaddle 的 Lua 前端 —— 无需 Python 运行时</span>
+</header>
+<div class="layout">
+<nav class="sidebar">
+<div class="group">指南</div>
+<a href="../../index.html">paddle.lua</a>
+<a href="../../install.html">安装</a>
+<div class="group">API 参考</div>
+<a href="../../api/autograd.html">paddle.autograd</a>
+<a href="../../api/index.html">API 参考</a>
+<a href="../../api/insight.html">Insight7(numpy 替身)</a>
+<a href="../../api/io.html">paddle.io</a>
+<a href="../../api/optimizer.html">paddle.optimizer</a>
+<a href="../../api/tensor.html">paddle.Tensor</a>
+<a href="../../api/top.html">paddle 顶层算子</a>
+<a href="../../api/vision-transforms.html">paddle.vision.transforms</a>
+<div class="group">paddle.nn</div>
+<a href="../../api/nn/functional.html">paddle.nn.functional</a>
+<a href="../../api/nn/index.html" class="active">paddle.nn</a>
+<div class="group">层类</div>
+<a href="../../api/nn/layers/activation.html">paddle.nn.activation</a>
+<a href="../../api/nn/layers/common.html">paddle.nn.common</a>
+<a href="../../api/nn/layers/conv.html">paddle.nn.conv</a>
+<a href="../../api/nn/layers/linear.html">paddle.nn.linear</a>
+<a href="../../api/nn/layers/loss.html">paddle.nn.loss</a>
+<a href="../../api/nn/layers/norm.html">paddle.nn.norm</a>
+<a href="../../api/nn/layers/pooling.html">paddle.nn.pooling</a>
+<div class="group">教程</div>
+<a href="../../tutorials/index.html">教程</a>
+<a href="../../tutorials/mnist.html">MNIST 手写数字识别</a></nav>
+<main class="content">
+<h1 id="paddle.nn">paddle.nn</h1><p>神经网络层:所有层继承自 <code>paddle.nn.Layer</code> 基类,容器提供组合能力。</p><h2 id="layer-基类">Layer 基类</h2><table><thead><tr><th>方法</th><th>说明</th></tr></thead><tbody><tr><td><code>layer:forward(x)</code></td><td>前向(子类必须覆盖)</td></tr><tr><td><code>layer:train()</code> / <code>layer:eval()</code></td><td>训练/评估模式</td></tr><tr><td><code>layer:apply(fn)</code></td><td>对每个子层/参数应用 <code>fn</code></td></tr><tr><td><code>layer:parameters()</code> / <code>layer:named_parameters(prefix)</code></td><td>参数(迭代器/带名)</td></tr><tr><td><code>layer:buffers()</code> / <code>layer:named_buffers(prefix)</code></td><td>buffer</td></tr><tr><td><code>layer:sublayers()</code> / <code>layer:named_sublayers(prefix)</code></td><td>子层</td></tr><tr><td><code>layer:state_dict()</code> / <code>layer:set_state_dict(d)</code></td><td>权重的存/取</td></tr><tr><td><code>layer:full_name()</code></td><td>含路径的层名</td></tr><tr><td><code>layer:add_sublayer(name, layer)</code></td><td>登记子层(自动注册参数)</td></tr><tr><td><code>layer:create_parameter(shape, dtype, ...)</code></td><td>建参数</td></tr><tr><td><code>layer:to(place)</code> / <code>layer:cpu()</code></td><td>迁移设备</td></tr></tbody></table><h2 id="容器">容器</h2><table><thead><tr><th>容器</th><th>说明</th></tr></thead><tbody><tr><td><code>nn.Sequential{ l1, l2, ... }</code></td><td>顺序执行;<code>#seq</code> 取长度、<code>seq:iter()</code> 遍历</td></tr><tr><td><code>nn.LayerList{ l1, l2, ... }</code></td><td>层列表(继承 Layer);<code>ml:len()</code> / <code>ml:iter()</code>(<strong>不要</strong> <code>ipairs</code>,见下)</td></tr><tr><td><code>nn.LayerDict{ name = layer, ... }</code></td><td>具名字典</td></tr></tbody></table><blockquote><p>📌 <code>LayerList</code> 继承 <code>Layer</code>(D27),因此 <code>ipairs(ml)</code> 在 Lua 5.1 上会跑空
+—— 一律用 <code>ml:iter()</code> / <code>ml:len()</code>。</p></blockquote><h2 id="层类一览">层类一览</h2><ul>
+<li><a href="layers/activation.html">层类 · 激活</a> —— ReLU / Sigmoid / Tanh / GELU / Softmax 等 28 个</li>
+<li><a href="layers/conv.html">层类 · 卷积</a> —— Conv1D/2D/3D + Transpose 六变体</li>
+<li><a href="layers/pooling.html">层类 · 池化</a> —— Max/Avg 1D/2D/3D + 自适应 12 个</li>
+<li><a href="layers/norm.html">层类 · 归一化</a> —— BatchNorm / LayerNorm 等</li>
+<li><a href="layers/loss.html">层类 · 损失</a> —— CrossEntropyLoss / MSELoss 等</li>
+<li><a href="layers/linear.html">paddle.nn.Linear</a></li>
+<li><a href="layers/common.html">通用层</a> —— Flatten / Dropout 等</li>
+<li><a href="functional.html">paddle.nn.functional</a> —— 函数式接口</li>
+</ul></main>
+</div>
+<footer class="site">paddle.lua · 由 <code>tools/gen/gen_site.lua</code> 从 markdown 生成(纯 Lua,零依赖) · 源:<code>docs/web/src/</code></footer>
+</body>
+</html>
