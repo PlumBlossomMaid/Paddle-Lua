@@ -230,9 +230,23 @@
 <div class="wrap">
 <main class="content">
 <div class="crumbs"><a href="../../../api/index.html">api</a><span class="sep">/</span><a href="../../../api/vision/index.html">vision</a><span class="sep">/</span><a href="../../../api/vision/transforms/index.html">transforms</a><span class="sep">/</span>paddle.vision.transforms.Compose</div>
-<h1 id="paddle.vision.transforms.compose">paddle.vision.transforms.Compose</h1><blockquote><p>由 <code>tools/gen/gen_api_docs.lua</code> 从 <code>lua/paddle/vision/transforms/init.lua</code> 的 argrule schema 自动生成。<strong>不要手改</strong> —— 改 API 请改源码再重跑生成器。</p></blockquote><p><code>paddle.vision.transforms.Compose{ transforms }</code></p><p><strong>参数</strong></p><table><thead><tr><th>参数</th><th>类型</th><th>必填</th><th>默认</th><th>说明</th></tr></thead><tbody><tr><td><code>transforms</code></td><td><code>table</code></td><td>✓</td><td><code></code></td><td>list of callable transforms, applied in order</td></tr></tbody></table><div class="pager"><a href="../../../api/vision/models/resnet50.html">← paddle.vision.models.resnet50</a><a href="../../../api/vision/transforms/Normalize.html">→ paddle.vision.transforms.Normalize</a></div>
+<h1 id="paddle.vision.transforms.compose">paddle.vision.transforms.Compose</h1><blockquote><p>由 <code>tools/gen/gen_api_docs.lua</code> 从 <code>lua/paddle/vision/transforms/init.lua</code> 的 argrule schema 自动生成。<strong>不要手改</strong> —— 改 API 请改源码再重跑生成器。</p></blockquote><p><code>paddle.vision.transforms.Compose{ transforms }</code></p><p><strong>参数</strong></p><table><thead><tr><th>参数</th><th>类型</th><th>必填</th><th>默认</th><th>说明</th></tr></thead><tbody><tr><td><code>transforms</code></td><td><code>table</code></td><td>✓</td><td><code></code></td><td>list of callable transforms, applied in order</td></tr></tbody></table><h2 id="代码示例">代码示例</h2><pre data-lang="lua"><code>-- Example: paddle.vision.transforms.Compose
+local paddle = require &quot;paddle&quot;
+local insight = require &quot;insight&quot;
+local T = paddle.vision.transforms
+
+-- 组合多个变换;依次作用于输入
+local t = T.Compose{ transforms = {
+  T.ToTensor{},
+  T.Normalize{ mean = { 0.5, 0.5, 0.5 }, std = { 0.5, 0.5, 0.5 } },
+} }
+local img = insight.Array{ 64, 128, 192, 255 }:to(insight.uint8):reshape{ 2, 2, 1 }
+print(img:shape())                       -- 输入 HWC uint8
+</code></pre><div class="pager"><a href="../../../api/vision/models/resnet50.html">← paddle.vision.models.resnet50</a><a href="../../../api/vision/transforms/Normalize.html">→ paddle.vision.transforms.Normalize</a></div>
 </main>
-</div>
+<aside class="toc"><div class="toc-title">本页目录</div>
+<a href="#代码示例">代码示例</a>
+</aside></div>
 </div>
 <footer class="site">paddle.lua · 由 <code>tools/gen/gen_site.lua</code> 从 markdown 生成(纯 Lua,零依赖) · 源:<code>docs/web/src/</code></footer>
 <script src="../../../assets/search-index.js"></script>

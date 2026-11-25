@@ -12,3 +12,16 @@
 | `std` | `Union{ number, table }` | ✓ | `` | std per channel (scalar = same for all, expanded to 3) |
 | `data_format` | `string` |  | `"CHW"` | 'CHW' (default) or 'HWC' |
 
+## 代码示例
+
+```lua
+-- Example: paddle.vision.transforms.Normalize
+local paddle = require "paddle"
+local insight = require "insight"
+local T = paddle.vision.transforms
+
+local img = insight.Array{ 64, 128, 192, 255 }:to(insight.uint8):reshape{ 2, 2, 1 }
+local t = T.Normalize{ mean = { 128 }, std = { 64 }, data_format = "HWC" }(img)
+print(img:shape())                       -- {2, 2, 1}(Insight 层运算)
+```
+

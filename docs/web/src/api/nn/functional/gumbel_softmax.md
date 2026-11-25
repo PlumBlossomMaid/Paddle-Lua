@@ -13,3 +13,15 @@
 | `hard` | `boolean` |  | `false` | hard one-hot sample (activation.py:1927) |
 | `axis` | `number` |  | `-1` | softmax axis, 1-based, negative from the end (C4) |
 
+## 代码示例
+
+```lua
+-- Example: paddle.nn.functional.gumbel_softmax
+local paddle = require "paddle"
+local F = paddle.nn.functional
+
+local x = paddle.full{ {2, 3}, 0.5 }
+local y = F.gumbel_softmax{ x = x }    -- 默认 hard=false
+print(y:shape())                        -- {2, 3}
+```
+

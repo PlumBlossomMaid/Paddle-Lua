@@ -230,9 +230,18 @@
 <div class="wrap">
 <main class="content">
 <div class="crumbs"><a href="../../../api/index.html">api</a><span class="sep">/</span><a href="../../../api/nn/index.html">nn</a><span class="sep">/</span><a href="../../../api/nn/functional/index.html">functional</a><span class="sep">/</span>paddle.nn.functional.maxout</div>
-<h1 id="paddle.nn.functional.maxout">paddle.nn.functional.maxout</h1><blockquote><p>由 <code>tools/gen/gen_api_docs.lua</code> 从 <code>lua/paddle/nn/functional.lua</code> 的 argrule schema 自动生成。<strong>不要手改</strong> —— 改 API 请改源码再重跑生成器。</p></blockquote><p><code>paddle.nn.functional.maxout( x, groups, [axis] )</code></p><p><strong>参数</strong></p><table><thead><tr><th>参数</th><th>类型</th><th>必填</th><th>默认</th><th>说明</th></tr></thead><tbody><tr><td><code>x</code></td><td><code>Tensor</code></td><td>✓</td><td><code></code></td><td>input 4-D tensor [N,C,H,W]</td></tr><tr><td><code>groups</code></td><td><code>number</code></td><td>✓</td><td><code></code></td><td>channel groups (required)</td></tr><tr><td><code>axis</code></td><td><code>number</code></td><td></td><td><code>2</code></td><td>channel axis, 1-based; Python default 1 (activation.py:905)</td></tr></tbody></table><div class="pager"><a href="../../../api/nn/functional/max_pool3d.html">← paddle.nn.functional.max_pool3d</a><a href="../../../api/nn/functional/mish.html">→ paddle.nn.functional.mish</a></div>
+<h1 id="paddle.nn.functional.maxout">paddle.nn.functional.maxout</h1><blockquote><p>由 <code>tools/gen/gen_api_docs.lua</code> 从 <code>lua/paddle/nn/functional.lua</code> 的 argrule schema 自动生成。<strong>不要手改</strong> —— 改 API 请改源码再重跑生成器。</p></blockquote><p><code>paddle.nn.functional.maxout( x, groups, [axis] )</code></p><p><strong>参数</strong></p><table><thead><tr><th>参数</th><th>类型</th><th>必填</th><th>默认</th><th>说明</th></tr></thead><tbody><tr><td><code>x</code></td><td><code>Tensor</code></td><td>✓</td><td><code></code></td><td>input 4-D tensor [N,C,H,W]</td></tr><tr><td><code>groups</code></td><td><code>number</code></td><td>✓</td><td><code></code></td><td>channel groups (required)</td></tr><tr><td><code>axis</code></td><td><code>number</code></td><td></td><td><code>2</code></td><td>channel axis, 1-based; Python default 1 (activation.py:905)</td></tr></tbody></table><h2 id="代码示例">代码示例</h2><pre data-lang="lua"><code>-- Example: paddle.nn.functional.maxout
+local paddle = require &quot;paddle&quot;
+local F = paddle.nn.functional
+
+local x = paddle.full{ {1, 4, 2, 2}, 1.0 }
+local y = F.maxout{ x = x }             -- 默认 axis=2(1-based)
+print(y:shape())                        -- {1, 2, 2, 2}
+</code></pre><div class="pager"><a href="../../../api/nn/functional/max_pool3d.html">← paddle.nn.functional.max_pool3d</a><a href="../../../api/nn/functional/mish.html">→ paddle.nn.functional.mish</a></div>
 </main>
-</div>
+<aside class="toc"><div class="toc-title">本页目录</div>
+<a href="#代码示例">代码示例</a>
+</aside></div>
 </div>
 <footer class="site">paddle.lua · 由 <code>tools/gen/gen_site.lua</code> 从 markdown 生成(纯 Lua,零依赖) · 源:<code>docs/web/src/</code></footer>
 <script src="../../../assets/search-index.js"></script>

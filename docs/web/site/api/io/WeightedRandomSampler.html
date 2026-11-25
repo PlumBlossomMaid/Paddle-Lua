@@ -230,9 +230,20 @@
 <div class="wrap">
 <main class="content">
 <div class="crumbs"><a href="../../api/index.html">api</a><span class="sep">/</span><a href="../../api/io/index.html">io</a><span class="sep">/</span>paddle.io.WeightedRandomSampler</div>
-<h1 id="paddle.io.weightedrandomsampler">paddle.io.WeightedRandomSampler</h1><blockquote><p>由 <code>tools/gen/gen_api_docs.lua</code> 从 <code>lua/paddle/io.lua</code> 的 argrule schema 自动生成。<strong>不要手改</strong> —— 改 API 请改源码再重跑生成器。</p></blockquote><p><code>paddle.io.WeightedRandomSampler{ weights, num_samples, [replacement], [seed] }</code></p><p><strong>参数</strong></p><table><thead><tr><th>参数</th><th>类型</th><th>必填</th><th>默认</th><th>说明</th></tr></thead><tbody><tr><td><code>weights</code></td><td><code>table</code></td><td>✓</td><td><code></code></td><td>list of non-negative weights (1-based per sample)</td></tr><tr><td><code>num_samples</code></td><td><code>number</code></td><td>✓</td><td><code></code></td><td>number of samples to draw</td></tr><tr><td><code>replacement</code></td><td><code>boolean</code></td><td></td><td><code>true</code></td><td>sample with replacement</td></tr><tr><td><code>seed</code></td><td><code>number</code></td><td></td><td><code></code></td><td>reproducible seed</td></tr></tbody></table><div class="pager"><a href="../../api/io/TensorDataset.html">← paddle.io.TensorDataset</a><a href="../../api/io/index.html">→ paddle.io</a></div>
+<h1 id="paddle.io.weightedrandomsampler">paddle.io.WeightedRandomSampler</h1><blockquote><p>由 <code>tools/gen/gen_api_docs.lua</code> 从 <code>lua/paddle/io.lua</code> 的 argrule schema 自动生成。<strong>不要手改</strong> —— 改 API 请改源码再重跑生成器。</p></blockquote><p><code>paddle.io.WeightedRandomSampler{ weights, num_samples, [replacement], [seed] }</code></p><p><strong>参数</strong></p><table><thead><tr><th>参数</th><th>类型</th><th>必填</th><th>默认</th><th>说明</th></tr></thead><tbody><tr><td><code>weights</code></td><td><code>table</code></td><td>✓</td><td><code></code></td><td>list of non-negative weights (1-based per sample)</td></tr><tr><td><code>num_samples</code></td><td><code>number</code></td><td>✓</td><td><code></code></td><td>number of samples to draw</td></tr><tr><td><code>replacement</code></td><td><code>boolean</code></td><td></td><td><code>true</code></td><td>sample with replacement</td></tr><tr><td><code>seed</code></td><td><code>number</code></td><td></td><td><code></code></td><td>reproducible seed</td></tr></tbody></table><h2 id="代码示例">代码示例</h2><pre data-lang="lua"><code>-- Example: paddle.io.WeightedRandomSampler
+local paddle = require &quot;paddle&quot;
+local io = paddle.io
+
+local x = paddle.ones{ 4, 2 }
+local ds = io.TensorDataset{ tensors = { x } }
+local smp = io.WeightedRandomSampler{ weights = { 1, 1, 1, 1 },
+                                      num_samples = 4, seed = 42 }
+print(smp:len())                         -- 4
+</code></pre><div class="pager"><a href="../../api/io/TensorDataset.html">← paddle.io.TensorDataset</a><a href="../../api/io/index.html">→ paddle.io</a></div>
 </main>
-</div>
+<aside class="toc"><div class="toc-title">本页目录</div>
+<a href="#代码示例">代码示例</a>
+</aside></div>
 </div>
 <footer class="site">paddle.lua · 由 <code>tools/gen/gen_site.lua</code> 从 markdown 生成(纯 Lua,零依赖) · 源:<code>docs/web/src/</code></footer>
 <script src="../../assets/search-index.js"></script>

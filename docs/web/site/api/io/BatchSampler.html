@@ -230,9 +230,20 @@
 <div class="wrap">
 <main class="content">
 <div class="crumbs"><a href="../../api/index.html">api</a><span class="sep">/</span><a href="../../api/io/index.html">io</a><span class="sep">/</span>paddle.io.BatchSampler</div>
-<h1 id="paddle.io.batchsampler">paddle.io.BatchSampler</h1><blockquote><p>由 <code>tools/gen/gen_api_docs.lua</code> 从 <code>lua/paddle/io.lua</code> 的 argrule schema 自动生成。<strong>不要手改</strong> —— 改 API 请改源码再重跑生成器。</p></blockquote><p><code>paddle.io.BatchSampler{ sampler, [batch_size], [drop_last] }</code></p><p><strong>参数</strong></p><table><thead><tr><th>参数</th><th>类型</th><th>必填</th><th>默认</th><th>说明</th></tr></thead><tbody><tr><td><code>sampler</code></td><td><code>Sampler</code></td><td>✓</td><td><code></code></td><td>indices sampler</td></tr><tr><td><code>batch_size</code></td><td><code>number</code></td><td></td><td><code>1</code></td><td>samples per batch</td></tr><tr><td><code>drop_last</code></td><td><code>boolean</code></td><td></td><td><code>false</code></td><td>drop the last incomplete batch</td></tr></tbody></table><div class="pager"><a href="../../api/insight.html">← Insight7(numpy 替身)</a><a href="../../api/io/ConcatDataset.html">→ paddle.io.ConcatDataset</a></div>
+<h1 id="paddle.io.batchsampler">paddle.io.BatchSampler</h1><blockquote><p>由 <code>tools/gen/gen_api_docs.lua</code> 从 <code>lua/paddle/io.lua</code> 的 argrule schema 自动生成。<strong>不要手改</strong> —— 改 API 请改源码再重跑生成器。</p></blockquote><p><code>paddle.io.BatchSampler{ sampler, [batch_size], [drop_last] }</code></p><p><strong>参数</strong></p><table><thead><tr><th>参数</th><th>类型</th><th>必填</th><th>默认</th><th>说明</th></tr></thead><tbody><tr><td><code>sampler</code></td><td><code>Sampler</code></td><td>✓</td><td><code></code></td><td>indices sampler</td></tr><tr><td><code>batch_size</code></td><td><code>number</code></td><td></td><td><code>1</code></td><td>samples per batch</td></tr><tr><td><code>drop_last</code></td><td><code>boolean</code></td><td></td><td><code>false</code></td><td>drop the last incomplete batch</td></tr></tbody></table><h2 id="代码示例">代码示例</h2><pre data-lang="lua"><code>-- Example: paddle.io.BatchSampler
+local paddle = require &quot;paddle&quot;
+local io = paddle.io
+
+local x = paddle.ones{ 6, 2 }
+local ds = io.TensorDataset{ tensors = { x } }
+local smp = io.SequenceSampler{ data_source = ds }
+local bs = io.BatchSampler{ sampler = smp, batch_size = 2, drop_last = false }
+print(bs:len())                          -- 3 个 batch
+</code></pre><div class="pager"><a href="../../api/insight.html">← Insight7(numpy 替身)</a><a href="../../api/io/ConcatDataset.html">→ paddle.io.ConcatDataset</a></div>
 </main>
-</div>
+<aside class="toc"><div class="toc-title">本页目录</div>
+<a href="#代码示例">代码示例</a>
+</aside></div>
 </div>
 <footer class="site">paddle.lua · 由 <code>tools/gen/gen_site.lua</code> 从 markdown 生成(纯 Lua,零依赖) · 源:<code>docs/web/src/</code></footer>
 <script src="../../assets/search-index.js"></script>
