@@ -15,9 +15,9 @@
 
 ## 示例
 
-<!-- example: backward -->
+<!-- example: autograd/backward -->
 
-<!-- example: grad -->
+<!-- example: autograd/grad -->
 
 ```lua
 -- no_grad:推理 / 数据预处理时关梯度,省显存

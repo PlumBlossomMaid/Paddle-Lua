@@ -765,13 +765,13 @@ end
 
 -- ---------------------------------------------------------------------
 -- 示例指令(手写页引用 doc_examples 片段;单一示例来源)
--- <!-- example: SLUG --> -> ```lua <tools/doc_examples/SLUG.lua> ```
+-- <!-- example: <subdir>/<slug> --> -> ```lua <tools/doc_examples/...> ```
 -- ---------------------------------------------------------------------
 
 local EXAMPLES_DIR = "tools/doc_examples"
 
 local function inline_examples(md)
-  return (md:gsub("<!--%s*example:%s*([%w_]+)%s*-->", function(slug)
+  return (md:gsub("<!--%s*example:%s*([%w_/]+)%s*-->", function(slug)
     local fh = io.open(EXAMPLES_DIR .. "/" .. slug .. ".lua", "rb")
     if not fh then
       io.stderr:write("missing example: " .. slug .. "\n")

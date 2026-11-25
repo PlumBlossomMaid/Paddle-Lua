@@ -399,9 +399,12 @@ local function render_signature(prefix, f, is_class)
     table.concat(parts, ", ") .. " )`\n"
 end
 
--- 示例片段(每 API 一个文件;不存在则无示例节)
-local function load_example(slug)
-  local fh = io.open(EXAMPLES_DIR .. "/" .. slug .. ".lua", "rb")
+-- 示例片段(按模块子目录:EXAMPLES_DIR/<ex_dir>/<slug>.lua;不存在则无示例节)。
+-- 子目录是必须的:Windows 大小写不敏感,functional 的 relu 会误命中 nn 层的
+-- ReLU.lua(且 Linux CI 上大小写敏感会导致 regen 两侧不一致)。
+local function load_example(ex_dir, slug)
+  if not ex_dir then return nil end
+  local fh = io.open(EXAMPLES_DIR .. "/" .. ex_dir .. "/" .. slug .. ".lua", "rb")
   if not fh then return nil end
   local s = fh:read("*a")
   fh:close()
@@ -409,8 +412,8 @@ local function load_example(slug)
   return s
 end
 
-local function render_example_section(slug)
-  local ex = load_example(slug)
+local function render_example_section(ex_dir, slug)
+  local ex = load_example(ex_dir, slug)
   if not ex then return "" end
   return "## 代码示例\n\n```lua\n" .. ex .. "\n```\n"
 end
@@ -423,7 +426,7 @@ local function render_function_page(mod, f)
   out[#out + 1] = gen_banner(mod)
   out[#out + 1] = render_signature(mod.prefix, f, false)
   out[#out + 1] = render_params_table(f.entries)
-  local ex = render_example_section(f.name)
+  local ex = render_example_section(mod.ex_dir, f.name)
   if ex ~= "" then out[#out + 1] = ex end
   return table.concat(out, "\n")
 end
@@ -450,7 +453,7 @@ local function render_class_page(mod, cls_name, funcs)
     out[#out + 1] = render_signature(display, f, true)
     out[#out + 1] = render_params_table(f.entries)
   end
-  local ex = render_example_section(cls_name)
+  local ex = render_example_section(mod.ex_dir, cls_name)
   if ex ~= "" then out[#out + 1] = ex end
   return table.concat(out, "\n")
 end
@@ -486,17 +489,17 @@ end
 -- out_dir: 该模块 API 输出目录(每 API 一页 + index.md Overview)
 -- prefix : API 显示名前缀(如 paddle.nn.functional -> paddle.nn.functional.relu)
 local MODULES = {
-  { file = "lua/paddle/top_ops.lua",                 out_dir = "api/top",             prefix = "paddle",                    title = "paddle 顶层算子" },
-  { file = "lua/paddle/nn/functional.lua",           out_dir = "api/nn/functional",   prefix = "paddle.nn.functional",      title = "paddle.nn.functional" },
-  { file = "lua/paddle/optimizer.lua",               out_dir = "api/optimizer",       prefix = "paddle.optimizer",          title = "paddle.optimizer" },
-  { file = "lua/paddle/io.lua",                      out_dir = "api/io",              prefix = "paddle.io",                 title = "paddle.io" },
-  { file = "lua/paddle/jit/init.lua",                out_dir = "api/jit",             prefix = "paddle.jit",                title = "paddle.jit" },
-  { file = "lua/paddle/utils/download.lua",          out_dir = "api/utils",           prefix = "paddle.utils",              title = "paddle.utils" },
-  { file = "lua/paddle/utils/cpp_extension.lua",     out_dir = "api/utils",           prefix = "paddle.utils.cpp_extension", title = "paddle.utils.cpp_extension", no_overview = true },
-  { file = "lua/paddle/vision/transforms/init.lua",  out_dir = "api/vision/transforms", prefix = "paddle.vision.transforms", title = "paddle.vision.transforms" },
-  { file = "lua/paddle/vision/models/resnet.lua",    out_dir = "api/vision/models",   prefix = "paddle.vision.models",      title = "paddle.vision.models" },
-  { dir = "lua/paddle/nn/layers",        out_dir = "api/nn/layers",        prefix = "paddle",                title = "paddle.nn" },
-  { dir = "lua/paddle/vision/datasets",  out_dir = "api/vision/datasets",  prefix = "paddle.vision.datasets", title = "paddle.vision.datasets",
+  { file = "lua/paddle/top_ops.lua",                 out_dir = "api/top",             prefix = "paddle",                    title = "paddle 顶层算子",            ex_dir = "top" },
+  { file = "lua/paddle/nn/functional.lua",           out_dir = "api/nn/functional",   prefix = "paddle.nn.functional",      title = "paddle.nn.functional",        ex_dir = "functional" },
+  { file = "lua/paddle/optimizer.lua",               out_dir = "api/optimizer",       prefix = "paddle.optimizer",          title = "paddle.optimizer",            ex_dir = "optimizer" },
+  { file = "lua/paddle/io.lua",                      out_dir = "api/io",              prefix = "paddle.io",                 title = "paddle.io",                    ex_dir = "io" },
+  { file = "lua/paddle/jit/init.lua",                out_dir = "api/jit",             prefix = "paddle.jit",                title = "paddle.jit",                  ex_dir = "jit" },
+  { file = "lua/paddle/utils/download.lua",          out_dir = "api/utils",           prefix = "paddle.utils",              title = "paddle.utils",                ex_dir = "utils" },
+  { file = "lua/paddle/utils/cpp_extension.lua",     out_dir = "api/utils",           prefix = "paddle.utils.cpp_extension", title = "paddle.utils.cpp_extension", no_overview = true, ex_dir = "utils" },
+  { file = "lua/paddle/vision/transforms/init.lua",  out_dir = "api/vision/transforms", prefix = "paddle.vision.transforms", title = "paddle.vision.transforms",  ex_dir = "vision_transforms" },
+  { file = "lua/paddle/vision/models/resnet.lua",    out_dir = "api/vision/models",   prefix = "paddle.vision.models",      title = "paddle.vision.models",        ex_dir = "vision_models" },
+  { dir = "lua/paddle/nn/layers",        out_dir = "api/nn/layers",        prefix = "paddle",                title = "paddle.nn",                    ex_dir = "nn_layers" },
+  { dir = "lua/paddle/vision/datasets",  out_dir = "api/vision/datasets",  prefix = "paddle.vision.datasets", title = "paddle.vision.datasets",      ex_dir = "vision_datasets",
     -- 无独立 rule 的文件说明(继承类/聚合文件)
     extras = {
       fashion_mnist = "FashionMNIST 继承 MNIST(仅覆写 URL/NAME/FILES)——构造签名见 [MNIST](mnist.html)。",
@@ -520,6 +523,7 @@ local function expand_modules(mods)
           out_dir = m.out_dir,
           prefix = m.prefix,
           title = m.title,
+          ex_dir = m.ex_dir,
           extras = m.extras,
         }
       end
