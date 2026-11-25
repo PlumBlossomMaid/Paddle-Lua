@@ -763,6 +763,27 @@ local function search_keywords(md)
   return s:sub(1, 4000)
 end
 
+-- ---------------------------------------------------------------------
+-- 示例指令(手写页引用 doc_examples 片段;单一示例来源)
+-- <!-- example: SLUG --> -> ```lua <tools/doc_examples/SLUG.lua> ```
+-- ---------------------------------------------------------------------
+
+local EXAMPLES_DIR = "tools/doc_examples"
+
+local function inline_examples(md)
+  return (md:gsub("<!--%s*example:%s*([%w_]+)%s*-->", function(slug)
+    local fh = io.open(EXAMPLES_DIR .. "/" .. slug .. ".lua", "rb")
+    if not fh then
+      io.stderr:write("missing example: " .. slug .. "\n")
+      return "> ⚠ 缺失示例片段 `" .. slug .. "`(见 tools/doc_examples/)"
+    end
+    local s = fh:read("*a")
+    fh:close()
+    s = s:gsub("\r\n", "\n"):gsub("%s+$", "")
+    return "```lua\n" .. s .. "\n```"
+  end))
+end
+
 local function render_search_index(pages, titles, label_cache)
   local parts = { "window.__SEARCH_INDEX__ = [" }
   for _, rel in ipairs(pages) do
@@ -821,6 +842,7 @@ local function build()
 
   for i, rel in ipairs(pages) do
     local md = read_file(SRC .. "/" .. rel)
+    md = inline_examples(md)   -- 手写页的 <!-- example: SLUG --> 展开
     local title = titles[rel]
     local body = md_to_html(md)
     local depth = 0

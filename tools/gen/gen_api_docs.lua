@@ -15,6 +15,9 @@ local lfs = require "lfs"
 
 local SRC_WEB = "docs/web/src"
 local API_DIR = SRC_WEB .. "/api"
+-- 可执行示例片段目录(对应 Paddle 的 COPY-FROM:页面示例即测试片段,
+-- 由 tools/ci/check_doc_examples.lua 持续验证)
+local EXAMPLES_DIR = "tools/doc_examples"
 
 -- ---------------------------------------------------------------------
 -- 基础
@@ -396,6 +399,22 @@ local function render_signature(prefix, f, is_class)
     table.concat(parts, ", ") .. " )`\n"
 end
 
+-- 示例片段(每 API 一个文件;不存在则无示例节)
+local function load_example(slug)
+  local fh = io.open(EXAMPLES_DIR .. "/" .. slug .. ".lua", "rb")
+  if not fh then return nil end
+  local s = fh:read("*a")
+  fh:close()
+  s = s:gsub("\r\n", "\n"):gsub("%s+$", "")
+  return s
+end
+
+local function render_example_section(slug)
+  local ex = load_example(slug)
+  if not ex then return "" end
+  return "## 代码示例\n\n```lua\n" .. ex .. "\n```\n"
+end
+
 -- 顶层函数页:paddle.zeros / paddle.nn.functional.relu(每函数一页)
 local function render_function_page(mod, f)
   local out = {}
@@ -404,6 +423,8 @@ local function render_function_page(mod, f)
   out[#out + 1] = gen_banner(mod)
   out[#out + 1] = render_signature(mod.prefix, f, false)
   out[#out + 1] = render_params_table(f.entries)
+  local ex = render_example_section(f.name)
+  if ex ~= "" then out[#out + 1] = ex end
   return table.concat(out, "\n")
 end
 
@@ -429,6 +450,8 @@ local function render_class_page(mod, cls_name, funcs)
     out[#out + 1] = render_signature(display, f, true)
     out[#out + 1] = render_params_table(f.entries)
   end
+  local ex = render_example_section(cls_name)
+  if ex ~= "" then out[#out + 1] = ex end
   return table.concat(out, "\n")
 end
 

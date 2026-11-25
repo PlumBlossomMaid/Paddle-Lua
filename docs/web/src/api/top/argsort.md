@@ -13,3 +13,14 @@
 | `descending` | `boolean` |  | `false` | sort descending |
 | `stable` | `boolean` |  | `false` | stable sort |
 
+## 代码示例
+
+```lua
+-- Example: paddle.argsort
+local paddle = require "paddle"
+
+local x = paddle.full{ {1, 3}, 2.0 }
+local sorted = paddle.argsort{ x = x, axis = -1, descending = false }
+print(sorted:shape())                              -- {1, 3}
+```
+

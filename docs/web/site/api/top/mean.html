@@ -226,9 +226,20 @@
 <div class="wrap">
 <main class="content">
 <div class="crumbs"><a href="../../api/index.html">api</a><span class="sep">/</span><a href="../../api/top/index.html">top</a><span class="sep">/</span>paddle.mean</div>
-<h1 id="paddle.mean">paddle.mean</h1><blockquote><p>由 <code>tools/gen/gen_api_docs.lua</code> 从 <code>lua/paddle/top_ops.lua</code> 的 argrule schema 自动生成。<strong>不要手改</strong> —— 改 API 请改源码再重跑生成器。</p></blockquote><p><code>paddle.mean( x, [axis], [keepdim] )</code></p><p><strong>参数</strong></p><table><thead><tr><th>参数</th><th>类型</th><th>必填</th><th>默认</th><th>说明</th></tr></thead><tbody><tr><td><code>x</code></td><td><code>Tensor</code></td><td>✓</td><td><code></code></td><td>input tensor</td></tr><tr><td><code>axis</code></td><td><code>any</code></td><td></td><td><code></code></td><td>1-based axis or axis list; omit for full reduce</td></tr><tr><td><code>keepdim</code></td><td><code>boolean</code></td><td></td><td><code>false</code></td><td>keep reduced dims as size-1</td></tr></tbody></table><div class="pager"><a href="../../api/top/maximum.html">← paddle.maximum</a><a href="../../api/top/minimum.html">→ paddle.minimum</a></div>
+<h1 id="paddle.mean">paddle.mean</h1><blockquote><p>由 <code>tools/gen/gen_api_docs.lua</code> 从 <code>lua/paddle/top_ops.lua</code> 的 argrule schema 自动生成。<strong>不要手改</strong> —— 改 API 请改源码再重跑生成器。</p></blockquote><p><code>paddle.mean( x, [axis], [keepdim] )</code></p><p><strong>参数</strong></p><table><thead><tr><th>参数</th><th>类型</th><th>必填</th><th>默认</th><th>说明</th></tr></thead><tbody><tr><td><code>x</code></td><td><code>Tensor</code></td><td>✓</td><td><code></code></td><td>input tensor</td></tr><tr><td><code>axis</code></td><td><code>any</code></td><td></td><td><code></code></td><td>1-based axis or axis list; omit for full reduce</td></tr><tr><td><code>keepdim</code></td><td><code>boolean</code></td><td></td><td><code>false</code></td><td>keep reduced dims as size-1</td></tr></tbody></table><h2 id="代码示例">代码示例</h2><pre data-lang="lua"><code>-- Example: paddle.mean
+local paddle = require &quot;paddle&quot;
+
+local x = paddle.full{ {2, 3}, 1.0 }
+local m = paddle.mean{ x }                        -- 全量均值 -&gt; 0-d
+print(m:item())                                    -- 1.0
+
+local axis_mean = paddle.mean{ x = x, axis = 1, keepdim = false }
+print(axis_mean:shape())                           -- {3}
+</code></pre><div class="pager"><a href="../../api/top/maximum.html">← paddle.maximum</a><a href="../../api/top/minimum.html">→ paddle.minimum</a></div>
 </main>
-</div>
+<aside class="toc"><div class="toc-title">本页目录</div>
+<a href="#代码示例">代码示例</a>
+</aside></div>
 </div>
 <footer class="site">paddle.lua · 由 <code>tools/gen/gen_site.lua</code> 从 markdown 生成(纯 Lua,零依赖) · 源:<code>docs/web/src/</code></footer>
 <script src="../../assets/search-index.js"></script>

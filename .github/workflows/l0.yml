@@ -31,6 +31,11 @@ jobs:
       # 死链门:site/ 产物里 1300+ 站内链接全部可解析
       - name: dead-link gate
         run: lua5.1 tools/ci/check_site_links.lua
+      # 文档示例语法门:每个 API 的示例片段必须是合法 Lua 5.1
+      # (对应 Paddle 的 xdoctest;执行检查需 Paddle 运行时,本地跑
+      #  build-test/dl-deps/run_docex_check.bat 或 CI 里有 Paddle 的 job)
+      - name: doc-example syntax gate
+        run: lua5.1 tools/ci/check_doc_examples.lua
       # 再生同步:API 参考页从源码 argrule schema 重生成后必须与 commit 一致
       # (改了 API/doc 字段忘了重跑生成器,在这里现形)
       - name: API reference regen sync

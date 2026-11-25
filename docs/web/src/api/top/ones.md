@@ -11,3 +11,14 @@
 | `shape` | `list<number>` | ✓ | `` | output shape |
 | `dtype` | `string` |  | `` | dtype name, default float32 |
 
+## 代码示例
+
+```lua
+-- Example: paddle.ones
+local paddle = require "paddle"
+
+local x = paddle.ones{ 2, 3 }
+print(x:shape())     -- {2, 3}
+print(x:item(1))     -- 1.0
+```
+

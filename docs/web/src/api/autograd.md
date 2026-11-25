@@ -15,20 +15,14 @@
 
 ## 示例
 
-```lua
-local paddle = require "paddle"
-paddle.autograd.set_grad_enabled(true)   -- 开启建图
+<!-- example: backward -->
 
-local y = net(x)                         -- 前向(建 autograd 图)
-paddle.autograd.backward{ tensors = y }  -- 反向传播
-
-local grads = paddle.autograd.grad{      -- 或:显式取梯度
-  outputs = y, inputs = params,
-}
-```
+<!-- example: grad -->
 
 ```lua
 -- no_grad:推理 / 数据预处理时关梯度,省显存
+local paddle = require "paddle"
+
 local loss = paddle.autograd.no_grad(function()
   return model:forward(x)
 end)

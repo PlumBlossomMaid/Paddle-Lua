@@ -226,16 +226,9 @@
 <div class="wrap">
 <main class="content">
 <div class="crumbs"><a href="../api/index.html">api</a><span class="sep">/</span>paddle.autograd</div>
-<h1 id="paddle.autograd">paddle.autograd</h1><p>自动微分:<code>paddle.autograd</code> 提供 <code>backward</code> / <code>grad</code> 与梯度开关。</p><h2 id="函数">函数</h2><table><thead><tr><th>函数</th><th>说明</th></tr></thead><tbody><tr><td><code>paddle.autograd.backward{ tensors, [grad_tensors], [retain_graph] }</code></td><td>反向传播;<code>tensors</code> 是 Tensor 或 Tensor 列表</td></tr><tr><td><code>paddle.autograd.grad{ outputs, inputs, [grad_outputs], [retain_graph], [create_graph], [only_inputs], [allow_unused] }</code></td><td>计算并返回梯度列表</td></tr><tr><td><code>paddle.autograd.no_grad(fn)</code></td><td>在 <code>fn</code> 内关闭梯度追踪,返回 <code>fn</code> 的返回值</td></tr><tr><td><code>paddle.autograd.enable_grad(fn)</code></td><td>在 <code>fn</code> 内开启梯度追踪</td></tr><tr><td><code>paddle.autograd.set_grad_enabled(mode)</code></td><td>全局开关梯度追踪</td></tr><tr><td><code>paddle.autograd.is_grad_enabled()</code></td><td>当前是否在追踪梯度</td></tr></tbody></table><h2 id="示例">示例</h2><pre data-lang="lua"><code>local paddle = require &quot;paddle&quot;
-paddle.autograd.set_grad_enabled(true)   -- 开启建图
+<h1 id="paddle.autograd">paddle.autograd</h1><p>自动微分:<code>paddle.autograd</code> 提供 <code>backward</code> / <code>grad</code> 与梯度开关。</p><h2 id="函数">函数</h2><table><thead><tr><th>函数</th><th>说明</th></tr></thead><tbody><tr><td><code>paddle.autograd.backward{ tensors, [grad_tensors], [retain_graph] }</code></td><td>反向传播;<code>tensors</code> 是 Tensor 或 Tensor 列表</td></tr><tr><td><code>paddle.autograd.grad{ outputs, inputs, [grad_outputs], [retain_graph], [create_graph], [only_inputs], [allow_unused] }</code></td><td>计算并返回梯度列表</td></tr><tr><td><code>paddle.autograd.no_grad(fn)</code></td><td>在 <code>fn</code> 内关闭梯度追踪,返回 <code>fn</code> 的返回值</td></tr><tr><td><code>paddle.autograd.enable_grad(fn)</code></td><td>在 <code>fn</code> 内开启梯度追踪</td></tr><tr><td><code>paddle.autograd.set_grad_enabled(mode)</code></td><td>全局开关梯度追踪</td></tr><tr><td><code>paddle.autograd.is_grad_enabled()</code></td><td>当前是否在追踪梯度</td></tr></tbody></table><h2 id="示例">示例</h2><p>&lt;!-- example: backward --&gt;</p><p>&lt;!-- example: grad --&gt;</p><pre data-lang="lua"><code>-- no_grad:推理 / 数据预处理时关梯度,省显存
+local paddle = require &quot;paddle&quot;
 
-local y = net(x)                         -- 前向(建 autograd 图)
-paddle.autograd.backward{ tensors = y }  -- 反向传播
-
-local grads = paddle.autograd.grad{      -- 或:显式取梯度
-  outputs = y, inputs = params,
-}
-</code></pre><pre data-lang="lua"><code>-- no_grad:推理 / 数据预处理时关梯度,省显存
 local loss = paddle.autograd.no_grad(function()
   return model:forward(x)
 end)

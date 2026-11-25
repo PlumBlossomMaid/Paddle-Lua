@@ -226,9 +226,17 @@
 <div class="wrap">
 <main class="content">
 <div class="crumbs"><a href="../../api/index.html">api</a><span class="sep">/</span><a href="../../api/top/index.html">top</a><span class="sep">/</span>paddle.ones</div>
-<h1 id="paddle.ones">paddle.ones</h1><blockquote><p>由 <code>tools/gen/gen_api_docs.lua</code> 从 <code>lua/paddle/top_ops.lua</code> 的 argrule schema 自动生成。<strong>不要手改</strong> —— 改 API 请改源码再重跑生成器。</p></blockquote><p><code>paddle.ones( shape, [dtype] )</code></p><p><strong>参数</strong></p><table><thead><tr><th>参数</th><th>类型</th><th>必填</th><th>默认</th><th>说明</th></tr></thead><tbody><tr><td><code>shape</code></td><td><code>list&lt;number&gt;</code></td><td>✓</td><td><code></code></td><td>output shape</td></tr><tr><td><code>dtype</code></td><td><code>string</code></td><td></td><td><code></code></td><td>dtype name, default float32</td></tr></tbody></table><div class="pager"><a href="../../api/top/not_equal.html">← paddle.not_equal</a><a href="../../api/top/sqrt.html">→ paddle.sqrt</a></div>
+<h1 id="paddle.ones">paddle.ones</h1><blockquote><p>由 <code>tools/gen/gen_api_docs.lua</code> 从 <code>lua/paddle/top_ops.lua</code> 的 argrule schema 自动生成。<strong>不要手改</strong> —— 改 API 请改源码再重跑生成器。</p></blockquote><p><code>paddle.ones( shape, [dtype] )</code></p><p><strong>参数</strong></p><table><thead><tr><th>参数</th><th>类型</th><th>必填</th><th>默认</th><th>说明</th></tr></thead><tbody><tr><td><code>shape</code></td><td><code>list&lt;number&gt;</code></td><td>✓</td><td><code></code></td><td>output shape</td></tr><tr><td><code>dtype</code></td><td><code>string</code></td><td></td><td><code></code></td><td>dtype name, default float32</td></tr></tbody></table><h2 id="代码示例">代码示例</h2><pre data-lang="lua"><code>-- Example: paddle.ones
+local paddle = require &quot;paddle&quot;
+
+local x = paddle.ones{ 2, 3 }
+print(x:shape())     -- {2, 3}
+print(x:item(1))     -- 1.0
+</code></pre><div class="pager"><a href="../../api/top/not_equal.html">← paddle.not_equal</a><a href="../../api/top/sqrt.html">→ paddle.sqrt</a></div>
 </main>
-</div>
+<aside class="toc"><div class="toc-title">本页目录</div>
+<a href="#代码示例">代码示例</a>
+</aside></div>
 </div>
 <footer class="site">paddle.lua · 由 <code>tools/gen/gen_site.lua</code> 从 markdown 生成(纯 Lua,零依赖) · 源:<code>docs/web/src/</code></footer>
 <script src="../../assets/search-index.js"></script>

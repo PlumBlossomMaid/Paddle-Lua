@@ -226,9 +226,26 @@
 <div class="wrap">
 <main class="content">
 <div class="crumbs"><a href="../../../api/index.html">api</a><span class="sep">/</span><a href="../../../api/nn/index.html">nn</a><span class="sep">/</span><a href="../../../api/nn/layers/index.html">layers</a><span class="sep">/</span>paddle.Linear</div>
-<h1 id="paddle.linear">paddle.Linear</h1><blockquote><p>由 <code>tools/gen/gen_api_docs.lua</code> 从 <code>lua/paddle/nn/layers/linear.lua</code> 的 argrule schema 自动生成。<strong>不要手改</strong> —— 改 API 请改源码再重跑生成器。</p></blockquote><p><code>paddle.Linear{ in_features, out_features, [weight_attr], [bias_attr], [name] }</code></p><p><strong>参数</strong></p><table><thead><tr><th>参数</th><th>类型</th><th>必填</th><th>默认</th><th>说明</th></tr></thead><tbody><tr><td><code>in_features</code></td><td><code>number</code></td><td>✓</td><td><code></code></td><td>number of input units</td></tr><tr><td><code>out_features</code></td><td><code>number</code></td><td>✓</td><td><code></code></td><td>number of output units</td></tr><tr><td><code>weight_attr</code></td><td><code>any</code></td><td></td><td><code></code></td><td>initializer for weight (2.9.3)</td></tr><tr><td><code>bias_attr</code></td><td><code>any</code></td><td></td><td><code></code></td><td>false = no bias; initializer lands with 2.9.3</td></tr><tr><td><code>name</code></td><td><code>Optional { string }</code></td><td></td><td><code></code></td><td>optional layer name</td></tr></tbody></table><div class="pager"><a href="../../../api/nn/layers/LeakyReLU.html">← paddle.LeakyReLU</a><a href="../../../api/nn/layers/LogSigmoid.html">→ paddle.LogSigmoid</a></div>
+<h1 id="paddle.linear">paddle.Linear</h1><blockquote><p>由 <code>tools/gen/gen_api_docs.lua</code> 从 <code>lua/paddle/nn/layers/linear.lua</code> 的 argrule schema 自动生成。<strong>不要手改</strong> —— 改 API 请改源码再重跑生成器。</p></blockquote><p><code>paddle.Linear{ in_features, out_features, [weight_attr], [bias_attr], [name] }</code></p><p><strong>参数</strong></p><table><thead><tr><th>参数</th><th>类型</th><th>必填</th><th>默认</th><th>说明</th></tr></thead><tbody><tr><td><code>in_features</code></td><td><code>number</code></td><td>✓</td><td><code></code></td><td>number of input units</td></tr><tr><td><code>out_features</code></td><td><code>number</code></td><td>✓</td><td><code></code></td><td>number of output units</td></tr><tr><td><code>weight_attr</code></td><td><code>any</code></td><td></td><td><code></code></td><td>initializer for weight (2.9.3)</td></tr><tr><td><code>bias_attr</code></td><td><code>any</code></td><td></td><td><code></code></td><td>false = no bias; initializer lands with 2.9.3</td></tr><tr><td><code>name</code></td><td><code>Optional { string }</code></td><td></td><td><code></code></td><td>optional layer name</td></tr></tbody></table><h2 id="代码示例">代码示例</h2><pre data-lang="lua"><code>-- Example: paddle.nn.Linear
+local paddle = require &quot;paddle&quot;
+local nn = paddle.nn
+
+local layer = nn.Linear{ in_features = 4, out_features = 3 }
+
+-- 表内位置形态等价:nn.Linear{4, 3}
+local x = paddle.ones{ 2, 4 }     -- [batch, in_features]
+local y = layer(x)                -- 层实例可直接调用(等价 layer:forward(x))
+print(y:shape())                  -- {2, 3}
+
+-- 权重在构造时注册为可学习参数
+for _, p in layer:named_parameters() do
+  print(p)                        -- weight / bias(参数名,形状见 state_dict)
+end
+</code></pre><div class="pager"><a href="../../../api/nn/layers/LeakyReLU.html">← paddle.LeakyReLU</a><a href="../../../api/nn/layers/LogSigmoid.html">→ paddle.LogSigmoid</a></div>
 </main>
-</div>
+<aside class="toc"><div class="toc-title">本页目录</div>
+<a href="#代码示例">代码示例</a>
+</aside></div>
 </div>
 <footer class="site">paddle.lua · 由 <code>tools/gen/gen_site.lua</code> 从 markdown 生成(纯 Lua,零依赖) · 源:<code>docs/web/src/</code></footer>
 <script src="../../../assets/search-index.js"></script>

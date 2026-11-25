@@ -12,3 +12,17 @@
 | `axis` | `any` |  | `` | 1-based axis or axis list; omit for full reduce |
 | `keepdim` | `boolean` |  | `false` | keep reduced dims as size-1 |
 
+## 代码示例
+
+```lua
+-- Example: paddle.mean
+local paddle = require "paddle"
+
+local x = paddle.full{ {2, 3}, 1.0 }
+local m = paddle.mean{ x }                        -- 全量均值 -> 0-d
+print(m:item())                                    -- 1.0
+
+local axis_mean = paddle.mean{ x = x, axis = 1, keepdim = false }
+print(axis_mean:shape())                           -- {3}
+```
+
