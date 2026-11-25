@@ -1,0 +1,16 @@
+# paddle.vision.models.resnet50
+
+> 由 `tools/gen/gen_api_docs.lua` 从 `lua/paddle/vision/models/resnet.lua` 的 argrule schema 自动生成。**不要手改** —— 改 API 请改源码再重跑生成器。
+
+`paddle.vision.models.resnet50( [pretrained], [num_classes], [width], [with_pool], [groups] )`
+
+**参数**
+
+| 参数 | 类型 | 必填 | 默认 | 说明 |
+|---|---|---|---|---|
+| `pretrained` | `boolean` |  | `false` |  |
+| `num_classes` | `number` |  | `1000` |  |
+| `width` | `number` |  | `64` |  |
+| `with_pool` | `boolean` |  | `true` |  |
+| `groups` | `number` |  | `1` |  |
+

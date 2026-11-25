@@ -427,29 +427,66 @@ end
 
 local CSS = [[
 :root{--bg:#fff;--fg:#24292f;--muted:#57606a;--border:#d0d7de;--accent:#2955c9;
---code-bg:#f6f8fa;--sidebar-bg:#f6f8fa;--block:#eff3f8}
+--code-bg:#f6f8fa;--sidebar-bg:#f6f8fa;--block:#eff3f8;--hover:#eaeef2}
 *{box-sizing:border-box}
 body{margin:0;font-family:-apple-system,"Segoe UI","PingFang SC",
 "Hiragino Sans GB","Microsoft YaHei",sans-serif;color:var(--fg);
 line-height:1.7;font-size:16px}
 a{color:var(--accent);text-decoration:none}
 a:hover{text-decoration:underline}
-header.site{display:flex;align-items:baseline;gap:16px;padding:14px 24px;
-border-bottom:1px solid var(--border);flex-wrap:wrap}
+header.site{display:flex;align-items:center;gap:16px;padding:10px 24px;
+border-bottom:1px solid var(--border);flex-wrap:wrap;position:sticky;top:0;
+background:var(--bg);z-index:20}
 header.site .brand{font-size:20px;font-weight:700;color:var(--fg)}
 header.site .brand .dot{color:var(--accent)}
-header.site .tagline{color:var(--muted);font-size:13px}
-.layout{display:flex;min-height:calc(100vh - 120px)}
-nav.sidebar{width:280px;flex-shrink:0;border-right:1px solid var(--border);
-padding:16px 10px;overflow-y:auto;max-height:calc(100vh - 120px);
-position:sticky;top:0;background:var(--sidebar-bg)}
-nav.sidebar .group{font-size:12px;font-weight:700;color:var(--muted);
-text-transform:uppercase;letter-spacing:.05em;margin:14px 8px 4px}
-nav.sidebar a{display:block;padding:4px 10px;border-radius:6px;color:var(--fg);
-font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+header.site .tagline{color:var(--muted);font-size:13px;flex:1;min-width:120px}
+.searchbox{position:relative;min-width:260px}
+.searchbox input{width:100%;padding:6px 12px;border:1px solid var(--border);
+border-radius:8px;font-size:14px;font-family:inherit;color:var(--fg);
+background:var(--code-bg)}
+.searchbox input:focus{outline:2px solid var(--accent);outline-offset:-1px}
+.searchbox .results{display:none;position:absolute;top:100%;left:0;right:0;
+background:var(--bg);border:1px solid var(--border);border-radius:8px;
+margin-top:4px;max-height:340px;overflow-y:auto;z-index:30;box-shadow:0 4px 14px rgba(0,0,0,.12)}
+.searchbox .results.show{display:block}
+.searchbox .results a{display:block;padding:6px 12px;font-size:14px;color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.searchbox .results a:hover{background:var(--hover);text-decoration:none}
+.searchbox .results a .crumb{color:var(--muted);font-size:12px;margin-left:6px}
+.searchbox .results .empty{padding:6px 12px;color:var(--muted);font-size:13px}
+.layout{display:flex;min-height:calc(100vh - 110px)}
+nav.sidebar{width:290px;flex-shrink:0;border-right:1px solid var(--border);
+padding:12px 8px;overflow-y:auto;max-height:calc(100vh - 110px);
+position:sticky;top:56px;background:var(--sidebar-bg)}
+nav.sidebar details{margin:1px 0}
+nav.sidebar summary{cursor:pointer;padding:4px 8px;border-radius:6px;
+font-size:14px;font-weight:600;color:var(--fg);list-style:none;user-select:none}
+nav.sidebar summary::-webkit-details-marker{display:none}
+nav.sidebar summary::before{content:"\25B8";display:inline-block;width:12px;
+color:var(--muted);transition:transform .12s}
+nav.sidebar details[open]>summary::before{transform:rotate(90deg)}
+nav.sidebar summary:hover{background:var(--border)}
+nav.sidebar summary a{color:var(--fg);font-weight:600}
+nav.sidebar a{display:block;padding:3px 10px 3px 26px;border-radius:6px;
+color:var(--fg);font-size:13.5px;overflow:hidden;text-overflow:ellipsis;
+white-space:nowrap}
 nav.sidebar a:hover{background:var(--border);text-decoration:none}
 nav.sidebar a.active{background:var(--accent);color:#fff}
-main.content{flex:1;padding:24px 40px;max-width:980px;min-width:0}
+main.wrap{flex:1;min-width:0;padding:20px 28px;display:flex;gap:20px}
+main.content{flex:1;min-width:0;max-width:860px}
+aside.toc{width:200px;flex-shrink:0;position:sticky;top:76px;
+align-self:flex-start;max-height:calc(100vh - 96px);overflow-y:auto;
+font-size:13px}
+aside.toc .toc-title{font-weight:700;color:var(--muted);margin-bottom:6px}
+aside.toc a{display:block;color:var(--muted);padding:2px 0 2px 10px;
+border-left:2px solid var(--border)}
+aside.toc a:hover{color:var(--accent);text-decoration:none}
+.pager{display:flex;justify-content:space-between;gap:12px;margin-top:32px;
+padding-top:12px;border-top:1px solid var(--border)}
+.pager a{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:48%}
+.crumbs{font-size:13px;color:var(--muted);margin-bottom:10px}
+.crumbs a{color:var(--muted)}
+.crumbs a:hover{color:var(--accent)}
+.crumbs .sep{margin:0 6px;color:var(--border)}
 footer.site{border-top:1px solid var(--border);color:var(--muted);
 font-size:13px;padding:12px 24px}
 h1,h2,h3,h4,h5,h6{line-height:1.3;margin:1.4em 0 .5em}
@@ -471,16 +508,39 @@ margin:1em 0;padding:8px 16px;border-radius:0 8px 8px 0}
 blockquote p{margin:.3em 0}
 hr{border:none;border-top:1px solid var(--border);margin:1.5em 0}
 img{max-width:100%}
+@media (max-width:1100px){aside.toc{display:none}}
 @media (max-width:860px){
 nav.sidebar{position:static;width:auto;max-height:none;border-right:none;
 border-bottom:1px solid var(--border)}
 .layout{flex-direction:column}
-main.content{padding:16px}
+main.wrap{flex-direction:column;padding:16px}
+main.content{max-width:100%}
 }
 ]]
 
-local function render_page(title, body_html, sidebar_html, rel_depth)
+-- 目录显示名:目录的 index.md 标题(无则目录名)
+local function dir_label(dir, cache)
+  if cache[dir] then return cache[dir] end
+  local idx = dir .. "/index.md"
+  local label = dir:match("[^/]+$") or "首页"
+  if dir == "" then label = SITE_NAME end
+  cache[dir] = label
+  return label
+end
+
+-- 页面标题缓存
+local function titles_cache(pages)
+  local t = {}
+  for _, rel in ipairs(pages) do
+    t[rel] = page_title(read_file(SRC .. "/" .. rel), rel)
+  end
+  return t
+end
+
+local function render_page(args)
+  local title, body_html, sidebar_html, rel_depth = args.title, args.body, args.sidebar, args.depth
   local root = rel_depth == 0 and "./" or string.rep("../", rel_depth)
+  local crumbs, toc_html, pager = args.crumbs, args.toc, args.pager
   return [[<!doctype html>
 <html lang="zh-CN">
 <head>
@@ -493,59 +553,234 @@ local function render_page(title, body_html, sidebar_html, rel_depth)
 <header class="site">
 <a class="brand" href="]] .. root .. [[index.html">paddle<span class="dot">.lua</span></a>
 <span class="tagline">]] .. SITE_TAGLINE .. [[</span>
+<div class="searchbox">
+<input id="search-input" type="search" placeholder="搜索文档(Ctrl+K)…"
+ autocomplete="off" aria-label="搜索文档">
+<div class="results" id="search-results"></div>
+</div>
 </header>
 <div class="layout">
 <nav class="sidebar">
 ]] .. sidebar_html .. [[
 </nav>
+<div class="wrap">
 <main class="content">
+<div class="crumbs">]] .. crumbs .. [[</div>
 ]] .. body_html .. [[
+<div class="pager">]] .. pager .. [[</div>
 </main>
+]] .. toc_html .. [[
+</div>
 </div>
 <footer class="site">paddle.lua · 由 <code>tools/gen/gen_site.lua</code> 从 markdown 生成(纯 Lua,零依赖) · 源:<code>docs/web/src/</code></footer>
+<script src="]] .. root .. [[assets/search-index.js"></script>
+<script>
+(function(){
+"use strict";
+var IDX = window.__SEARCH_INDEX__ || [];
+var input = document.getElementById("search-input");
+var box = document.getElementById("search-results");
+function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;")}
+function open_(){
+  var q = input.value.trim().toLowerCase();
+  box.innerHTML = "";
+  if(!q){box.classList.remove("show");return}
+  var hits = [];
+  for(var i=0;i<IDX.length;i++){
+    var e = IDX[i];
+    var score = -1;
+    if(e.t.toLowerCase().indexOf(q)===0) score=0;
+    else if(e.t.toLowerCase().indexOf(q)>=0) score=1;
+    else if(e.k.indexOf(q)>=0) score=2;
+    if(score>=0) hits.push([score,e]);
+  }
+  hits.sort(function(a,b){return a[0]-b[0]});
+  if(!hits.length){
+    box.innerHTML = '<div class="empty">无匹配: '+esc(input.value)+"</div>";
+  } else {
+    for(var j=0;j<hits.length && j<30;j++){
+      var e=hits[j][1];
+      var a=document.createElement("a");
+      a.href=e.u;
+      a.innerHTML=esc(e.t)+(e.c?'<span class="crumb">'+esc(e.c)+"</span>":"");
+      box.appendChild(a);
+    }
+  }
+  box.classList.add("show");
+}
+input.addEventListener("input", open_);
+input.addEventListener("focus", open_);
+document.addEventListener("keydown", function(ev){
+  if((ev.ctrlKey||ev.metaKey)&&ev.key.toLowerCase()==="k"){
+    ev.preventDefault(); input.focus(); input.select();
+  }
+});
+document.addEventListener("click", function(ev){
+  if(!box.contains(ev.target) && ev.target!==input) box.classList.remove("show");
+});
+})();
+</script>
 </body>
 </html>
 ]]
 end
 
--- 侧边栏:按目录分组(组名取目录最后一段的友好名),当前页高亮
-local function group_label(dir)
-  if dir == "" then return "指南" end
-  local last = dir:match("[^/]+$") or dir
-  local map = {
-    api = "API 参考", nn = "paddle.nn", layers = "层类", tutorials = "教程",
-  }
-  return map[last] or last
+-- ---------------------------------------------------------------------
+-- 树形侧边栏(details 折叠,零 JS 依赖)
+-- ---------------------------------------------------------------------
+
+local function build_tree(pages, titles)
+  local root = { dir = "", children = {} }
+  for _, rel in ipairs(pages) do
+    local segs = {}
+    for seg in rel:gmatch("[^/]+") do segs[#segs + 1] = seg end
+    local fname = table.remove(segs)
+    local node = root
+    for _, d in ipairs(segs) do
+      node.children[d] = node.children[d] or { dir = d, children = {} }
+      node = node.children[d]
+    end
+    if fname == "index.md" then
+      node.page = rel
+    else
+      node.children[fname] = { file = rel, leaf = true }
+    end
+  end
+  return root
 end
 
-local function render_sidebar(pages, current_rel, depth)
-  local groups = {}
-  local index = {}
-  for _, rel in ipairs(pages) do
-    local g = nav_group(rel)
-    local gi = index[g]
-    if not gi then
-      gi = { name = g, pages = {} }
-      index[g] = gi
-      groups[#groups + 1] = gi
-    end
-    local md = read_file(SRC .. "/" .. rel)
-    gi.pages[#gi.pages + 1] = { rel = rel, title = page_title(md, rel) }
-  end
-  table.sort(groups, function(a, b) return a.name < b.name end)
-
-  -- 侧边栏链接是站点根相对路径;子目录页面需 ../ 前缀才能正确解析
-  local prefix = depth > 0 and string.rep("../", depth) or ""
+-- 渲染树节点:<details> 折叠;当前页路径展开;当前页高亮
+local function render_tree(node, prefix, current_rel, is_open, label_cache, titles)
   local parts = {}
-  for _, g in ipairs(groups) do
-    parts[#parts + 1] = '<div class="group">' .. escape_html(group_label(g.name)) .. "</div>"
-    for _, p in ipairs(g.pages) do
-      local cls = p.rel == current_rel and ' class="active"' or ""
-      parts[#parts + 1] = string.format('<a href="%s%s"%s>%s</a>',
-        prefix, esc_url(p.rel:gsub("%.md$", ".html")), cls, escape_html(p.title))
+  -- 子项:目录在前,文件在后
+  local dirs, files = {}, {}
+  for name, child in pairs(node.children) do
+    if child.leaf then
+      files[#files + 1] = { name = name, child = child }
+    else
+      dirs[#dirs + 1] = { name = name, child = child }
     end
+  end
+  table.sort(dirs, function(a, b) return a.name < b.name end)
+  table.sort(files, function(a, b)
+    return (titles[a.child.file] or a.name) < (titles[b.child.file] or b.name)
+  end)
+  for _, d in ipairs(dirs) do
+    local child = d.child
+    local cpath = node.dir == "" and d.name or node.dir .. "/" .. d.name
+    local open_attr = is_open[cpath] and " open" or ""
+    local link = ""
+    if child.page then
+      link = string.format('<a href="%s%s">%s</a>', prefix,
+        esc_url(child.page:gsub("%.md$", ".html")),
+        escape_html(dir_label(cpath, label_cache)))
+    else
+      link = escape_html(dir_label(cpath, label_cache))
+    end
+    parts[#parts + 1] = "<details" .. open_attr .. "><summary>" .. link .. "</summary>"
+    parts[#parts + 1] = render_tree(child, prefix, current_rel, is_open, label_cache, titles)
+    parts[#parts + 1] = "</details>"
+  end
+  for _, f in ipairs(files) do
+    local rel = f.child.file
+    local cls = rel == current_rel and ' class="active"' or ""
+    parts[#parts + 1] = string.format('<a href="%s%s"%s>%s</a>', prefix,
+      esc_url(rel:gsub("%.md$", ".html")), cls,
+      escape_html(titles[rel] or f.name))
   end
   return table.concat(parts, "\n")
+end
+
+-- ---------------------------------------------------------------------
+-- 面包屑 / 本页目录 / 上下页
+-- ---------------------------------------------------------------------
+
+local function render_crumbs(rel, titles, label_cache, prefix)
+  local segs = {}
+  for seg in rel:gmatch("[^/]+") do segs[#segs + 1] = seg end
+  local fname = table.remove(segs)
+  local parts = {}
+  local acc = ""
+  for _, d in ipairs(segs) do
+    acc = acc == "" and d or acc .. "/" .. d
+    local href = prefix .. acc .. "/index.html"
+    parts[#parts + 1] = string.format('<a href="%s">%s</a>',
+      esc_url(href), escape_html(dir_label(acc, label_cache)))
+    parts[#parts + 1] = '<span class="sep">/</span>'
+  end
+  parts[#parts + 1] = escape_html(titles[rel] or fname)
+  return table.concat(parts)
+end
+
+-- 本页目录(## 标题;id 与 md_to_html 的 slug 一致)
+local function render_toc(md)
+  local seen = {}
+  local items = {}
+  for line in md:gmatch("[^\r\n]+") do
+    if line:match("^##%s") then
+      local text = line:match("^##%s+(.-)%s*$")
+      if text then
+        local id = slug(text)
+        local k = 2
+        while seen[id] do id = slug(text) .. "-" .. k k = k + 1 end
+        seen[id] = true
+        items[#items + 1] = { id = id, text = text }
+      end
+    end
+  end
+  if #items == 0 then return "" end
+  local parts = { '<aside class="toc"><div class="toc-title">本页目录</div>' }
+  for _, it in ipairs(items) do
+    parts[#parts + 1] = string.format('<a href="#%s">%s</a>',
+      esc_attr(it.id), escape_html(it.text))
+  end
+  parts[#parts + 1] = "</aside>"
+  return table.concat(parts, "\n")
+end
+
+local function render_pager(pages, i, titles, prefix)
+  local prev, next = pages[i - 1], pages[i + 1]
+  local function cell(p, label)
+    if not p then return "<span></span>" end
+    return string.format('<a href="%s">%s %s</a>',
+      esc_url(prefix .. p:gsub("%.md$", ".html")), label, escape_html(titles[p] or p))
+  end
+  return cell(prev, "←") .. cell(next, "→")
+end
+
+-- ---------------------------------------------------------------------
+-- 搜索索引
+-- ---------------------------------------------------------------------
+
+-- md -> 检索关键字(小写,去 markdown 语法噪音)
+local function search_keywords(md)
+  local s = md:lower()
+  s = s:gsub("```.-```", " ")
+  s = s:gsub("`", " ")
+  s = s:gsub("%[([^%]]*)%]%([^%)]*%)", "%1")
+  s = s:gsub("[|#*_>%-]", " ")
+  s = s:gsub("%s+", " ")
+  return s:sub(1, 4000)
+end
+
+local function render_search_index(pages, titles, label_cache)
+  local parts = { "window.__SEARCH_INDEX__ = [" }
+  for _, rel in ipairs(pages) do
+    local d = rel:match("^(.*)/[^/]+$") or ""
+    local crumb = d ~= "" and dir_label(d, label_cache) or ""
+    local md = read_file(SRC .. "/" .. rel)
+    parts[#parts + 1] = string.format(
+      '{t:%s,u:%s,c:%s,k:%s},',
+      js_str(titles[rel] or rel), js_str(rel:gsub("%.md$", ".html")),
+      js_str(crumb), js_str(search_keywords(md)))
+  end
+  parts[#parts + 1] = "];"
+  return table.concat(parts, "\n")
+end
+
+function js_str(s)
+  return '"' .. (s:gsub("\\", "\\\\"):gsub('"', '\\"')
+    :gsub("\n", " "):gsub("\r", " ")) .. '"'
 end
 
 -- ---------------------------------------------------------------------
@@ -573,18 +808,44 @@ local function build()
   write_file(OUT .. "/assets/style.css", CSS)
   print("write assets/style.css")
 
-  for _, rel in ipairs(pages) do
+  local titles = titles_cache(pages)
+  local label_cache = {}
+  -- 树 + 搜索索引(一次构建)
+  local tree = build_tree(pages, titles)
+  write_file(OUT .. "/assets/search-index.js", render_search_index(pages, titles, label_cache))
+  print("write assets/search-index.js (" .. #pages .. " entries)")
+
+  -- 页位置表(用于 pager)
+  local pos = {}
+  for i, rel in ipairs(pages) do pos[rel] = i end
+
+  for i, rel in ipairs(pages) do
     local md = read_file(SRC .. "/" .. rel)
-    local title = page_title(md, rel)
+    local title = titles[rel]
     local body = md_to_html(md)
     local depth = 0
     for _ in rel:gmatch("/") do depth = depth + 1 end
-    local sidebar = render_sidebar(pages, rel, depth)
-    local html = render_page(title, body, sidebar, depth)
+    -- 当前页所在目录链展开
+    local is_open = {}
+    local acc = ""
+    for seg in rel:gmatch("[^/]+/[^/]+$") do end
+    local segs = {}
+    for seg in rel:gmatch("[^/]+") do segs[#segs + 1] = seg end
+    table.remove(segs)
+    for _, d in ipairs(segs) do
+      acc = acc == "" and d or acc .. "/" .. d
+      is_open[acc] = true
+    end
+    local prefix = depth > 0 and string.rep("../", depth) or ""
+    local sidebar = render_tree(tree, prefix, rel, is_open, label_cache, titles)
+    local crumbs = render_crumbs(rel, titles, label_cache, prefix)
+    local toc = render_toc(md)
+    local pager = render_pager(pages, i, titles, prefix)
+    local html = render_page { title = title, body = body, sidebar = sidebar,
+      depth = depth, crumbs = crumbs, toc = toc, pager = pager }
     local dst = OUT .. "/" .. rel:gsub("%.md$", ".html")
     mkdirs(dirname(dst))
     write_file(dst, html)
-    print("build " .. rel .. " -> site/" .. rel:gsub("%.md$", ".html"))
   end
   print(("done: %d pages"):format(#pages))
 end

@@ -58,13 +58,15 @@ local opt = paddle.optimizer.SGD{ learning_rate = 0.01,
 | 模块 | 说明 |
 |---|---|
 | [paddle.Tensor](api/tensor.html) | 张量类型:方法、属性、元方法 |
-| [paddle 顶层函数](api/top.html) | 创建/逻辑/数学/归约算子 |
+| [paddle 顶层算子](api/top/index.html) | 创建/逻辑/数学/归约算子(28 个,每算子一页) |
 | [paddle.nn](api/nn/index.html) | Layer 基类、容器与层类总览 |
-| [paddle.nn.functional](api/nn/functional.html) | 函数式接口 |
-| [paddle.optimizer](api/optimizer.html) | 优化器 |
-| [paddle.io](api/io.html) | Dataset / Sampler / DataLoader |
+| [paddle.nn.functional](api/nn/functional/index.html) | 函数式接口(49 个,每函数一页) |
+| [paddle.nn 层类](api/nn/layers/index.html) | 激活/卷积/池化/归一化/损失(60+ 层,每类一页) |
+| [paddle.optimizer](api/optimizer/index.html) | 优化器 |
+| [paddle.io](api/io/index.html) | Dataset / Sampler / DataLoader |
 | [paddle.autograd](api/autograd.html) | 自动微分 |
-| [paddle.vision.transforms](api/vision/transforms.html) | 图像变换 |
+| [paddle.vision.transforms](api/vision/transforms/index.html) | 图像变换 |
+| [paddle.vision.models](api/vision/models/index.html) | resnet18 / 34 / 50 |
 
 ## 与 Python Paddle 的关系
 

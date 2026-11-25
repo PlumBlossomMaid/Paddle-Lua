@@ -31,11 +31,6 @@
 
 ## 层类一览
 
-- [层类 · 激活](layers/activation.html) —— ReLU / Sigmoid / Tanh / GELU / Softmax 等 28 个
-- [层类 · 卷积](layers/conv.html) —— Conv1D/2D/3D + Transpose 六变体
-- [层类 · 池化](layers/pooling.html) —— Max/Avg 1D/2D/3D + 自适应 12 个
-- [层类 · 归一化](layers/norm.html) —— BatchNorm / LayerNorm 等
-- [层类 · 损失](layers/loss.html) —— CrossEntropyLoss / MSELoss 等
-- [paddle.nn.Linear](layers/linear.html)
-- [通用层](layers/common.html) —— Flatten / Dropout 等
-- [paddle.nn.functional](functional.html) —— 函数式接口
+- [paddle.nn 全部层类](layers/index.html) ⚙ —— Overview(60+ 层,每类一页)
+- [激活层](layers/ReLU.html) / [卷积层](layers/Conv2D.html) / [池化层](layers/MaxPool2D.html) / [Linear](layers/Linear.html)
+- [paddle.nn.functional](functional/index.html) ⚙ —— 函数式接口

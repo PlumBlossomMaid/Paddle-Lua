@@ -1,0 +1,14 @@
+# paddle.nn.functional.softplus
+
+> 由 `tools/gen/gen_api_docs.lua` 从 `lua/paddle/nn/functional.lua` 的 argrule schema 自动生成。**不要手改** —— 改 API 请改源码再重跑生成器。
+
+`paddle.nn.functional.softplus( x, [beta], [threshold] )`
+
+**参数**
+
+| 参数 | 类型 | 必填 | 默认 | 说明 |
+|---|---|---|---|---|
+| `x` | `Tensor` | ✓ | `` | input tensor |
+| `beta` | `number` |  | `1.0` | softplus beta (yaml default, ops.yaml:5238) |
+| `threshold` | `number` |  | `20.0` | softplus threshold (yaml default 20.0, NOT the _ops default 2.0) |
+

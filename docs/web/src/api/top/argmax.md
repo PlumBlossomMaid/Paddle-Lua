@@ -1,0 +1,16 @@
+# paddle.argmax
+
+> 由 `tools/gen/gen_api_docs.lua` 从 `lua/paddle/top_ops.lua` 的 argrule schema 自动生成。**不要手改** —— 改 API 请改源码再重跑生成器。
+
+`paddle.argmax( x, [axis], [keepdims], [flatten], [dtype] )`
+
+**参数**
+
+| 参数 | 类型 | 必填 | 默认 | 说明 |
+|---|---|---|---|---|
+| `x` | `Tensor` | ✓ | `` | input tensor |
+| `axis` | `any` |  | `` | 1-based axis (omit for flatten->single index) |
+| `keepdims` | `boolean` |  | `false` | keep reduced dims as size-1 |
+| `flatten` | `boolean` |  | `false` | flatten then argmax (single index) |
+| `dtype` | `string` |  | `` | index dtype (default int64) |
+

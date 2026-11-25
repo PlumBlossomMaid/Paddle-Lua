@@ -293,7 +293,9 @@ local function scan_module(lua_path)
         else di = oe + 1 end
       -- 形态 B: rule(<var>)
       elseif paren_pos then
-        local _, _, var = src:find("rule%s*%(([%w_]+)%)", oe)
+        -- 从 os(匹配起点)找:oe 已越过当前 "rule(",从 oe 找会错配到
+        -- 下一条 rule(...)(张冠李戴)或找不到(最后一条缺失)
+        local _, _, var = src:find("rule%s*%(([%w_]+)%)", os)
         if var and vars[var] then
           push(owner, mname, vars[var])
           di = oe + 1
@@ -347,66 +349,109 @@ local function scan_module(lua_path)
 end
 
 -- ---------------------------------------------------------------------
--- 渲染 markdown
+-- 渲染 markdown(每 API 一页,结构对齐 Paddle 官方:标题->签名->参数)
 -- ---------------------------------------------------------------------
 
-local function render_module(mod)
-  local out = {}
-  out[#out + 1] = "# " .. mod.title .. "\n"
-  out[#out + 1] = "> 由 `tools/gen/gen_api_docs.lua` 从 `" .. mod.file ..
+local function gen_banner(mod)
+  return "> 由 `tools/gen/gen_api_docs.lua` 从 `" .. mod.file ..
     "` 的 argrule schema 自动生成。**不要手改** —— 改 API 请改源码再重跑生成器。\n"
+end
 
-  if #mod.funcs == 0 then
-    if mod.extra then
-      out[#out + 1] = mod.extra .. "\n"
-    else
-      out[#out + 1] = "_(本模块暂无 argrule 化的导出)_\n"
+-- 参数表 markdown(跳过 self)
+local function render_params_table(entries)
+  local out = { "**参数**\n", "| 参数 | 类型 | 必填 | 默认 | 说明 |",
+               "|---|---|---|---|---|" }
+  for _, e in ipairs(entries) do
+    if e.name ~= "self" then
+      local typ = humanize_type(e.type)
+      local req = e.opt and "" or "✓"
+      local def = e.default ~= nil and e.default:gsub("^nil$", "") or ""
+      local doc = e.doc:gsub("|", "\\|")
+      out[#out + 1] = "| `" .. (e.name ~= "" and e.name or "?") .. "` | `" ..
+        typ .. "` | " .. req .. " | `" .. def .. "` | " .. doc .. " |"
     end
-    return table.concat(out, "\n")
   end
+  out[#out + 1] = ""
+  return table.concat(out, "\n")
+end
 
-  for _, f in ipairs(mod.funcs) do
-    -- 显示名: M.foo -> paddle.foo; Class._init -> Class{...}; Class.m -> Class:m
-    local display = f.name
-    if f.owner ~= "M" then
-      if f.name == "_init" then
-        display = f.owner .. "{ ... }"
-      else
-        display = f.owner .. ":" .. f.name
-      end
-    else
-      display = "paddle." .. f.name
+-- 签名(一行;self 跳过;可选参数带 [ ])
+-- is_class=true:构造 Class{...} / 方法 Class:name(...);false:顶层函数 name(...)
+local function render_signature(prefix, f, is_class)
+  local parts = {}
+  for _, e in ipairs(f.entries) do
+    if e.name ~= "self" then
+      local nm = e.name ~= "" and e.name or "?"
+      parts[#parts + 1] = e.opt and ("[" .. nm .. "]") or nm
     end
-    out[#out + 1] = "## " .. display .. "\n"
-    -- 签名(一行);self 规则跳过
-    local parts = {}
-    for _, e in ipairs(f.entries) do
-      if e.name ~= "self" then
-        local nm = e.name ~= "" and e.name or "?"
-        if e.opt then
-          parts[#parts + 1] = "[" .. nm .. "]"
-        else
-          parts[#parts + 1] = nm
-        end
-      end
-    end
-    local sig_prefix = f.owner ~= "M" and (f.name == "_init" and f.owner or f.owner .. ":" .. f.name)
-      or ("paddle." .. f.name)
-    out[#out + 1] = "`" .. sig_prefix .. "( " .. table.concat(parts, ", ") .. " )`\n"
-    -- 参数表(跳过 self;其余如 "opt" receiver 按源码如实显示)
-    out[#out + 1] = "| 参数 | 类型 | 必填 | 默认 | 说明 |"
-    out[#out + 1] = "|---|---|---|---|---|"
-    for _, e in ipairs(f.entries) do
-      if e.name ~= "self" then
-        local typ = humanize_type(e.type)
-        local req = e.opt and "" or "✓"
-        local def = e.default ~= nil and e.default:gsub("^nil$", "") or ""
-        local doc = e.doc:gsub("|", "\\|")
-        out[#out + 1] = "| `" .. (e.name ~= "" and e.name or "?") .. "` | `" ..
-          typ .. "` | " .. req .. " | `" .. def .. "` | " .. doc .. " |"
-      end
+  end
+  if is_class and f.name == "_init" then
+    return "`" .. prefix .. "{ " .. table.concat(parts, ", ") .. " }`\n"
+  end
+  if is_class then
+    return "`" .. prefix .. ":" .. f.name .. "( " ..
+      table.concat(parts, ", ") .. " )`\n"
+  end
+  return "`" .. prefix .. "." .. f.name .. "( " ..
+    table.concat(parts, ", ") .. " )`\n"
+end
+
+-- 顶层函数页:paddle.zeros / paddle.nn.functional.relu(每函数一页)
+local function render_function_page(mod, f)
+  local out = {}
+  local display = mod.prefix .. "." .. f.name
+  out[#out + 1] = "# " .. display .. "\n"
+  out[#out + 1] = gen_banner(mod)
+  out[#out + 1] = render_signature(mod.prefix, f, false)
+  out[#out + 1] = render_params_table(f.entries)
+  return table.concat(out, "\n")
+end
+
+-- 类页:每类一页(构造签名+参数为主;其余 rule 方法各一节),对齐官方类文档
+local function render_class_page(mod, cls_name, funcs)
+  local out = {}
+  local display = mod.prefix .. "." .. cls_name
+  out[#out + 1] = "# " .. display .. "\n"
+  out[#out + 1] = gen_banner(mod)
+  -- 构造(_init)在最前
+  local inits, methods = {}, {}
+  for _, f in ipairs(funcs) do
+    if f.name == "_init" then inits[#inits + 1] = f
+    else methods[#methods + 1] = f end
+  end
+  if #inits > 0 then
+    out[#out + 1] = render_signature(display, inits[1], true)
+    out[#out + 1] = render_params_table(inits[1].entries)
+  end
+  -- 其余方法(如 Optimizer.step)
+  for _, f in ipairs(methods) do
+    out[#out + 1] = "## " .. f.name .. "\n"
+    out[#out + 1] = render_signature(display, f, true)
+    out[#out + 1] = render_params_table(f.entries)
+  end
+  return table.concat(out, "\n")
+end
+
+-- 模块 Overview 索引页(该目录全部 API 的列表,对齐官方 Overview)
+local function render_overview(mod_title, api_list, extra_notes)
+  local out = {}
+  out[#out + 1] = "# " .. mod_title .. "\n"
+  out[#out + 1] = "> 由 `tools/gen/gen_api_docs.lua` 自动生成。**不要手改**。\n"
+  if #api_list == 0 then
+    out[#out + 1] = "_(本模块暂无 argrule 化的导出)_\n"
+  else
+    out[#out + 1] = "| API | 签名 |"
+    out[#out + 1] = "|---|---|"
+    for _, a in ipairs(api_list) do
+      out[#out + 1] = "| [" .. a.display .. "](" .. a.href .. ") | `" ..
+        a.sig .. "` |"
     end
     out[#out + 1] = ""
+  end
+  if extra_notes then
+    for _, n in ipairs(extra_notes) do
+      out[#out + 1] = "- " .. n
+    end
   end
   return table.concat(out, "\n")
 end
@@ -415,21 +460,23 @@ end
 -- 模块配置与构建
 -- ---------------------------------------------------------------------
 
+-- out_dir: 该模块 API 输出目录(每 API 一页 + index.md Overview)
+-- prefix : API 显示名前缀(如 paddle.nn.functional -> paddle.nn.functional.relu)
 local MODULES = {
-  { file = "lua/paddle/top_ops.lua",               out = "api/top.md",               title = "paddle 顶层算子" },
-  { file = "lua/paddle/nn/functional.lua",         out = "api/nn/functional.md",     title = "paddle.nn.functional" },
-  { file = "lua/paddle/optimizer.lua",             out = "api/optimizer.md",         title = "paddle.optimizer" },
-  { file = "lua/paddle/io.lua",                    out = "api/io.md",                title = "paddle.io" },
-  { file = "lua/paddle/jit/init.lua",              out = "api/jit.md",                title = "paddle.jit" },
-  { file = "lua/paddle/utils/download.lua",        out = "api/utils/download.md",    title = "paddle.utils.download" },
-  { file = "lua/paddle/utils/cpp_extension.lua",   out = "api/utils/cpp_extension.md", title = "paddle.utils.cpp_extension" },
-  { file = "lua/paddle/vision/transforms/init.lua", out = "api/vision/transforms.md", title = "paddle.vision.transforms" },
-  { file = "lua/paddle/vision/models/resnet.lua",  out = "api/vision/models.md",     title = "paddle.vision.models" },
-  { dir = "lua/paddle/nn/layers",        out_dir = "api/nn/layers",        title_prefix = "paddle.nn." },
-  { dir = "lua/paddle/vision/datasets", out_dir = "api/vision/datasets",  title_prefix = "paddle.vision.datasets.",
-    -- 无独立 rule 的文件的手写说明(继承类/聚合文件)
+  { file = "lua/paddle/top_ops.lua",                 out_dir = "api/top",             prefix = "paddle",                    title = "paddle 顶层算子" },
+  { file = "lua/paddle/nn/functional.lua",           out_dir = "api/nn/functional",   prefix = "paddle.nn.functional",      title = "paddle.nn.functional" },
+  { file = "lua/paddle/optimizer.lua",               out_dir = "api/optimizer",       prefix = "paddle.optimizer",          title = "paddle.optimizer" },
+  { file = "lua/paddle/io.lua",                      out_dir = "api/io",              prefix = "paddle.io",                 title = "paddle.io" },
+  { file = "lua/paddle/jit/init.lua",                out_dir = "api/jit",             prefix = "paddle.jit",                title = "paddle.jit" },
+  { file = "lua/paddle/utils/download.lua",          out_dir = "api/utils",           prefix = "paddle.utils",              title = "paddle.utils" },
+  { file = "lua/paddle/utils/cpp_extension.lua",     out_dir = "api/utils",           prefix = "paddle.utils.cpp_extension", title = "paddle.utils.cpp_extension", no_overview = true },
+  { file = "lua/paddle/vision/transforms/init.lua",  out_dir = "api/vision/transforms", prefix = "paddle.vision.transforms", title = "paddle.vision.transforms" },
+  { file = "lua/paddle/vision/models/resnet.lua",    out_dir = "api/vision/models",   prefix = "paddle.vision.models",      title = "paddle.vision.models" },
+  { dir = "lua/paddle/nn/layers",        out_dir = "api/nn/layers",        prefix = "paddle",                title = "paddle.nn" },
+  { dir = "lua/paddle/vision/datasets",  out_dir = "api/vision/datasets",  prefix = "paddle.vision.datasets", title = "paddle.vision.datasets",
+    -- 无独立 rule 的文件说明(继承类/聚合文件)
     extras = {
-      fashion_mnist = "FashionMNIST 继承 MNIST(仅覆写 URL/NAME/FILES,其余同 MNIST)——构造签名见 [MNIST](mnist.html)。",
+      fashion_mnist = "FashionMNIST 继承 MNIST(仅覆写 URL/NAME/FILES)——构造签名见 [MNIST](mnist.html)。",
     } },
 }
 
@@ -438,18 +485,19 @@ local function expand_modules(mods)
   local out = {}
   for _, m in ipairs(mods) do
     if m.file then
+      m.extras = m.extras
       out[#out + 1] = m
     else
       local files = scan_dir(m.dir, function(p)
         return p:match("%.lua$") ~= nil and p:match("init%.lua$") == nil
       end)
       for _, f in ipairs(files) do
-        local base = f:match("([^/]+)%.lua$")
         out[#out + 1] = {
           file = m.dir .. "/" .. f,
-          out = m.out_dir .. "/" .. base .. ".md",
-          title = m.title_prefix .. base,
-          extra = m.extras and m.extras[base] or nil,
+          out_dir = m.out_dir,
+          prefix = m.prefix,
+          title = m.title,
+          extras = m.extras,
         }
       end
     end
@@ -457,20 +505,99 @@ local function expand_modules(mods)
   return out
 end
 
-local function build()
-  mkdirs(API_DIR)
-  for _, mod in ipairs(expand_modules(MODULES)) do
-    local funcs = scan_module(mod.file)
-    funcs = funcs or {}
-    local full = { file = mod.file, title = mod.title, out = mod.out,
-      funcs = funcs, extra = mod.extra }
-    local md = render_module(full)
-    local dst = SRC_WEB .. "/" .. mod.out
-    local d = dst:match("^(.*)/[^/]+$")
-    if d then mkdirs(d) end
-    write_file(dst, md .. "\n")
-    print(("gen %s: %d funcs -> %s"):format(mod.file, #funcs, mod.out))
+-- 文件名 slug:保留大小写(Paddle 官方 Conv1D 与 conv1d 同目录区分靠大小写)
+local function api_slug(name) return name end
+
+-- 签名参数名列表(跳过 self)
+local function sig_params(f)
+  local t = {}
+  for _, e in ipairs(f.entries) do
+    if e.name ~= "self" then
+      t[#t + 1] = e.name ~= "" and e.name or "?"
+    end
   end
+  return table.concat(t, ", ")
+end
+
+local function build()
+  local mods = expand_modules(MODULES)
+  -- out_dir -> { api_list, extra_notes }
+  local overviews = {}
+  local written = 0
+  for _, mod in ipairs(mods) do
+    local funcs = scan_module(mod.file) or {}
+    local dir_out = SRC_WEB .. "/" .. mod.out_dir
+    mkdirs(dir_out)
+    if not overviews[mod.out_dir] then
+      overviews[mod.out_dir] = { api_list = {}, extra_notes = {} }
+    end
+    local ov = overviews[mod.out_dir]
+
+    -- 按 owner 分组:owner=="M" 顶层函数;类名 -> 类页
+    local classes = {}
+    for _, f in ipairs(funcs) do
+      if f.owner == "M" then
+        local slug = api_slug(f.name)
+        write_file(dir_out .. "/" .. slug .. ".md", render_function_page(mod, f) .. "\n")
+        ov.api_list[#ov.api_list + 1] = {
+          display = mod.prefix .. "." .. f.name, href = slug .. ".html",
+          sig = f.name .. "( " .. sig_params(f) .. " )",
+        }
+        written = written + 1
+      else
+        local c = classes[f.owner]
+        if not c then
+          c = { owner = f.owner, funcs = {} }
+          classes[f.owner] = c
+        end
+        c.funcs[#c.funcs + 1] = f
+      end
+    end
+    -- 类页(每类一页)
+    for _, c in pairs(classes) do
+      local slug = api_slug(c.owner)
+      write_file(dir_out .. "/" .. slug .. ".md",
+        render_class_page(mod, c.owner, c.funcs) .. "\n")
+      -- Overview 行:构造签名
+      local init_f = nil
+      for _, f in ipairs(c.funcs) do
+        if f.name == "_init" then init_f = f break end
+      end
+      local sig = c.owner .. "{ ... }"
+      if init_f then
+        sig = c.owner .. "{ " .. sig_params(init_f) .. " }"
+      end
+      ov.api_list[#ov.api_list + 1] = {
+        display = mod.prefix .. "." .. c.owner, href = slug .. ".html", sig = sig,
+      }
+      written = written + 1
+    end
+
+    -- dir 型的 extras(无独立 rule 的文件说明)转成 Overview 注记
+    if mod.extras then
+      for base, note in pairs(mod.extras) do
+        ov.extra_notes[#ov.extra_notes + 1] = note
+      end
+    end
+    print(("gen %s: %d funcs -> %s"):format(mod.file, #funcs, mod.out_dir))
+  end
+
+  -- 写各目录 Overview 索引页
+  for out_dir, ov in pairs(overviews) do
+    local title = nil
+    for _, mod in ipairs(mods) do
+      if mod.out_dir == out_dir and not mod.no_overview then
+        title = mod.title
+        break
+      end
+    end
+    title = title or (out_dir:match("[^/]+$") or out_dir)
+    local d = SRC_WEB .. "/" .. out_dir
+    mkdirs(d)
+    write_file(d .. "/index.md", render_overview(title, ov.api_list, ov.extra_notes) .. "\n")
+  end
+  print(("wrote %d API pages + %d overview pages"):format(written,
+    (function() local n = 0 for _ in pairs(overviews) do n = n + 1 end return n end)()))
 end
 
 build()

@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>paddle.optimizer · paddle.lua</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<header class="site">
+<a class="brand" href="../../index.html">paddle<span class="dot">.lua</span></a>
+<span class="tagline">PaddlePaddle 的 Lua 前端 —— 无需 Python 运行时</span>
+<div class="searchbox">
+<input id="search-input" type="search" placeholder="搜索文档(Ctrl+K)…"
+ autocomplete="off" aria-label="搜索文档">
+<div class="results" id="search-results"></div>
+</div>
+</header>
+<div class="layout">
+<nav class="sidebar">
+<details open><summary><a href="../../api/index.html">api</a></summary>
+<details><summary><a href="../../api/io/index.html">io</a></summary>
+<a href="../../api/io/BatchSampler.html">paddle.io.BatchSampler</a>
+<a href="../../api/io/ConcatDataset.html">paddle.io.ConcatDataset</a>
+<a href="../../api/io/DataLoader.html">paddle.io.DataLoader</a>
+<a href="../../api/io/RandomSampler.html">paddle.io.RandomSampler</a>
+<a href="../../api/io/SequenceSampler.html">paddle.io.SequenceSampler</a>
+<a href="../../api/io/Subset.html">paddle.io.Subset</a>
+<a href="../../api/io/TensorDataset.html">paddle.io.TensorDataset</a>
+<a href="../../api/io/WeightedRandomSampler.html">paddle.io.WeightedRandomSampler</a>
+</details>
+<details><summary><a href="../../api/jit/index.html">jit</a></summary>
+<a href="../../api/jit/trace.html">paddle.jit.trace</a>
+</details>
+<details><summary><a href="../../api/nn/index.html">nn</a></summary>
+<details><summary><a href="../../api/nn/functional/index.html">functional</a></summary>
+<a href="../../api/nn/functional/adaptive_avg_pool1d.html">paddle.nn.functional.adaptive_avg_pool1d</a>
+<a href="../../api/nn/functional/adaptive_avg_pool2d.html">paddle.nn.functional.adaptive_avg_pool2d</a>
+<a href="../../api/nn/functional/adaptive_avg_pool3d.html">paddle.nn.functional.adaptive_avg_pool3d</a>
+<a href="../../api/nn/functional/adaptive_max_pool1d.html">paddle.nn.functional.adaptive_max_pool1d</a>
+<a href="../../api/nn/functional/adaptive_max_pool2d.html">paddle.nn.functional.adaptive_max_pool2d</a>
+<a href="../../api/nn/functional/adaptive_max_pool3d.html">paddle.nn.functional.adaptive_max_pool3d</a>
+<a href="../../api/nn/functional/avg_pool1d.html">paddle.nn.functional.avg_pool1d</a>
+<a href="../../api/nn/functional/avg_pool2d.html">paddle.nn.functional.avg_pool2d</a>
+<a href="../../api/nn/functional/avg_pool3d.html">paddle.nn.functional.avg_pool3d</a>
+<a href="../../api/nn/functional/batch_norm.html">paddle.nn.functional.batch_norm</a>
+<a href="../../api/nn/functional/binary_cross_entropy.html">paddle.nn.functional.binary_cross_entropy</a>
+<a href="../../api/nn/functional/binary_cross_entropy_with_logits.html">paddle.nn.functional.binary_cross_entropy_with_logits</a>
+<a href="../../api/nn/functional/celu.html">paddle.nn.functional.celu</a>
+<a href="../../api/nn/functional/cross_entropy.html">paddle.nn.functional.cross_entropy</a>
+<a href="../../api/nn/functional/dropout.html">paddle.nn.functional.dropout</a>
+<a href="../../api/nn/functional/elu.html">paddle.nn.functional.elu</a>
+<a href="../../api/nn/functional/gelu.html">paddle.nn.functional.gelu</a>
+<a href="../../api/nn/functional/gumbel_softmax.html">paddle.nn.functional.gumbel_softmax</a>
+<a href="../../api/nn/functional/hardshrink.html">paddle.nn.functional.hardshrink</a>
+<a href="../../api/nn/functional/hardsigmoid.html">paddle.nn.functional.hardsigmoid</a>
+<a href="../../api/nn/functional/hardswish.html">paddle.nn.functional.hardswish</a>
+<a href="../../api/nn/functional/hardtanh.html">paddle.nn.functional.hardtanh</a>
+<a href="../../api/nn/functional/l1_loss.html">paddle.nn.functional.l1_loss</a>
+<a href="../../api/nn/functional/layer_norm.html">paddle.nn.functional.layer_norm</a>
+<a href="../../api/nn/functional/leaky_relu.html">paddle.nn.functional.leaky_relu</a>
+<a href="../../api/nn/functional/log_sigmoid.html">paddle.nn.functional.log_sigmoid</a>
+<a href="../../api/nn/functional/log_softmax.html">paddle.nn.functional.log_softmax</a>
+<a href="../../api/nn/functional/max_pool1d.html">paddle.nn.functional.max_pool1d</a>
+<a href="../../api/nn/functional/max_pool2d.html">paddle.nn.functional.max_pool2d</a>
+<a href="../../api/nn/functional/max_pool3d.html">paddle.nn.functional.max_pool3d</a>
+<a href="../../api/nn/functional/maxout.html">paddle.nn.functional.maxout</a>
+<a href="../../api/nn/functional/mish.html">paddle.nn.functional.mish</a>
+<a href="../../api/nn/functional/mse_loss.html">paddle.nn.functional.mse_loss</a>
+<a href="../../api/nn/functional/prelu.html">paddle.nn.functional.prelu</a>
+<a href="../../api/nn/functional/relu.html">paddle.nn.functional.relu</a>
+<a href="../../api/nn/functional/relu6.html">paddle.nn.functional.relu6</a>
+<a href="../../api/nn/functional/rrelu.html">paddle.nn.functional.rrelu</a>
+<a href="../../api/nn/functional/selu.html">paddle.nn.functional.selu</a>
+<a href="../../api/nn/functional/sigmoid.html">paddle.nn.functional.sigmoid</a>
+<a href="../../api/nn/functional/silu.html">paddle.nn.functional.silu</a>
+<a href="../../api/nn/functional/smooth_l1_loss.html">paddle.nn.functional.smooth_l1_loss</a>
+<a href="../../api/nn/functional/softmax.html">paddle.nn.functional.softmax</a>
+<a href="../../api/nn/functional/softplus.html">paddle.nn.functional.softplus</a>
+<a href="../../api/nn/functional/softshrink.html">paddle.nn.functional.softshrink</a>
+<a href="../../api/nn/functional/softsign.html">paddle.nn.functional.softsign</a>
+<a href="../../api/nn/functional/swish.html">paddle.nn.functional.swish</a>
+<a href="../../api/nn/functional/tanh.html">paddle.nn.functional.tanh</a>
+<a href="../../api/nn/functional/tanhshrink.html">paddle.nn.functional.tanhshrink</a>
+<a href="../../api/nn/functional/thresholded_relu.html">paddle.nn.functional.thresholded_relu</a>
+</details>
+<details><summary><a href="../../api/nn/layers/index.html">layers</a></summary>
+<a href="../../api/nn/layers/AdaptiveAvgPool1D.html">paddle.AdaptiveAvgPool1D</a>
+<a href="../../api/nn/layers/AdaptiveAvgPool2D.html">paddle.AdaptiveAvgPool2D</a>
+<a href="../../api/nn/layers/AdaptiveAvgPool3D.html">paddle.AdaptiveAvgPool3D</a>
+<a href="../../api/nn/layers/AdaptiveMaxPool1D.html">paddle.AdaptiveMaxPool1D</a>
+<a href="../../api/nn/layers/AdaptiveMaxPool2D.html">paddle.AdaptiveMaxPool2D</a>
+<a href="../../api/nn/layers/AdaptiveMaxPool3D.html">paddle.AdaptiveMaxPool3D</a>
+<a href="../../api/nn/layers/AvgPool1D.html">paddle.AvgPool1D</a>
+<a href="../../api/nn/layers/AvgPool2D.html">paddle.AvgPool2D</a>
+<a href="../../api/nn/layers/AvgPool3D.html">paddle.AvgPool3D</a>
+<a href="../../api/nn/layers/BCELoss.html">paddle.BCELoss</a>
+<a href="../../api/nn/layers/BCEWithLogitsLoss.html">paddle.BCEWithLogitsLoss</a>
+<a href="../../api/nn/layers/CELU.html">paddle.CELU</a>
+<a href="../../api/nn/layers/Conv1D.html">paddle.Conv1D</a>
+<a href="../../api/nn/layers/Conv1DTranspose.html">paddle.Conv1DTranspose</a>
+<a href="../../api/nn/layers/Conv2D.html">paddle.Conv2D</a>
+<a href="../../api/nn/layers/Conv2DTranspose.html">paddle.Conv2DTranspose</a>
+<a href="../../api/nn/layers/Conv3D.html">paddle.Conv3D</a>
+<a href="../../api/nn/layers/Conv3DTranspose.html">paddle.Conv3DTranspose</a>
+<a href="../../api/nn/layers/CrossEntropyLoss.html">paddle.CrossEntropyLoss</a>
+<a href="../../api/nn/layers/Dropout.html">paddle.Dropout</a>
+<a href="../../api/nn/layers/Dropout2D.html">paddle.Dropout2D</a>
+<a href="../../api/nn/layers/Dropout3D.html">paddle.Dropout3D</a>
+<a href="../../api/nn/layers/ELU.html">paddle.ELU</a>
+<a href="../../api/nn/layers/Embedding.html">paddle.Embedding</a>
+<a href="../../api/nn/layers/Flatten.html">paddle.Flatten</a>
+<a href="../../api/nn/layers/GELU.html">paddle.GELU</a>
+<a href="../../api/nn/layers/GroupNorm.html">paddle.GroupNorm</a>
+<a href="../../api/nn/layers/Hardshrink.html">paddle.Hardshrink</a>
+<a href="../../api/nn/layers/Hardsigmoid.html">paddle.Hardsigmoid</a>
+<a href="../../api/nn/layers/Hardswish.html">paddle.Hardswish</a>
+<a href="../../api/nn/layers/Hardtanh.html">paddle.Hardtanh</a>
+<a href="../../api/nn/layers/L1Loss.html">paddle.L1Loss</a>
+<a href="../../api/nn/layers/LayerNorm.html">paddle.LayerNorm</a>
+<a href="../../api/nn/layers/LeakyReLU.html">paddle.LeakyReLU</a>
+<a href="../../api/nn/layers/Linear.html">paddle.Linear</a>
+<a href="../../api/nn/layers/LogSigmoid.html">paddle.LogSigmoid</a>
+<a href="../../api/nn/layers/LogSoftmax.html">paddle.LogSoftmax</a>
+<a href="../../api/nn/layers/MSELoss.html">paddle.MSELoss</a>
+<a href="../../api/nn/layers/MaxPool1D.html">paddle.MaxPool1D</a>
+<a href="../../api/nn/layers/MaxPool2D.html">paddle.MaxPool2D</a>
+<a href="../../api/nn/layers/MaxPool3D.html">paddle.MaxPool3D</a>
+<a href="../../api/nn/layers/Maxout.html">paddle.Maxout</a>
+<a href="../../api/nn/layers/Mish.html">paddle.Mish</a>
+<a href="../../api/nn/layers/PReLU.html">paddle.PReLU</a>
+<a href="../../api/nn/layers/RReLU.html">paddle.RReLU</a>
+<a href="../../api/nn/layers/ReLU.html">paddle.ReLU</a>
+<a href="../../api/nn/layers/ReLU6.html">paddle.ReLU6</a>
+<a href="../../api/nn/layers/SELU.html">paddle.SELU</a>
+<a href="../../api/nn/layers/Sigmoid.html">paddle.Sigmoid</a>
+<a href="../../api/nn/layers/Silu.html">paddle.Silu</a>
+<a href="../../api/nn/layers/SmoothL1Loss.html">paddle.SmoothL1Loss</a>
+<a href="../../api/nn/layers/Softmax.html">paddle.Softmax</a>
+<a href="../../api/nn/layers/Softmax2D.html">paddle.Softmax2D</a>
+<a href="../../api/nn/layers/Softplus.html">paddle.Softplus</a>
+<a href="../../api/nn/layers/Softshrink.html">paddle.Softshrink</a>
+<a href="../../api/nn/layers/Softsign.html">paddle.Softsign</a>
+<a href="../../api/nn/layers/Swish.html">paddle.Swish</a>
+<a href="../../api/nn/layers/Tanh.html">paddle.Tanh</a>
+<a href="../../api/nn/layers/Tanhshrink.html">paddle.Tanhshrink</a>
+<a href="../../api/nn/layers/ThresholdedReLU.html">paddle.ThresholdedReLU</a>
+</details>
+</details>
+<details open><summary><a href="../../api/optimizer/index.html">optimizer</a></summary>
+<a href="../../api/optimizer/Adam.html">paddle.optimizer.Adam</a>
+<a href="../../api/optimizer/Momentum.html">paddle.optimizer.Momentum</a>
+<a href="../../api/optimizer/Optimizer.html">paddle.optimizer.Optimizer</a>
+<a href="../../api/optimizer/SGD.html">paddle.optimizer.SGD</a>
+</details>
+<details><summary><a href="../../api/top/index.html">top</a></summary>
+<a href="../../api/top/abs.html">paddle.abs</a>
+<a href="../../api/top/argmax.html">paddle.argmax</a>
+<a href="../../api/top/argsort.html">paddle.argsort</a>
+<a href="../../api/top/cast.html">paddle.cast</a>
+<a href="../../api/top/concat.html">paddle.concat</a>
+<a href="../../api/top/divide.html">paddle.divide</a>
+<a href="../../api/top/equal.html">paddle.equal</a>
+<a href="../../api/top/full.html">paddle.full</a>
+<a href="../../api/top/greater_equal.html">paddle.greater_equal</a>
+<a href="../../api/top/greater_than.html">paddle.greater_than</a>
+<a href="../../api/top/less_equal.html">paddle.less_equal</a>
+<a href="../../api/top/less_than.html">paddle.less_than</a>
+<a href="../../api/top/log.html">paddle.log</a>
+<a href="../../api/top/log10.html">paddle.log10</a>
+<a href="../../api/top/maximum.html">paddle.maximum</a>
+<a href="../../api/top/mean.html">paddle.mean</a>
+<a href="../../api/top/minimum.html">paddle.minimum</a>
+<a href="../../api/top/multiply.html">paddle.multiply</a>
+<a href="../../api/top/not_equal.html">paddle.not_equal</a>
+<a href="../../api/top/ones.html">paddle.ones</a>
+<a href="../../api/top/sqrt.html">paddle.sqrt</a>
+<a href="../../api/top/square.html">paddle.square</a>
+<a href="../../api/top/stack.html">paddle.stack</a>
+<a href="../../api/top/subtract.html">paddle.subtract</a>
+<a href="../../api/top/sum.html">paddle.sum</a>
+<a href="../../api/top/topk.html">paddle.topk</a>
+<a href="../../api/top/unsqueeze.html">paddle.unsqueeze</a>
+<a href="../../api/top/zeros.html">paddle.zeros</a>
+</details>
+<details><summary><a href="../../api/utils/index.html">utils</a></summary>
+<a href="../../api/utils/load.html">paddle.utils.cpp_extension.load</a>
+<a href="../../api/utils/download.html">paddle.utils.download</a>
+</details>
+<details><summary><a href="../../api/vision/index.html">vision</a></summary>
+<details><summary><a href="../../api/vision/datasets/index.html">datasets</a></summary>
+<a href="../../api/vision/datasets/Cifar10.html">paddle.vision.datasets.Cifar10</a>
+<a href="../../api/vision/datasets/MNIST.html">paddle.vision.datasets.MNIST</a>
+</details>
+<details><summary><a href="../../api/vision/models/index.html">models</a></summary>
+<a href="../../api/vision/models/BasicBlock.html">paddle.vision.models.BasicBlock</a>
+<a href="../../api/vision/models/BottleneckBlock.html">paddle.vision.models.BottleneckBlock</a>
+<a href="../../api/vision/models/ResNet.html">paddle.vision.models.ResNet</a>
+<a href="../../api/vision/models/resnet18.html">paddle.vision.models.resnet18</a>
+<a href="../../api/vision/models/resnet34.html">paddle.vision.models.resnet34</a>
+<a href="../../api/vision/models/resnet50.html">paddle.vision.models.resnet50</a>
+</details>
+<details><summary><a href="../../api/vision/transforms/index.html">transforms</a></summary>
+<a href="../../api/vision/transforms/Compose.html">paddle.vision.transforms.Compose</a>
+<a href="../../api/vision/transforms/Normalize.html">paddle.vision.transforms.Normalize</a>
+<a href="../../api/vision/transforms/RandomCrop.html">paddle.vision.transforms.RandomCrop</a>
+<a href="../../api/vision/transforms/RandomHorizontalFlip.html">paddle.vision.transforms.RandomHorizontalFlip</a>
+<a href="../../api/vision/transforms/Resize.html">paddle.vision.transforms.Resize</a>
+<a href="../../api/vision/transforms/ToTensor.html">paddle.vision.transforms.ToTensor</a>
+</details>
+</details>
+<a href="../../api/insight.html">Insight7(numpy 替身)</a>
+<a href="../../api/gc.html">paddle 显存追踪(GC)</a>
+<a href="../../api/tensor.html">paddle.Tensor</a>
+<a href="../../api/autograd.html">paddle.autograd</a>
+<a href="../../api/device.html">paddle.device(place)</a>
+<a href="../../api/dtype.html">paddle.dtype</a>
+<a href="../../api/serialization.html">paddle.save / paddle.load</a>
+<a href="../../api/scope.html">paddle.scope</a>
+</details>
+<details><summary><a href="../../tutorials/index.html">tutorials</a></summary>
+<a href="../../tutorials/cifar10.html">CIFAR-10 图像分类</a>
+<a href="../../tutorials/mnist.html">MNIST 手写数字识别</a>
+</details>
+<a href="../../install.html">安装</a></nav>
+<div class="wrap">
+<main class="content">
+<div class="crumbs"><a href="../../api/index.html">api</a><span class="sep">/</span><a href="../../api/optimizer/index.html">optimizer</a><span class="sep">/</span>paddle.optimizer</div>
+<h1 id="paddle.optimizer">paddle.optimizer</h1><blockquote><p>由 <code>tools/gen/gen_api_docs.lua</code> 自动生成。<strong>不要手改</strong>。</p></blockquote><table><thead><tr><th>API</th><th>签名</th></tr></thead><tbody><tr><td><a href="Adam.html">paddle.optimizer.Adam</a></td><td><code>Adam{ parameters, learning_rate, beta1, beta2, epsilon, weight_decay, grad_clip }</code></td></tr><tr><td><a href="Optimizer.html">paddle.optimizer.Optimizer</a></td><td><code>Optimizer{ parameters, learning_rate, weight_decay, grad_clip }</code></td></tr><tr><td><a href="Momentum.html">paddle.optimizer.Momentum</a></td><td><code>Momentum{ parameters, learning_rate, momentum, weight_decay, use_nesterov, grad_clip }</code></td></tr><tr><td><a href="SGD.html">paddle.optimizer.SGD</a></td><td><code>SGD{ parameters, learning_rate, weight_decay, grad_clip }</code></td></tr></tbody></table><div class="pager"><a href="../../api/optimizer/SGD.html">← paddle.optimizer.SGD</a><a href="../../api/scope.html">→ paddle.scope</a></div>
+</main>
+</div>
+</div>
+<footer class="site">paddle.lua · 由 <code>tools/gen/gen_site.lua</code> 从 markdown 生成(纯 Lua,零依赖) · 源:<code>docs/web/src/</code></footer>
+<script src="../../assets/search-index.js"></script>
+<script>
+(function(){
+"use strict";
+var IDX = window.__SEARCH_INDEX__ || [];
+var input = document.getElementById("search-input");
+var box = document.getElementById("search-results");
+function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;")}
+function open_(){
+  var q = input.value.trim().toLowerCase();
+  box.innerHTML = "";
+  if(!q){box.classList.remove("show");return}
+  var hits = [];
+  for(var i=0;i<IDX.length;i++){
+    var e = IDX[i];
+    var score = -1;
+    if(e.t.toLowerCase().indexOf(q)===0) score=0;
+    else if(e.t.toLowerCase().indexOf(q)>=0) score=1;
+    else if(e.k.indexOf(q)>=0) score=2;
+    if(score>=0) hits.push([score,e]);
+  }
+  hits.sort(function(a,b){return a[0]-b[0]});
+  if(!hits.length){
+    box.innerHTML = '<div class="empty">无匹配: '+esc(input.value)+"</div>";
+  } else {
+    for(var j=0;j<hits.length && j<30;j++){
+      var e=hits[j][1];
+      var a=document.createElement("a");
+      a.href=e.u;
+      a.innerHTML=esc(e.t)+(e.c?'<span class="crumb">'+esc(e.c)+"</span>":"");
+      box.appendChild(a);
+    }
+  }
+  box.classList.add("show");
+}
+input.addEventListener("input", open_);
+input.addEventListener("focus", open_);
+document.addEventListener("keydown", function(ev){
+  if((ev.ctrlKey||ev.metaKey)&&ev.key.toLowerCase()==="k"){
+    ev.preventDefault(); input.focus(); input.select();
+  }
+});
+document.addEventListener("click", function(ev){
+  if(!box.contains(ev.target) && ev.target!==input) box.classList.remove("show");
+});
+})();
+</script>
+</body>
+</html>
