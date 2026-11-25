@@ -230,9 +230,19 @@
 <div class="wrap">
 <main class="content">
 <div class="crumbs"><a href="../../../api/index.html">api</a><span class="sep">/</span><a href="../../../api/nn/index.html">nn</a><span class="sep">/</span><a href="../../../api/nn/layers/index.html">layers</a><span class="sep">/</span>paddle.nn.GELU</div>
-<h1 id="paddle.nn.gelu">paddle.nn.GELU</h1><blockquote><p>由 <code>tools/gen/gen_api_docs.lua</code> 从 <code>lua/paddle/nn/layers/activation.lua</code> 的 argrule schema 自动生成。<strong>不要手改</strong> —— 改 API 请改源码再重跑生成器。</p></blockquote><p><code>paddle.nn.GELU{  }</code></p><p><strong>参数</strong></p><table><thead><tr><th>参数</th><th>类型</th><th>必填</th><th>默认</th><th>说明</th></tr></thead><tbody></tbody></table><div class="pager"><a href="../../../api/nn/layers/Flatten.html">← paddle.nn.Flatten</a><a href="../../../api/nn/layers/GroupNorm.html">→ paddle.nn.GroupNorm</a></div>
+<h1 id="paddle.nn.gelu">paddle.nn.GELU</h1><blockquote><p>由 <code>tools/gen/gen_api_docs.lua</code> 从 <code>lua/paddle/nn/layers/activation.lua</code> 的 argrule schema 自动生成。<strong>不要手改</strong> —— 改 API 请改源码再重跑生成器。</p></blockquote><p><code>paddle.nn.GELU{  }</code></p><p><strong>参数</strong></p><table><thead><tr><th>参数</th><th>类型</th><th>必填</th><th>默认</th><th>说明</th></tr></thead><tbody></tbody></table><h2 id="代码示例">代码示例</h2><pre data-lang="lua"><code>-- Example: paddle.nn.GELU
+local paddle = require &quot;paddle&quot;
+local nn = paddle.nn
+
+local layer = nn.GELU{}           -- 无参构造(默认参数)
+local x = paddle.full{ {2, 2}, 1.0 }   -- 正数输入,避开 log/sqrt 类域问题
+local y = layer(x)
+print(y:shape())                        -- {2, 2}
+</code></pre><div class="pager"><a href="../../../api/nn/layers/Flatten.html">← paddle.nn.Flatten</a><a href="../../../api/nn/layers/GroupNorm.html">→ paddle.nn.GroupNorm</a></div>
 </main>
-</div>
+<aside class="toc"><div class="toc-title">本页目录</div>
+<a href="#代码示例">代码示例</a>
+</aside></div>
 </div>
 <footer class="site">paddle.lua · 由 <code>tools/gen/gen_site.lua</code> 从 markdown 生成(纯 Lua,零依赖) · 源:<code>docs/web/src/</code></footer>
 <script src="../../../assets/search-index.js"></script>

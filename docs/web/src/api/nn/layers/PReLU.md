@@ -14,3 +14,15 @@
 | `data_format` | `string` |  | `"NCHW"` | NC/NCL/NCHW/NCDHW/NLC/NHWC/NDHWC (activation.py:581) |
 | `name` | `Optional { string }` |  | `` |  |
 
+## 代码示例
+
+```lua
+-- Example: paddle.nn.PReLU
+local paddle = require "paddle"
+local nn = paddle.nn
+
+local layer = nn.PReLU{ num_parameters = 1, init = 0.25 }
+local x = paddle.full{ {2, 2}, 1.0 }
+print(layer(x):shape())                  -- {2, 2}
+```
+

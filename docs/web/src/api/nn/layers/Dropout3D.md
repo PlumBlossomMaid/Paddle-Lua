@@ -12,3 +12,15 @@
 | `data_format` | `string` |  | `"NCDHW"` | 'NCDHW' \| 'NDHWC' (common.py:1002) |
 | `name` | `Optional { string }` |  | `` | optional layer name |
 
+## 代码示例
+
+```lua
+-- Example: paddle.nn.Dropout3D
+local paddle = require "paddle"
+local nn = paddle.nn
+
+local layer = nn.Dropout3D{ p = 0.0 }
+local x = paddle.ones{ 2, 2, 2, 2, 2 }
+print(layer(x):shape())                     -- {2, 2, 2, 2, 2}
+```
+

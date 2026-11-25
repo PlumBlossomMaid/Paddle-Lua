@@ -17,3 +17,15 @@
 | `bias_attr` | `any` |  | `` | false = no bias; default Constant(0.0) |
 | `name` | `Optional { string }` |  | `` |  |
 
+## 代码示例
+
+```lua
+-- Example: paddle.nn.LayerNorm
+local paddle = require "paddle"
+local nn = paddle.nn
+
+local layer = nn.LayerNorm{ normalized_shape = 4 }
+local x = paddle.full{ {2, 4}, 1.0 }
+print(layer(x):shape())                     -- {2, 4}
+```
+

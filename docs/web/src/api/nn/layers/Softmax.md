@@ -11,3 +11,15 @@
 | `axis` | `number` |  | `-1` | softmax axis, 1-based (activation.py:1628) |
 | `name` | `Optional { string }` |  | `` |  |
 
+## 代码示例
+
+```lua
+-- Example: paddle.nn.Softmax
+local paddle = require "paddle"
+local nn = paddle.nn
+
+local layer = nn.Softmax{ axis = -1 }   -- 沿最后一维
+local x = paddle.full{ {2, 3}, 1.0 }
+print(layer(x):shape())                  -- {2, 3}
+```
+

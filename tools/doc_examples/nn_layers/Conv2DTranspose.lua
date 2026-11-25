@@ -1,0 +1,7 @@
+-- Example: paddle.nn.Conv2DTranspose
+local paddle = require "paddle"
+local nn = paddle.nn
+
+local conv = nn.Conv2DTranspose{ in_channels = 2, out_channels = 4, kernel_size = 3, padding = 1 }
+local x = paddle.ones{ 1, 2, 4, 4 }
+print(conv(x):shape())                      -- {1, 4, 4, 4}

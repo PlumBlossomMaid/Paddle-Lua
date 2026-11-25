@@ -12,3 +12,15 @@
 | `return_mask` | `boolean` |  | `false` | also return max indices (pooling.py:1327) |
 | `name` | `Optional { string }` |  | `` | optional layer name |
 
+## 代码示例
+
+```lua
+-- Example: paddle.nn.AdaptiveMaxPool1D
+local paddle = require "paddle"
+local nn = paddle.nn
+
+local layer = nn.AdaptiveMaxPool1D{ output_size = 2 }
+local x = paddle.ones{ 1, 1, 4 }
+print(layer(x):shape())                   -- {1, 1, 2}
+```
+
