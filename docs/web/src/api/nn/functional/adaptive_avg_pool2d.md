@@ -12,3 +12,15 @@
 | `output_size` | `PoolLen` | ✓ | `` | target {H,W} (int = both) |
 | `data_format` | `string` |  | `"NCHW"` | 'NCHW' or 'NHWC' (pooling.py:1643) |
 
+## 代码示例
+
+```lua
+-- Example: paddle.nn.functional.adaptive_avg_pool2d
+local paddle = require "paddle"
+local F = paddle.nn.functional
+
+local x = paddle.full{ {1, 1, 4, 4}, 1.0 }
+local y = F.adaptive_avg_pool2d{ x = x, output_size = 2 }
+print(y:shape())                        -- {1, 1, 2, 2}
+```
+

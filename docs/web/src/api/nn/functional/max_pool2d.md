@@ -17,3 +17,15 @@
 | `dilation` | `PoolLen` |  | `1` | dilation (pooling.py:1188) |
 | `data_format` | `string` |  | `"NCHW"` | 'NCHW' or 'NHWC' (pooling.py:1189) |
 
+## 代码示例
+
+```lua
+-- Example: paddle.nn.functional.max_pool2d
+local paddle = require "paddle"
+local F = paddle.nn.functional
+
+local x = paddle.full{ {1, 1, 4, 4}, 1.0 }
+local y = F.max_pool2d{ x = x, kernel_size = 2 }
+print(y:shape())                        -- {1, 1, 2, 2}
+```
+

@@ -15,3 +15,15 @@
 | `exclusive` | `boolean` |  | `true` | exclude padding in avg (pooling.py:258) |
 | `ceil_mode` | `boolean` |  | `false` | ceil output shape (pooling.py:259) |
 
+## 代码示例
+
+```lua
+-- Example: paddle.nn.functional.avg_pool1d
+local paddle = require "paddle"
+local F = paddle.nn.functional
+
+local x = paddle.full{ {1, 1, 4}, 1.0 }
+local y = F.avg_pool1d{ x = x, kernel_size = 2 }
+print(y:shape())                        -- {1, 1, 2}
+```
+

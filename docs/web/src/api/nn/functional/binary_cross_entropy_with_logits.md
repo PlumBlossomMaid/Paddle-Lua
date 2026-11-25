@@ -14,3 +14,16 @@
 | `reduction` | `string` |  | `"mean"` | 'none' \| 'mean' \| 'sum' (loss.py:824) |
 | `pos_weight` | `Tensor` |  | `` | positive-class weight (loss.py:821); nil = none |
 
+## 代码示例
+
+```lua
+-- Example: paddle.nn.functional.binary_cross_entropy_with_logits
+local paddle = require "paddle"
+local F = paddle.nn.functional
+
+local logits = paddle.full{ {2, 3}, 0.0 }   -- 未过 sigmoid
+local label = paddle.full{ {2, 3}, 1.0 }
+local loss = F.binary_cross_entropy_with_logits{ logit = logits, label = label }
+print(loss:ndim())                           -- 0
+```
+

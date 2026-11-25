@@ -1,0 +1,7 @@
+-- Example: paddle.nn.functional.max_pool3d
+local paddle = require "paddle"
+local F = paddle.nn.functional
+
+local x = paddle.full{ {1, 1, 4, 4, 4}, 1.0 }
+local y = F.max_pool3d{ x = x, kernel_size = 2 }
+print(y:shape())                        -- {1, 1, 2, 2, 2}

@@ -1,0 +1,7 @@
+-- Example: paddle.nn.functional.log_softmax
+local paddle = require "paddle"
+local F = paddle.nn.functional
+
+local x = paddle.full{ {2, 3}, 1.0 }
+local y = F.log_softmax(x)                       -- 默认沿最后一维(axis=-1)
+print(y:shape())                        -- {2, 3}

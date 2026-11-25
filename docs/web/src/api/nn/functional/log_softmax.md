@@ -11,3 +11,15 @@
 | `x` | `Tensor` | ✓ | `` | input tensor |
 | `axis` | `number` |  | `-1` | log-softmax axis, 1-based, negative from the end (C4) |
 
+## 代码示例
+
+```lua
+-- Example: paddle.nn.functional.log_softmax
+local paddle = require "paddle"
+local F = paddle.nn.functional
+
+local x = paddle.full{ {2, 3}, 1.0 }
+local y = F.log_softmax(x)                       -- 默认沿最后一维(axis=-1)
+print(y:shape())                        -- {2, 3}
+```
+

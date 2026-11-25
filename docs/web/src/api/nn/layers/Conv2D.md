@@ -1,8 +1,8 @@
-# paddle.Conv2D
+# paddle.nn.Conv2D
 
 > 由 `tools/gen/gen_api_docs.lua` 从 `lua/paddle/nn/layers/conv.lua` 的 argrule schema 自动生成。**不要手改** —— 改 API 请改源码再重跑生成器。
 
-`paddle.Conv2D{ in_channels, out_channels, kernel_size, [stride], [padding], [dilation], [groups], [padding_mode], [weight_attr], [bias_attr], [data_format], [output_padding], [bias], [name] }`
+`paddle.nn.Conv2D{ in_channels, out_channels, kernel_size, [stride], [padding], [dilation], [groups], [padding_mode], [weight_attr], [bias_attr], [data_format], [output_padding], [bias], [name] }`
 
 **参数**
 
@@ -22,4 +22,17 @@
 | `output_padding` | `IntOrList` |  | `0` | transpose only; ignored for conv |
 | `bias` | `boolean` |  | `true` | bias=False → bias_attr=false (conv.py:846) |
 | `name` | `Optional { string }` |  | `` |  |
+
+## 代码示例
+
+```lua
+-- Example: paddle.nn.Conv2D
+local paddle = require "paddle"
+local nn = paddle.nn
+
+local conv = nn.Conv2D{ in_channels = 1, out_channels = 4, kernel_size = 3, padding = 1 }
+local x = paddle.ones{ 1, 1, 8, 8 }     -- [N, C, H, W]
+local y = conv(x)
+print(y:shape())                         -- {1, 4, 8, 8}
+```
 

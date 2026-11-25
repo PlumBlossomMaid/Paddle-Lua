@@ -19,14 +19,11 @@
 
 <!-- example: autograd/grad -->
 
+<!-- example: autograd/no_grad -->
+
+<!-- example: autograd/set_grad_enabled -->
+
 ```lua
--- no_grad:推理 / 数据预处理时关梯度,省显存
-local paddle = require "paddle"
-
-local loss = paddle.autograd.no_grad(function()
-  return model:forward(x)
-end)
-
 -- Tensor 侧等价入口
 x:backward()                    -- 等价 backward{ tensors = { x } }
 x:backward{ retain_graph = true }

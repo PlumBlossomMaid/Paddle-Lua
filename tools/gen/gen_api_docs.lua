@@ -491,6 +491,8 @@ end
 local MODULES = {
   { file = "lua/paddle/top_ops.lua",                 out_dir = "api/top",             prefix = "paddle",                    title = "paddle 顶层算子",            ex_dir = "top" },
   { file = "lua/paddle/nn/functional.lua",           out_dir = "api/nn/functional",   prefix = "paddle.nn.functional",      title = "paddle.nn.functional",        ex_dir = "functional" },
+  { file = "lua/paddle/nn/layer.lua",                out_dir = "api/nn/layers",       prefix = "paddle.nn",                title = "paddle.nn",                    ex_dir = "nn_layers" },
+  { file = "lua/paddle/nn/containers.lua",           out_dir = "api/nn/layers",       prefix = "paddle.nn",                title = "paddle.nn",                    ex_dir = "nn_layers" },
   { file = "lua/paddle/optimizer.lua",               out_dir = "api/optimizer",       prefix = "paddle.optimizer",          title = "paddle.optimizer",            ex_dir = "optimizer" },
   { file = "lua/paddle/io.lua",                      out_dir = "api/io",              prefix = "paddle.io",                 title = "paddle.io",                    ex_dir = "io" },
   { file = "lua/paddle/jit/init.lua",                out_dir = "api/jit",             prefix = "paddle.jit",                title = "paddle.jit",                  ex_dir = "jit" },
@@ -498,7 +500,7 @@ local MODULES = {
   { file = "lua/paddle/utils/cpp_extension.lua",     out_dir = "api/utils",           prefix = "paddle.utils.cpp_extension", title = "paddle.utils.cpp_extension", no_overview = true, ex_dir = "utils" },
   { file = "lua/paddle/vision/transforms/init.lua",  out_dir = "api/vision/transforms", prefix = "paddle.vision.transforms", title = "paddle.vision.transforms",  ex_dir = "vision_transforms" },
   { file = "lua/paddle/vision/models/resnet.lua",    out_dir = "api/vision/models",   prefix = "paddle.vision.models",      title = "paddle.vision.models",        ex_dir = "vision_models" },
-  { dir = "lua/paddle/nn/layers",        out_dir = "api/nn/layers",        prefix = "paddle",                title = "paddle.nn",                    ex_dir = "nn_layers" },
+  { dir = "lua/paddle/nn/layers",        out_dir = "api/nn/layers",        prefix = "paddle.nn",            title = "paddle.nn",                    ex_dir = "nn_layers" },
   { dir = "lua/paddle/vision/datasets",  out_dir = "api/vision/datasets",  prefix = "paddle.vision.datasets", title = "paddle.vision.datasets",      ex_dir = "vision_datasets",
     -- 无独立 rule 的文件说明(继承类/聚合文件)
     extras = {

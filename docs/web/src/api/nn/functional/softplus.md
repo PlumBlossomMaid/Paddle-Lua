@@ -12,3 +12,15 @@
 | `beta` | `number` |  | `1.0` | softplus beta (yaml default, ops.yaml:5238) |
 | `threshold` | `number` |  | `20.0` | softplus threshold (yaml default 20.0, NOT the _ops default 2.0) |
 
+## 代码示例
+
+```lua
+-- Example: paddle.nn.functional.softplus
+local paddle = require "paddle"
+local F = paddle.nn.functional
+
+local x = paddle.full{ {2, 2}, 1.0 }   -- 正数输入,避免 log/sqrt 类域问题
+local y = F.softplus(x)                       -- 或表调用 F.softplus{ x = x }
+print(y:shape())                        -- {2, 2}
+```
+

@@ -1,8 +1,8 @@
-# paddle.AdaptiveMaxPool3D
+# paddle.nn.AdaptiveMaxPool3D
 
 > 由 `tools/gen/gen_api_docs.lua` 从 `lua/paddle/nn/layers/pooling.lua` 的 argrule schema 自动生成。**不要手改** —— 改 API 请改源码再重跑生成器。
 
-`paddle.AdaptiveMaxPool3D{ output_size, [return_mask], [name] }`
+`paddle.nn.AdaptiveMaxPool3D{ output_size, [return_mask], [name] }`
 
 **参数**
 

@@ -1,8 +1,8 @@
-# paddle.Swish
+# paddle.nn.Swish
 
 > 由 `tools/gen/gen_api_docs.lua` 从 `lua/paddle/nn/layers/activation.lua` 的 argrule schema 自动生成。**不要手改** —— 改 API 请改源码再重跑生成器。
 
-`paddle.Swish{  }`
+`paddle.nn.Swish{  }`
 
 **参数**
 

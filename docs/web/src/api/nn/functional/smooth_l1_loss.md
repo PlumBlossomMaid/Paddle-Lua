@@ -14,3 +14,16 @@
 | `delta` | `number` |  | `1.0` | huber threshold (loss.py:1186) |
 | `is_huber` | `boolean` |  | `true` | False divides loss by delta (loss.py:1200) |
 
+## 代码示例
+
+```lua
+-- Example: paddle.nn.functional.smooth_l1_loss
+local paddle = require "paddle"
+local F = paddle.nn.functional
+
+local input = paddle.full{ {2, 3}, 1.0 }
+local label = paddle.full{ {2, 3}, 0.0 }
+local loss = F.smooth_l1_loss{ input = input, label = label }
+print(loss:ndim())                      -- 0(标量,reduction=mean)
+```
+

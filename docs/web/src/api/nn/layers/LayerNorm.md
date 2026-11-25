@@ -1,8 +1,8 @@
-# paddle.LayerNorm
+# paddle.nn.LayerNorm
 
 > 由 `tools/gen/gen_api_docs.lua` 从 `lua/paddle/nn/layers/norm.lua` 的 argrule schema 自动生成。**不要手改** —— 改 API 请改源码再重跑生成器。
 
-`paddle.LayerNorm{ normalized_shape, [epsilon], [elementwise_affine], [bias], [weight_attr], [bias_attr], [name] }`
+`paddle.nn.LayerNorm{ normalized_shape, [epsilon], [elementwise_affine], [bias], [weight_attr], [bias_attr], [name] }`
 
 **参数**
 

@@ -1,8 +1,8 @@
-# paddle.Embedding
+# paddle.nn.Embedding
 
 > 由 `tools/gen/gen_api_docs.lua` 从 `lua/paddle/nn/layers/common.lua` 的 argrule schema 自动生成。**不要手改** —— 改 API 请改源码再重跑生成器。
 
-`paddle.Embedding{ num_embeddings, embedding_dim, [padding_idx], [sparse], [weight_attr], [name] }`
+`paddle.nn.Embedding{ num_embeddings, embedding_dim, [padding_idx], [sparse], [weight_attr], [name] }`
 
 **参数**
 
@@ -14,4 +14,18 @@
 | `sparse` | `boolean` |  | `false` | sparse gradient update (common.py:2295) |
 | `weight_attr` | `any` |  | `` | initializer (v2, 同 Linear) |
 | `name` | `Optional { string }` |  | `` | optional layer name |
+
+## 代码示例
+
+```lua
+-- Example: paddle.nn.Embedding
+local paddle = require "paddle"
+local nn = paddle.nn
+
+local emb = nn.Embedding{ num_embeddings = 10, embedding_dim = 4 }
+-- 输入是 id 张量(1-based id,C4)
+local ids = paddle.full{ {2}, 1, "int64" }
+local y = emb(ids)
+print(y:shape())                         -- {2, 4}
+```
 

@@ -1,8 +1,8 @@
-# paddle.BCEWithLogitsLoss
+# paddle.nn.BCEWithLogitsLoss
 
 > 由 `tools/gen/gen_api_docs.lua` 从 `lua/paddle/nn/layers/loss.lua` 的 argrule schema 自动生成。**不要手改** —— 改 API 请改源码再重跑生成器。
 
-`paddle.BCEWithLogitsLoss{ [weight], [reduction], [pos_weight], [name] }`
+`paddle.nn.BCEWithLogitsLoss{ [weight], [reduction], [pos_weight], [name] }`
 
 **参数**
 

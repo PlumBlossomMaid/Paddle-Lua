@@ -1,8 +1,8 @@
-# paddle.Dropout3D
+# paddle.nn.Dropout3D
 
 > 由 `tools/gen/gen_api_docs.lua` 从 `lua/paddle/nn/layers/common.lua` 的 argrule schema 自动生成。**不要手改** —— 改 API 请改源码再重跑生成器。
 
-`paddle.Dropout3D{ [p], [data_format], [name] }`
+`paddle.nn.Dropout3D{ [p], [data_format], [name] }`
 
 **参数**
 

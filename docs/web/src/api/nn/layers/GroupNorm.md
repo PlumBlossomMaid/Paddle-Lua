@@ -1,8 +1,8 @@
-# paddle.GroupNorm
+# paddle.nn.GroupNorm
 
 > 由 `tools/gen/gen_api_docs.lua` 从 `lua/paddle/nn/layers/norm.lua` 的 argrule schema 自动生成。**不要手改** —— 改 API 请改源码再重跑生成器。
 
-`paddle.GroupNorm{ num_groups, num_channels, [epsilon], [affine], [weight_attr], [bias_attr], [data_format], [name] }`
+`paddle.nn.GroupNorm{ num_groups, num_channels, [epsilon], [affine], [weight_attr], [bias_attr], [data_format], [name] }`
 
 **参数**
 
