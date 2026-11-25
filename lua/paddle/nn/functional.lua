@@ -1003,9 +1003,13 @@ M.layer_norm = rule {
 }(function(x, normalized_shape, weight, bias, epsilon)
   local begin_axis
   if type(normalized_shape) == "number" then
-    begin_axis = normalized_shape - 1      -- 单轴:该 1-based 轴 → 0-based
+    -- 单轴 int 镜像 Python (n,):normalized_ndim=1 → begin = input_ndim - 1
+    -- (norm.py:421 begin_norm_axis = input_ndim - normalized_ndim)。
+    -- 不能用 n-1:n 是末维 size 不是轴号(x={2,4} n=4 → 4-1=3 ≥ ndim=2
+    -- 报 begin_norm_axis must be less than dimensions,实测 2026-11-26)。
+    begin_axis = #x:shape() - 1
   else
-    begin_axis = normalized_shape[1] - 1   -- 闭区间起点
+    begin_axis = normalized_shape[1] - 1   -- 闭区间起点(1-based → 0-based)
   end
   return paddle_core.pd_op_layer_norm(x, weight, bias, epsilon, begin_axis)
   -- ops_gen.h:281

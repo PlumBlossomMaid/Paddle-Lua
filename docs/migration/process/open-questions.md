@@ -231,6 +231,15 @@
 | 倾向 | 大概率极少甚至没有(Paddle 的惯例是默认值就写 `None`,`sum` 的 `axis` 在 yaml 里默认是空 `IntArray`,`ops.yaml:5455`)。**但没查之前不许当成没有** |
 | 影响 | 不阻塞 G0;P3 前查完。若真有,api 文档要逐个点名并给显式写法(如 `paddle.NONE` 哨兵),不能靠传 nil |
 
+### Q-28 · pd_op_full 创建的 tensor 默认 `stop_gradient=true`,与 Python `paddle.ones` 默认 False 不一致
+
+| | |
+|---|---|
+| 现象 | `paddle.autograd.grad{outputs=y, inputs={x}}` 在 `y = multiply(x, w)`、x/w 未显式 `set_stop_gradient(false)` 时报 `FatalError: Null autograd_meta gotten from unsafe_autograd_meta()`(utils.cc:119)。Python `paddle.ones((2,2))` 出来的 tensor **默认可反传**(stop_gradient=False,建图);Lua 侧 pd_op_full/pd_op_ones 的 C 直调产物默认不跟踪 |
+| 已排查 | 2026-11-26 探针实测:`x:set_stop_gradient(false)` 后 grad 正常返回(dx=3.0/dw=1.0,数值正确);不设即 Null autograd_meta。差异在 tensor 创建层,不在 autograd.grad |
+| 需要 | 决策:C 层建 tensor 时是否镜像 Python 默认(stop_gradient=False)?涉及 tensor 创建的 C ABI 全链(pd_op_* 输出),改默认影响面大,需产品层(P1/P6 契约)定;定之前文档示例一律显式 `set_stop_gradient(false)` |
+| 影响 | 用户从 Python 迁移的第一体验(照抄代码不反传,报错信息不指向原因)。不阻塞文档站(示例已显式设置) |
+
 ## 2. 已关闭
 
 | # | 问题 | 结论 | 关闭时间 |

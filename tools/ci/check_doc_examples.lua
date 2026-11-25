@@ -58,19 +58,23 @@ end
 
 -- 执行检查:逐个 spawn 子进程真实跑(require paddle)。
 -- 需要环境:调用方先设好 PATH(paddle DLL / sol 库 / insight,见
--- build-test/dl-deps/run_lanes_*.bat 的 set P=...)并指定解释器
+-- build-test/dl-deps/run_docex_check.bat)、LUA_PATH(仓库 lua/ 目录)、
+-- LUA_CPATH(paddle_core.dll 所在 build-test/),并指定解释器
 -- (默认 luajit;可用 PADDLE_DOCEX_LUA 覆盖)。CI 的 ubuntu runner 无
 -- libpaddle,只能跑语法检查模式;执行检查由本地 / 有 Paddle 环境的 job 跑。
 local LUA_EXE = os.getenv("PADDLE_DOCEX_LUA") or "luajit"
 
+-- 注意 Lua 5.1/LuaJIT 的 os.execute 返回 **数字退出码**(0=成功),不是布尔;
+-- 5.2+ 返回 true/nil/false。两种都要正确判断,否则任何退出码都判 PASS(假绿)。
 local function run_ok(path)
   local cmd = LUA_EXE .. " " .. path
-  local ok, _, code = os.execute(cmd)
-  if not ok or (type(code) == "number" and code ~= 0) then
-    io.stderr:write(("RUN FAIL    %s: %s exited non-zero\n"):format(path, LUA_EXE))
-    return false
+  local code = os.execute(cmd)
+  if code == true or code == 0 then
+    return true
   end
-  return true
+  io.stderr:write(("RUN FAIL    %s: %s exited %s\n"):format(
+    path, LUA_EXE, tostring(code)))
+  return false
 end
 
 local examples = scan_examples(EX)

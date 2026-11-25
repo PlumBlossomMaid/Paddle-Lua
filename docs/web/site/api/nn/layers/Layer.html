@@ -231,14 +231,19 @@
 <main class="content">
 <div class="crumbs"><a href="../../../api/index.html">api</a><span class="sep">/</span><a href="../../../api/nn/index.html">nn</a><span class="sep">/</span><a href="../../../api/nn/layers/index.html">layers</a><span class="sep">/</span>paddle.nn.Layer</div>
 <h1 id="paddle.nn.layer">paddle.nn.Layer</h1><blockquote><p>由 <code>tools/gen/gen_api_docs.lua</code> 从 <code>lua/paddle/nn/layer.lua</code> 的 argrule schema 自动生成。<strong>不要手改</strong> —— 改 API 请改源码再重跑生成器。</p></blockquote><h2 id="addparameter">add_parameter</h2><p><code>paddle.nn.Layer:add_parameter( name, tensor )</code></p><p><strong>参数</strong></p><table><thead><tr><th>参数</th><th>类型</th><th>必填</th><th>默认</th><th>说明</th></tr></thead><tbody><tr><td><code>name</code></td><td><code>string</code></td><td>✓</td><td><code></code></td><td></td></tr><tr><td><code>tensor</code></td><td><code>TensorContract</code></td><td>✓</td><td><code></code></td><td></td></tr></tbody></table><h2 id="addsublayer">add_sublayer</h2><p><code>paddle.nn.Layer:add_sublayer( name, sublayer )</code></p><p><strong>参数</strong></p><table><thead><tr><th>参数</th><th>类型</th><th>必填</th><th>默认</th><th>说明</th></tr></thead><tbody><tr><td><code>name</code></td><td><code>string</code></td><td>✓</td><td><code></code></td><td></td></tr><tr><td><code>sublayer</code></td><td><code>LayerContract</code></td><td>✓</td><td><code></code></td><td></td></tr></tbody></table><h2 id="createparameter">create_parameter</h2><p><code>paddle.nn.Layer:create_parameter( shape, [dtype], [default_initializer] )</code></p><p><strong>参数</strong></p><table><thead><tr><th>参数</th><th>类型</th><th>必填</th><th>默认</th><th>说明</th></tr></thead><tbody><tr><td><code>shape</code></td><td><code>IntList</code></td><td>✓</td><td><code></code></td><td></td></tr><tr><td><code>dtype</code></td><td><code>any</code></td><td></td><td><code></code></td><td></td></tr><tr><td><code>default_initializer</code></td><td><code>Callable</code></td><td></td><td><code></code></td><td></td></tr></tbody></table><h2 id="代码示例">代码示例</h2><pre data-lang="lua"><code>-- Example: paddle.nn.Layer(基类)
--- Layer 是所有层的基类,通常不直接实例化;自定义层继承它并实现 forward
+-- Layer 是所有层的基类,通常不直接实例化;自定义层继承它并实现 forward。
+-- 继承用 Penlight 的写法:local class = require &quot;pl.class&quot;; class(基类)
+-- (plan/foundations.md §1,C11/D25:类系统 = pl.class,没有 :extend())
+local class = require &quot;pl.class&quot;
 local paddle = require &quot;paddle&quot;
 local nn = paddle.nn
 
-local Double = nn.Layer:extend()
-function Double:_init() end
+local Double = class(nn.Layer)             -- Penlight 继承
+function Double:_init()
+  self:super()                             -- 基类构造(播种 training 等)
+end
 function Double:forward(x)
-  return x * x                            -- 两侧须为 Tensor
+  return paddle.multiply(x, x)
 end
 
 local layer = Double{}

@@ -237,7 +237,7 @@ local T = paddle.vision.transforms
 
 local img = insight.Array{ 0, 64, 128, 192 }:to(insight.uint8):reshape{ 2, 2, 1 }
 local out = T.RandomCrop{ size = 2 }(img)
-print(out:shape())                        -- {2, 2, 1}
+print(table.concat(out.shape, &quot;, &quot;))     -- 2, 2, 1
 </code></pre><div class="pager"><a href="../../../api/vision/transforms/Normalize.html">← paddle.vision.transforms.Normalize</a><a href="../../../api/vision/transforms/RandomHorizontalFlip.html">→ paddle.vision.transforms.RandomHorizontalFlip</a></div>
 </main>
 <aside class="toc"><div class="toc-title">本页目录</div>

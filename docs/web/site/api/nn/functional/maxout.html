@@ -235,8 +235,8 @@ local paddle = require &quot;paddle&quot;
 local F = paddle.nn.functional
 
 local x = paddle.full{ {1, 4, 2, 2}, 1.0 }
-local y = F.maxout{ x = x }             -- 默认 axis=2(1-based)
-print(y:shape())                        -- {1, 2, 2, 2}
+local y = F.maxout{ x = x, groups = 2 }  -- groups 必选;axis 默认 2(1-based)
+print(y:shape())                         -- {1, 2, 2, 2}
 </code></pre><div class="pager"><a href="../../../api/nn/functional/max_pool3d.html">← paddle.nn.functional.max_pool3d</a><a href="../../../api/nn/functional/mish.html">→ paddle.nn.functional.mish</a></div>
 </main>
 <aside class="toc"><div class="toc-title">本页目录</div>

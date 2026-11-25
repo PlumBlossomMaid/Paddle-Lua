@@ -268,7 +268,11 @@ function Conv1D:forward(x)
   local df = ch_last and "NHWC" or "NCHW"
   local out = paddle_core.pd_op_conv2d(
     x2, w, stride, pad, alg, dilation, self._groups, df)
-  if self.bias ~= nil then out = add_bias(out, self.bias, 1,
+  -- ★ 1D 在实现里 unsqueeze 成 4 维后调 2D 算子,add_bias 的 ndim 必须
+  -- 传 2(= unsqueezed 后的维数),bias reshape 成 [1,-1,1,1]。传 1 会生成
+  -- 3 维 bias:Conv1D 上广播碰巧通过但通道维错位(静默错值),Conv1DTranspose
+  -- 上直接 Broadcast dimension mismatch(实测 2026-11-26)。
+  if self.bias ~= nil then out = add_bias(out, self.bias, 2,
     ch_last and 3 or 1) end
   return paddle_core.pd_op_squeeze(out, { squeeze_axis })
 end
@@ -282,10 +286,15 @@ function Conv1DTranspose:forward(x, output_size)
   elseif #pad == 1 then pad = { pad[1], 0 } end
   local stride = append1(self._stride)
   local dilation = append1(self._dilation)
-  local out_pad = 0
+  -- pd_op_conv2d_transpose 的 output_padding 槽是 vector<int>(sol2
+  -- stack index 5),数字 0 会报 "expected table, received number" --
+  -- 与 Conv2DTranspose 一样始终保持表形态(1D 底层是 2D 算子,第二维 0)。
+  local out_pad
   if self._output_padding ~= 0 then
     local op = to_list(self._output_padding, 1)
     out_pad = { op[1], 0 }
+  else
+    out_pad = { 0, 0 }
   end
   local out_size = {}
   if output_size ~= nil then
@@ -299,7 +308,11 @@ function Conv1DTranspose:forward(x, output_size)
   local df = ch_last and "NHWC" or "NCHW"
   local out = paddle_core.pd_op_conv2d_transpose(
     x2, w, stride, pad, out_pad, out_size, alg, self._groups, dilation, df)
-  if self.bias ~= nil then out = add_bias(out, self.bias, 1,
+  -- ★ 1D 在实现里 unsqueeze 成 4 维后调 2D 算子,add_bias 的 ndim 必须
+  -- 传 2(= unsqueezed 后的维数),bias reshape 成 [1,-1,1,1]。传 1 会生成
+  -- 3 维 bias:Conv1D 上广播碰巧通过但通道维错位(静默错值),Conv1DTranspose
+  -- 上直接 Broadcast dimension mismatch(实测 2026-11-26)。
+  if self.bias ~= nil then out = add_bias(out, self.bias, 2,
     ch_last and 3 or 1) end
   return paddle_core.pd_op_squeeze(out, { squeeze_axis })
 end

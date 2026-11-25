@@ -1,5 +1,8 @@
--- Example: paddle.equallocal paddle = require "paddle"
+-- Example: paddle.equal
+-- 逐元素相等(逐元素,两侧均为 Tensor;标量操作数随 broadcast 批次)
+local paddle = require "paddle"
 
-local a = paddle.full{ {2, 2}, 3.0 }
-local b = paddle.full{ {2, 2}, 3.0 }
-local r = paddle.equal{ a, b }   -- a == bprint(r:shape())                                   -- {2, 2}(逐元素比较)
+local a = paddle.full{ {2, 2}, 5.0 }
+local x = paddle.full{ {2, 2}, 3.0 }
+local y = paddle.equal{ a, x }
+print(y:shape())                     -- {2, 2}

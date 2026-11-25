@@ -14,10 +14,13 @@
 ## 代码示例
 
 ```lua
--- Example: paddle.less_thanlocal paddle = require "paddle"
+-- Example: paddle.less_than
+-- 逐元素小于(逐元素,两侧均为 Tensor;标量操作数随 broadcast 批次)
+local paddle = require "paddle"
 
-local a = paddle.full{ {2, 2}, 3.0 }
-local b = paddle.full{ {2, 2}, 3.0 }
-local r = paddle.less_than{ a, b }   -- a < bprint(r:shape())                                   -- {2, 2}(逐元素比较)
+local a = paddle.full{ {2, 2}, 5.0 }
+local x = paddle.full{ {2, 2}, 3.0 }
+local y = paddle.less_than{ a, x }
+print(y:shape())                     -- {2, 2}
 ```
 

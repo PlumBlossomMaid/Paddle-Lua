@@ -5,4 +5,4 @@ local T = paddle.vision.transforms
 
 local img = insight.Array{ 0, 64, 128, 255 }:to(insight.uint8):reshape{ 2, 2, 1 }
 local out = T.Resize{ size = { 4, 4 }, interpolation = "nearest" }(img)
-print(out:shape())                       -- {4, 4, 1}
+print(table.concat(out.shape, ", "))    -- 4, 4, 1

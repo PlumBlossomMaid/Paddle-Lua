@@ -230,11 +230,14 @@
 <div class="wrap">
 <main class="content">
 <div class="crumbs"><a href="../../api/index.html">api</a><span class="sep">/</span><a href="../../api/top/index.html">top</a><span class="sep">/</span>paddle.greater_equal</div>
-<h1 id="paddle.greaterequal">paddle.greater_equal</h1><blockquote><p>由 <code>tools/gen/gen_api_docs.lua</code> 从 <code>lua/paddle/top_ops.lua</code> 的 argrule schema 自动生成。<strong>不要手改</strong> —— 改 API 请改源码再重跑生成器。</p></blockquote><p><code>paddle.greater_equal( x, y )</code></p><p><strong>参数</strong></p><table><thead><tr><th>参数</th><th>类型</th><th>必填</th><th>默认</th><th>说明</th></tr></thead><tbody><tr><td><code>x</code></td><td><code>Tensor</code></td><td>✓</td><td><code></code></td><td>first tensor</td></tr><tr><td><code>y</code></td><td><code>Tensor</code></td><td>✓</td><td><code></code></td><td>second tensor</td></tr></tbody></table><h2 id="代码示例">代码示例</h2><pre data-lang="lua"><code>-- Example: paddle.greater_equallocal paddle = require &quot;paddle&quot;
+<h1 id="paddle.greaterequal">paddle.greater_equal</h1><blockquote><p>由 <code>tools/gen/gen_api_docs.lua</code> 从 <code>lua/paddle/top_ops.lua</code> 的 argrule schema 自动生成。<strong>不要手改</strong> —— 改 API 请改源码再重跑生成器。</p></blockquote><p><code>paddle.greater_equal( x, y )</code></p><p><strong>参数</strong></p><table><thead><tr><th>参数</th><th>类型</th><th>必填</th><th>默认</th><th>说明</th></tr></thead><tbody><tr><td><code>x</code></td><td><code>Tensor</code></td><td>✓</td><td><code></code></td><td>first tensor</td></tr><tr><td><code>y</code></td><td><code>Tensor</code></td><td>✓</td><td><code></code></td><td>second tensor</td></tr></tbody></table><h2 id="代码示例">代码示例</h2><pre data-lang="lua"><code>-- Example: paddle.greater_equal
+-- 逐元素大于等于(逐元素,两侧均为 Tensor;标量操作数随 broadcast 批次)
+local paddle = require &quot;paddle&quot;
 
-local a = paddle.full{ {2, 2}, 3.0 }
-local b = paddle.full{ {2, 2}, 3.0 }
-local r = paddle.greater_equal{ a, b }   -- a &gt;= bprint(r:shape())                                   -- {2, 2}(逐元素比较)
+local a = paddle.full{ {2, 2}, 5.0 }
+local x = paddle.full{ {2, 2}, 3.0 }
+local y = paddle.greater_equal{ a, x }
+print(y:shape())                     -- {2, 2}
 </code></pre><div class="pager"><a href="../../api/top/full.html">← paddle.full</a><a href="../../api/top/greater_than.html">→ paddle.greater_than</a></div>
 </main>
 <aside class="toc"><div class="toc-title">本页目录</div>

@@ -36,8 +36,10 @@ M._version = paddle_core.version()
 
 -- Eager runtime init: phi kernel factory etc. Idempotent (pd_init_once).
 -- MUST run before any tensor{} / op touches the framework; done here so
--- a plain `require "paddle"` leaves a ready runtime behind.
+-- a plain `require "paddle"` leaves a ready runtime behind. Calling it
+-- explicitly (`M.init()`) stays supported and is a no-op afterwards.
 M.init = paddle_core.init
+M.init()
 
 -- ---- P5 dtype surface (dtype-device.md sec.1.1/1.3) ------------------
 -- dtype constants: paddle.float32 etc (the canonical string IS the

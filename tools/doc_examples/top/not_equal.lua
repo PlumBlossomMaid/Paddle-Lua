@@ -1,5 +1,8 @@
--- Example: paddle.not_equallocal paddle = require "paddle"
+-- Example: paddle.not_equal
+-- 逐元素不等(逐元素,两侧均为 Tensor;标量操作数随 broadcast 批次)
+local paddle = require "paddle"
 
-local a = paddle.full{ {2, 2}, 3.0 }
-local b = paddle.full{ {2, 2}, 3.0 }
-local r = paddle.not_equal{ a, b }   -- a != bprint(r:shape())                                   -- {2, 2}(逐元素比较)
+local a = paddle.full{ {2, 2}, 5.0 }
+local x = paddle.full{ {2, 2}, 3.0 }
+local y = paddle.not_equal{ a, x }
+print(y:shape())                     -- {2, 2}

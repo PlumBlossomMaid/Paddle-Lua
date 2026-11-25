@@ -24,6 +24,6 @@ local t = T.Compose{ transforms = {
   T.Normalize{ mean = { 0.5, 0.5, 0.5 }, std = { 0.5, 0.5, 0.5 } },
 } }
 local img = insight.Array{ 64, 128, 192, 255 }:to(insight.uint8):reshape{ 2, 2, 1 }
-print(img:shape())                       -- 输入 HWC uint8
+print(table.concat(img.shape, ", "))    -- 输入 HWC uint8(shape 是属性)
 ```
 

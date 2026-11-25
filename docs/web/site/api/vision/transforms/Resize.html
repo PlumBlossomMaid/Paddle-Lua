@@ -237,7 +237,7 @@ local T = paddle.vision.transforms
 
 local img = insight.Array{ 0, 64, 128, 255 }:to(insight.uint8):reshape{ 2, 2, 1 }
 local out = T.Resize{ size = { 4, 4 }, interpolation = &quot;nearest&quot; }(img)
-print(out:shape())                       -- {4, 4, 1}
+print(table.concat(out.shape, &quot;, &quot;))    -- 4, 4, 1
 </code></pre><div class="pager"><a href="../../../api/vision/transforms/RandomHorizontalFlip.html">← paddle.vision.transforms.RandomHorizontalFlip</a><a href="../../../api/vision/transforms/ToTensor.html">→ paddle.vision.transforms.ToTensor</a></div>
 </main>
 <aside class="toc"><div class="toc-title">本页目录</div>

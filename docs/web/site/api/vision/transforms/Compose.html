@@ -241,7 +241,7 @@ local t = T.Compose{ transforms = {
   T.Normalize{ mean = { 0.5, 0.5, 0.5 }, std = { 0.5, 0.5, 0.5 } },
 } }
 local img = insight.Array{ 64, 128, 192, 255 }:to(insight.uint8):reshape{ 2, 2, 1 }
-print(img:shape())                       -- 输入 HWC uint8
+print(table.concat(img.shape, &quot;, &quot;))    -- 输入 HWC uint8(shape 是属性)
 </code></pre><div class="pager"><a href="../../../api/vision/models/resnet50.html">← paddle.vision.models.resnet50</a><a href="../../../api/vision/transforms/Normalize.html">→ paddle.vision.transforms.Normalize</a></div>
 </main>
 <aside class="toc"><div class="toc-title">本页目录</div>
