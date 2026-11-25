@@ -230,9 +230,23 @@
 <div class="wrap">
 <main class="content">
 <div class="crumbs"><a href="../../../api/index.html">api</a><span class="sep">/</span><a href="../../../api/vision/index.html">vision</a><span class="sep">/</span><a href="../../../api/vision/datasets/index.html">datasets</a><span class="sep">/</span>paddle.vision.datasets.Cifar10</div>
-<h1 id="paddle.vision.datasets.cifar10">paddle.vision.datasets.Cifar10</h1><blockquote><p>由 <code>tools/gen/gen_api_docs.lua</code> 从 <code>lua/paddle/vision/datasets/cifar10.lua</code> 的 argrule schema 自动生成。<strong>不要手改</strong> —— 改 API 请改源码再重跑生成器。</p></blockquote><p><code>paddle.vision.datasets.Cifar10{ [mode], [data_file], [transform], [download] }</code></p><p><strong>参数</strong></p><table><thead><tr><th>参数</th><th>类型</th><th>必填</th><th>默认</th><th>说明</th></tr></thead><tbody><tr><td><code>mode</code></td><td><code>string</code></td><td></td><td><code>&quot;train&quot;</code></td><td>'train' (50000) or 'test' (10000)</td></tr><tr><td><code>data_file</code></td><td><code>string</code></td><td></td><td><code></code></td><td>path to the tar.gz archive; nil = download to cache</td></tr><tr><td><code>transform</code></td><td><code>table</code></td><td></td><td><code></code></td><td>callable applied to x in get(i)</td></tr><tr><td><code>download</code></td><td><code>table</code></td><td></td><td><code>utils.download&quot;</code></td><td>injectable download fn (testing); default = utils.download</td></tr></tbody></table><div class="pager"><a href="../../../api/utils/load.html">← paddle.utils.cpp_extension.load</a><a href="../../../api/vision/datasets/MNIST.html">→ paddle.vision.datasets.MNIST</a></div>
+<h1 id="paddle.vision.datasets.cifar10">paddle.vision.datasets.Cifar10</h1><blockquote><p>由 <code>tools/gen/gen_api_docs.lua</code> 从 <code>lua/paddle/vision/datasets/cifar10.lua</code> 的 argrule schema 自动生成。<strong>不要手改</strong> —— 改 API 请改源码再重跑生成器。</p></blockquote><p><code>paddle.vision.datasets.Cifar10{ [mode], [data_file], [transform], [download] }</code></p><p><strong>参数</strong></p><table><thead><tr><th>参数</th><th>类型</th><th>必填</th><th>默认</th><th>说明</th></tr></thead><tbody><tr><td><code>mode</code></td><td><code>string</code></td><td></td><td><code>&quot;train&quot;</code></td><td>'train' (50000) or 'test' (10000)</td></tr><tr><td><code>data_file</code></td><td><code>string</code></td><td></td><td><code></code></td><td>path to the tar.gz archive; nil = download to cache</td></tr><tr><td><code>transform</code></td><td><code>table</code></td><td></td><td><code></code></td><td>callable applied to x in get(i)</td></tr><tr><td><code>download</code></td><td><code>table</code></td><td></td><td><code>utils.download&quot;</code></td><td>injectable download fn (testing); default = utils.download</td></tr></tbody></table><h2 id="代码示例">代码示例</h2><pre data-lang="lua"><code>-- Example: paddle.vision.datasets.Cifar10
+local paddle = require &quot;paddle&quot;
+
+local tar = &quot;build-test/cifar-10-python.tar.gz&quot;
+if not io.open(tar, &quot;rb&quot;) then
+  print(&quot;skip: Cifar10 data not present (drop data_file to auto-download)&quot;)
+  return
+end
+
+local ds = paddle.vision.datasets.Cifar10{ data_file = tar, mode = &quot;train&quot; }
+print(#ds)                    -- 50000
+local x, y = ds[1]            -- insight.Array [32,32,3] + 1-based label(C4)
+</code></pre><div class="pager"><a href="../../../api/utils/load.html">← paddle.utils.cpp_extension.load</a><a href="../../../api/vision/datasets/MNIST.html">→ paddle.vision.datasets.MNIST</a></div>
 </main>
-</div>
+<aside class="toc"><div class="toc-title">本页目录</div>
+<a href="#代码示例">代码示例</a>
+</aside></div>
 </div>
 <footer class="site">paddle.lua · 由 <code>tools/gen/gen_site.lua</code> 从 markdown 生成(纯 Lua,零依赖) · 源:<code>docs/web/src/</code></footer>
 <script src="../../../assets/search-index.js"></script>

@@ -230,9 +230,20 @@
 <div class="wrap">
 <main class="content">
 <div class="crumbs"><a href="../../../api/index.html">api</a><span class="sep">/</span><a href="../../../api/vision/index.html">vision</a><span class="sep">/</span><a href="../../../api/vision/models/index.html">models</a><span class="sep">/</span>paddle.vision.models.BottleneckBlock</div>
-<h1 id="paddle.vision.models.bottleneckblock">paddle.vision.models.BottleneckBlock</h1><blockquote><p>由 <code>tools/gen/gen_api_docs.lua</code> 从 <code>lua/paddle/vision/models/resnet.lua</code> 的 argrule schema 自动生成。<strong>不要手改</strong> —— 改 API 请改源码再重跑生成器。</p></blockquote><p><code>paddle.vision.models.BottleneckBlock{ inplanes, planes, [stride], [downsample], [groups], [base_width], [dilation] }</code></p><p><strong>参数</strong></p><table><thead><tr><th>参数</th><th>类型</th><th>必填</th><th>默认</th><th>说明</th></tr></thead><tbody><tr><td><code>inplanes</code></td><td><code>number</code></td><td>✓</td><td><code></code></td><td></td></tr><tr><td><code>planes</code></td><td><code>number</code></td><td>✓</td><td><code></code></td><td></td></tr><tr><td><code>stride</code></td><td><code>number</code></td><td></td><td><code>1</code></td><td></td></tr><tr><td><code>downsample</code></td><td><code>any</code></td><td></td><td><code></code></td><td></td></tr><tr><td><code>groups</code></td><td><code>number</code></td><td></td><td><code>1</code></td><td></td></tr><tr><td><code>base_width</code></td><td><code>number</code></td><td></td><td><code>64</code></td><td></td></tr><tr><td><code>dilation</code></td><td><code>number</code></td><td></td><td><code>1</code></td><td></td></tr></tbody></table><div class="pager"><a href="../../../api/vision/models/BasicBlock.html">← paddle.vision.models.BasicBlock</a><a href="../../../api/vision/models/ResNet.html">→ paddle.vision.models.ResNet</a></div>
+<h1 id="paddle.vision.models.bottleneckblock">paddle.vision.models.BottleneckBlock</h1><blockquote><p>由 <code>tools/gen/gen_api_docs.lua</code> 从 <code>lua/paddle/vision/models/resnet.lua</code> 的 argrule schema 自动生成。<strong>不要手改</strong> —— 改 API 请改源码再重跑生成器。</p></blockquote><p><code>paddle.vision.models.BottleneckBlock{ inplanes, planes, [stride], [downsample], [groups], [base_width], [dilation] }</code></p><p><strong>参数</strong></p><table><thead><tr><th>参数</th><th>类型</th><th>必填</th><th>默认</th><th>说明</th></tr></thead><tbody><tr><td><code>inplanes</code></td><td><code>number</code></td><td>✓</td><td><code></code></td><td></td></tr><tr><td><code>planes</code></td><td><code>number</code></td><td>✓</td><td><code></code></td><td></td></tr><tr><td><code>stride</code></td><td><code>number</code></td><td></td><td><code>1</code></td><td></td></tr><tr><td><code>downsample</code></td><td><code>any</code></td><td></td><td><code></code></td><td></td></tr><tr><td><code>groups</code></td><td><code>number</code></td><td></td><td><code>1</code></td><td></td></tr><tr><td><code>base_width</code></td><td><code>number</code></td><td></td><td><code>64</code></td><td></td></tr><tr><td><code>dilation</code></td><td><code>number</code></td><td></td><td><code>1</code></td><td></td></tr></tbody></table><h2 id="代码示例">代码示例</h2><pre data-lang="lua"><code>-- Example: paddle.vision.models.BottleneckBlock
+local paddle = require &quot;paddle&quot;
+local vision = paddle.vision
+
+-- 1x1 -&gt; 3x3 -&gt; 1x1 瓶颈结构(resnet50/101/152 用它)
+local blk = vision.models.BottleneckBlock{ inplanes = 8, planes = 8 }
+local x = paddle.ones{ 1, 8, 8, 8 }
+local y = blk(x)
+print(y:shape())                         -- {1, 32, 8, 8}(planes*4)
+</code></pre><div class="pager"><a href="../../../api/vision/models/BasicBlock.html">← paddle.vision.models.BasicBlock</a><a href="../../../api/vision/models/ResNet.html">→ paddle.vision.models.ResNet</a></div>
 </main>
-</div>
+<aside class="toc"><div class="toc-title">本页目录</div>
+<a href="#代码示例">代码示例</a>
+</aside></div>
 </div>
 <footer class="site">paddle.lua · 由 <code>tools/gen/gen_site.lua</code> 从 markdown 生成(纯 Lua,零依赖) · 源:<code>docs/web/src/</code></footer>
 <script src="../../../assets/search-index.js"></script>
