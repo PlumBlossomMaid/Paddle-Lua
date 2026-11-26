@@ -34,6 +34,7 @@ local class = require "pl.class"
 local argrule = require "argrule"
 local rule = require "argrule.rule"
 local paddle_core = require "paddle_core"
+local dtype_mod = require "paddle.dtype"
 local Layer = require("paddle.nn.layer").Layer
 
 local Linear = class(Layer)
@@ -58,6 +59,8 @@ Linear._init = rule {
     doc = "optional layer name" },
 }(function(self, in_features, out_features, weight_attr, bias_attr, name)
   self:super()
+  self._in_features = in_features
+  self._out_features = out_features
   self._dtype = paddle_core.PD_DTYPE_FLOAT32  -- v1: get_default_dtype pending
   self.weight = self:create_parameter{
     shape = { in_features, out_features },
@@ -77,6 +80,14 @@ function Linear:forward(x)
     return paddle_core.pd_op_linear_v2(x, self.weight, self.bias, 0)
   end
   return paddle_core.pd_op_matmul(x, self.weight, 0, 0)
+end
+
+-- common.py:244 extra_repr; Python实测 print(nn.Linear(2,3)) =
+-- "Linear(in_features=2, out_features=3, dtype=float32)".
+function Linear:extra_repr()
+  return ("in_features=%d, out_features=%d, dtype=%s"):format(
+    self._in_features, self._out_features,
+    dtype_mod.to_name(self._dtype) or "float32")
 end
 
 return Linear

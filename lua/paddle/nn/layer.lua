@@ -193,15 +193,30 @@ end
 -- would clobber our inherited __index on every subclass creation; the
 -- hook runs AFTER that line, so it re-wires the dispatchers per class
 -- (foundations.md sec.1.4 "必须走这里").
+-- __tostring is wired here too: print(layer) must show
+-- "Linear(in_features=2, out_features=3, dtype=float32)" instead of the
+-- pl.class default "Linear: 0x...". Upstream format is
+-- layers.py:2627 (__repr__) = ClassName + "(" + extra_repr + ")".
+local function layer_tostring(self)
+  local name = getmetatable(self)._name or "Layer"
+  local extra = ""
+  if type(self.extra_repr) == "function" then
+    extra = self:extra_repr() or ""
+  end
+  return name .. "(" .. extra .. ")"
+end
+
 Layer._class_init = function(c)
   c.__index = layer_index
   c.__newindex = layer_newindex
+  c.__tostring = layer_tostring
 end
 
 -- ③ the base class itself never goes through _class_init (it has no
 -- base), so wire it once here.
 Layer.__index = layer_index
 Layer.__newindex = layer_newindex
+Layer.__tostring = layer_tostring
 
 -- Empty ctor that seeds the TRAINING flag. Subclasses call self:super()
 -- then assign fields (auto-registration takes over).
@@ -213,6 +228,13 @@ Layer.__newindex = layer_newindex
 -- dispatcher into the plain slot (09-nn.md sec.3.2 plain category).
 function Layer:_init()
   self.training = true
+end
+
+-- layers.py:2620 extra_repr default is the empty string; subclasses
+-- override (Linear -> "in_features=.., out_features=.., dtype=..").
+-- __tostring above concatenates it into "ClassName(...)".
+function Layer:extra_repr()
+  return ""
 end
 
 -- forward is abstract: subclasses must implement (layers.py abstract).
