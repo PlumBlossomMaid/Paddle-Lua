@@ -188,4 +188,4 @@ endif()
 find_package_handle_standard_args(LibPaddle
   REQUIRED_VARS LibPaddle_FOUND LibPaddle_INCLUDE_DIRS LibPaddle_LINK_LIBRARIES
   FAIL_MESSAGE
-    "Paddle build not found. Set PADDLE_ROOT to the Paddle source dir that has a build-*/build.ninja (e.g. PADDLE_ROOT=E:\\code\\Paddle), or PADDLE_LUA_LIBPADDLE to an explicit libpaddle lib. (04-packaging.md sec.3.2)")
+    "Paddle build not found. Set PADDLE_ROOT to the Paddle source dir that has a build-*/build.ninja (e.g. PADDLE_ROOT=E:/code/Paddle), or PADDLE_LUA_LIBPADDLE to an explicit libpaddle lib. (04-packaging.md sec.3.2)")

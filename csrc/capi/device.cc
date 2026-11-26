@@ -42,6 +42,12 @@ pd_status pd_init_once(void) {
   // that would otherwise link the same static libs.
   static std::once_flag init_flag;
   std::call_once(init_flag, [] {
+    // GLOG first: any LOG() inside Paddle reached before InitGoogleLogging
+    // is prefixed with "WARNING: Logging before InitGoogleLogging() is
+    // written to STDERR" (user saw it on `require "paddle"`). Python does
+    // this through fluid/platform/init.cc:428 InitGLOG (declared
+    // init.h:31, std::call_once inside); mirror it here.
+    paddle::framework::InitGLOG("paddle_core");  // init.h:31
     paddle::framework::InitMemoryMethod();  // init.h:443
     paddle::framework::InitDevices();
     egr::Controller::Instance().SetExpectedPlace(phi::CPUPlace());

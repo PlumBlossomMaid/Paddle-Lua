@@ -99,12 +99,15 @@ pd_place_kind to_pd_place_kind(phi::AllocationType type) {
   }
 }
 
-// Dispatch a host-buffer copy by dtype. `dst` must already be shaped;
-// t.mutable_data<T>() allocates on the stored place (tensor.h:346) -- the
-// templated overload is the {dtype-dependent} way to ask Paddle to allocate.
+// Dispatch a host-buffer copy by dtype. The caller already allocated the
+// storage via paddle::experimental::empty (api.h:384), so take its raw
+// pointer (tensor.h:379 data<T>) instead of the deprecated
+// mutable_data<T>() -- that one re-allocates and logs a LOG(WARNING) on
+// every call since 2.3 (tensor.cc:198), which showed up as noise on
+// `require "paddle"` in the REPL (user report 2026-11-26).
 template <typename T>
 void* copy_into(paddle::Tensor* t, const void* src) {
-  T* dst = t->mutable_data<T>();  // tensor.h:346
+  T* dst = t->data<T>();  // tensor.h:379
   if (dst != nullptr && src != nullptr) {
     std::memcpy(dst, src, t->numel() * sizeof(T));  // tensor.h:186 numel
   }
