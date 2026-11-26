@@ -100,6 +100,29 @@ local ts = tostring(x)
 assert(type(ts) == "string" and ts:find("shape=", 1, true) ~= nil,
        "tostring mentions shape")
 
+-- --- Python-style repr ([] -> {}): header + nested values (2026-11-26)
+local o2 = core.pd_op_full({2, 2}, 1.0, core.PD_DTYPE_FLOAT32, cpu)
+local ts2 = tostring(o2)
+assert(ts2:find("Tensor(shape={2, 2}, dtype=float32, place=Place(cpu)",
+                1, true) ~= nil, "repr header matches Python form")
+assert(ts2:find("stop_gradient=") ~= nil, "repr carries stop_gradient")
+assert(ts2:find("{{1., 1.},\n {1., 1.}})", 1, true) ~= nil,
+       "repr nested values, numpy layout")
+
+-- --- scalar arithmetic: t + 5 / 5 + t promote the number to a full
+-- tensor of the partner's shape and dtype (Python tensor math.py)
+local s1 = o2 + 5
+assert(s1:item(1) == 6.0 and s1:dtype() == core.PD_DTYPE_FLOAT32,
+       "t + 5 scalar promote")
+local s2 = 5 + o2
+assert(s2:item(4) == 6.0, "5 + t scalar promote")
+local s3 = o2 * 2 - 1
+assert(s3:item(1) == 1.0, "chained scalar arithmetic")
+local i64 = core.pd_op_full({3}, 2, core.PD_DTYPE_INT64, cpu)
+assert((i64 + 1):dtype() == core.PD_DTYPE_INT64, "int64 + 1 stays int64")
+local oke, erre = pcall(function() return "a" + o2 end)
+assert(not oke, "string operand rejected")
+
 -- --- unknown-attribute guard (no ':' / ',' -> spelling error, not slice)
 local ok2, err = pcall(function() return x.shpae end)
 assert(not ok2 and tostring(err):find("shpae", 1, true) ~= nil,

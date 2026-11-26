@@ -58,8 +58,8 @@
 | `__index`(`x[i]`) | `__getitem__` | `tensor_patch_methods.py:1045` → `pre_deal_index`(:1033)→ **C++ `_getitem_dygraph`(eager_method.cc:1699)** |
 | `__newindex`(`x[i] = v`) | `__setitem__` | `tensor_patch_methods.py:1052` → **C++ `_setitem_dygraph`(eager_method.cc:1946)** |
 | `__len`(5.2+)/ 显式 `x:len()` | `__len__` | 见 §6 ⚠️ 5.1 限制 |
-| `__tostring` | `__str__` | `tensor_patch_methods.py:927` → `tensor_to_string`(`tensor/to_string.py:451`) |
-| `__add`/`__sub`/`__mul`/`__div`/`__unm` 等 | `+ - * / -x` | 算术运算符 → 对应 `_C_ops`(sol2 元方法表,随生成器) |
+| `__tostring` | `__str__` | `tensor_patch_methods.py:927` → `tensor_to_string`(`tensor/to_string.py:451`);**已按 Python repr 落地**(2026-11-26):`Tensor(shape={2, 2}, dtype=float32, place=Place(cpu), stop_gradient=..., {{1., 1.}, {1., 1.}})`,仅把 `[]` 换成 `{}` |
+| `__add`/`__sub`/`__mul`/`__div`/`__unm` 等 | `+ - * / -x` | 算术运算符 → 对应 `_C_ops`(sol2 元方法表,随生成器);**number 一侧按另一侧 shape/dtype 转 full 张量**(Python `tensor math.py` 二元运算 `to_tensor` 同款,`t + 5`/`5 - t` 均可,2026-11-26) |
 | `__eq`(`x == y`) | `==`(逐元素) | ⚠️ Python `==` 是逐元素 Tensor,不是布尔(§6) |
 
 > 📌 索引实现真相(2026-10-25 核实,`tensor_patch_methods.py` 全文无

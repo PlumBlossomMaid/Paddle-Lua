@@ -115,9 +115,9 @@ string
 
 | Lua 元方法 | 映射 | 5.1 可用 |
 |---|---|---|
-| `__add` `__sub` `__mul` `__div` `__unm` `__pow` `__mod` | 逐元素算子 | ✅ |
+| `__add` `__sub` `__mul` `__div` `__unm` `__pow` `__mod` | 逐元素算子;**number 一侧按另一侧 shape/dtype 转 full**(`t + 5`/`5 - t`) | ✅ |
 | `__eq` `__lt` `__le` | ⚠️ **不实现** | 见坑③ |
-| `__tostring` | 打印,截断大张量 | ✅ |
+| `__tostring` | 打印,Python repr 同款(`[]`→`{}`),>1000 元素按 numpy 每维首尾 3 + `...` 截断 | ✅ |
 | `__len` | ⚠️ **不实现** | 5.1 对 userdata 不生效 |
 | `__concat` | 不实现 | 语义不清 |
 
@@ -136,8 +136,12 @@ string
 所以**不实现 `__eq`**,让 `x == y` 走默认的引用比较(同一对象才 true),
 这与 Python 不同但**至少是可预测的**。文档里明写这一条。
 
-**③ 打印大张量会卡住。** `__tostring` 必须截断:超过 1000 个元素只打印前后各 3 个,
-并显示 shape/dtype/place。**而且要先把数据搬到 host** —— GPU 张量直接读指针是错的。
+**③ 打印大张量会卡住。** `__tostring` 必须截断:超过 1000 个元素按 numpy 规则
+每维只打印首尾各 3 个(`...` 补中间),并显示 shape/dtype/place/stop_gradient。
+格式对齐 Python repr(`np.array2string(separator=', ')`),**仅把 `[]` 换成 `{}`**:
+`Tensor(shape={2, 2}, dtype=float32, place=Place(cpu), stop_gradient=False,\n       {{1., 1.},\n        {1., 1.}})`
+(浮点整数值打印 `1.`、bool 打 `True`/`False`)。**而且要先把数据搬到 host** ——
+GPU 张量直接读指针是错的。
 
 **④ 0 维张量(标量)。** Paddle 有真正的 0 维张量。`x:item()` 返回 Lua number,
 `x[1]` 对 0 维张量应报错而不是返回自己。

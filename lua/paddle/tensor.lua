@@ -128,6 +128,20 @@ local function decode_at(dtype_value, bytes, off)
   if dtype_value == 9 then return i64_at(bytes, off) end        -- INT64
   if dtype_value == 7 then return i32_at(bytes, off) end        -- INT32
   if dtype_value == 1 then return bytes:byte(off) end           -- BOOL
+  if dtype_value == 2 then return bytes:byte(off) end           -- UINT8
+  if dtype_value == 3 then                                      -- INT8
+    local b = bytes:byte(off)
+    if b >= 128 then b = b - 256 end
+    return b
+  end
+  if dtype_value == 4 then                                      -- UINT16
+    return bytes:byte(off) + bytes:byte(off + 1) * 256
+  end
+  if dtype_value == 5 then                                      -- INT16
+    local u = bytes:byte(off) + bytes:byte(off + 1) * 256
+    if u >= 32768 then u = u - 65536 end
+    return u
+  end
   if dtype_value == 8 then
     -- UINT64: decode unsigned (no sign flip in i64_at)
     return u32_at(bytes, off + 4) * 4294967296 + u32_at(bytes, off)
@@ -347,9 +361,73 @@ end
 mt.__index = tensor_index
 
 -- ---------------------------------------------------------------------
--- __tostring: truncated print (05-tensor.md sec.4 pitfall 3): shape /
--- dtype / place + first/last few elements, never the whole buffer.
+-- __tostring: Python paddle repr with [] -> {} (2026-11-26):
+--   Tensor(shape={2, 2}, dtype=float32, place=Place(cpu), stop_gradient=False,
+--          {{1., 1.},
+--           {1., 1.}})
+-- Value text mirrors np.array2string(separator=', '): integral floats
+-- print "1.", ints plain, bool True/False, and >1000 elements truncate
+-- each dim to numpy's edgeitems=3 with "...".
 -- ---------------------------------------------------------------------
+
+local NUMPY_THRESHOLD = 1000
+local EDGEITEMS = 3
+
+-- pd_place_kind_name returns upper case ("CPU"/"GPU"/"GPUPINNED"); the
+-- Python Place repr is lower case and only cpu is un-numbered.
+local PLACE_PY = {
+  CPU = "cpu", GPU = "gpu", GPUPINNED = "cuda_pinned",
+  XPU = "xpu", XPUPINNED = "xpu_pinned", IPU = "ipu", CUSTOM = "custom",
+}
+
+local function fmt_scalar(dt, v)
+  if v == nil then return "?" end                            -- undecodable
+  if dt == 1 then return v ~= 0 and "True" or "False" end     -- BOOL
+  if dt == 2 or dt == 3 or dt == 4 or dt == 5
+     or dt == 6 or dt == 7 or dt == 8 or dt == 9 then
+    return tostring(v)
+  end
+  if v ~= v then return "nan" end
+  if v == math.huge then return "inf" end
+  if v == -math.huge then return "-inf" end
+  local s = string.format("%.14g", v)
+  if not s:find("[.eEnN]") then s = s .. "." end   -- numpy: 1.0 prints "1."
+  return s
+end
+
+-- numpy array2string layout: one line per inner dim, each deeper level
+-- indented one more space. Skipped (truncated) items still consume their
+-- slice of the flat cursor so the tail elements decode correctly.
+local function build_values(vals, shape, dt, dim, pos, indent, truncate)
+  local n = shape[dim]
+  local cut = truncate and n > 2 * EDGEITEMS
+  local items = {}
+  local elided = false
+  for i = 1, n do
+    local keep = (not cut) or (i <= EDGEITEMS) or (i > n - EDGEITEMS)
+    local s
+    if dim == #shape then
+      pos = pos + 1
+      if keep then s = fmt_scalar(dt, vals[pos]) end
+    elseif keep then
+      s, pos = build_values(vals, shape, dt, dim + 1, pos, indent + 1,
+                            truncate)
+    else
+      _, pos = build_values(vals, shape, dt, dim + 1, pos, indent + 1,
+                            truncate)
+    end
+    if keep then
+      items[#items + 1] = s
+    elseif not elided then
+      items[#items + 1] = "..."
+      elided = true
+    end
+  end
+  -- numpy separates scalars within a row with ", " and breaks the line
+  -- between inner blocks with ",\n<indent>" (one more space per level)
+  local sep = (dim == #shape) and ", " or (",\n" .. string.rep(" ", indent + 1))
+  return "{" .. table.concat(items, sep) .. "}", pos
+end
 
 local function tostring_tensor(t)
   local shape = t:shape()
@@ -358,25 +436,34 @@ local function tostring_tensor(t)
   local dname = dtype_mod.to_name(dt) or "?"
   local kind, idx = t:place_kind_index()
   local pname = paddle_core.place_kind_name(kind)
-  -- place_kind_index returns the raw device id (0-based); mirror the
-  -- upstream Place repr ("Place(gpu:0)").
-  local place = pname .. (idx > 0 and (":" .. idx) or "")
+  local place = (pname == "CPU")
+    and "Place(cpu)"
+    or ("Place(" .. (PLACE_PY[pname] or string.lower(pname)) .. ":" .. idx .. ")")
+  local stop = t:stop_gradient() and "True" or "False"
   local numel = t:numel()
-  local head = {}
-  if numel <= 12 then
-    local bytes = t:to_host_bytes()
-    local esize = ESIZE[dt]
-    if esize and numel > 0 then
-      for i = 0, numel - 1 do
-        local v = decode_at(dt, bytes, i * esize + 1)
-        head[#head + 1] = v == nil and "?" or tostring(v)
-      end
-    end
+
+  local value
+  if numel == 0 then
+    value = "{}"
+  elseif #shape == 0 then
+    value = fmt_scalar(dt, decode_at(dt, t:to_host_bytes(), 1))  -- 0-d
   else
-    head[#head + 1] = ("... %d elements ..."):format(numel)
+    local esize = ESIZE[dt]
+    if esize == nil then
+      -- complex/float16/bfloat16/fp8: no decoder yet, header only
+      return ("Tensor(shape=%s, dtype=%s, place=%s, stop_gradient=%s)"):format(
+        dims, dname, place, stop)
+    end
+    local bytes = t:to_host_bytes()
+    local vals = {}
+    for i = 0, numel - 1 do
+      vals[i + 1] = decode_at(dt, bytes, i * esize + 1)
+    end
+    value = build_values(vals, shape, dt, 1, 0, 0,
+                         numel > NUMPY_THRESHOLD)
   end
-  return ("Tensor(shape=%s, dtype=%s, place=%s, %s)"):format(
-    dims, dname, place, table.concat(head, ", "))
+  return ("Tensor(shape=%s, dtype=%s, place=%s, stop_gradient=%s,\n       %s)"):format(
+    dims, dname, place, stop, value)
 end
 
 mt.__tostring = tostring_tensor
@@ -388,10 +475,27 @@ mt.__tostring = tostring_tensor
 -- are a later step (full_like broadcast).
 -- ---------------------------------------------------------------------
 
+-- scalar operand promotion (Python `t + 5` / `5 + t`, tensor math.py
+-- binary ops wrap the scalar via to_tensor): the number becomes a full
+-- tensor of the PARTNER's shape and dtype, then the same elementwise op
+-- runs -- `ones{2,2} + 5` stays float32, int64 tensor + 1 stays int64.
+-- Lazy require: paddle.top_ops is loaded after this file in init.lua.
+local top_ops
+local function scalar_to_tensor(v, like)
+  if top_ops == nil then top_ops = require "paddle.top_ops" end
+  return top_ops.full{ like:shape(), v,
+                       dtype = dtype_mod.to_name(like:dtype()) }
+end
+
 local function arith(name, fn)
   mt["__" .. name] = function(a, b)
+    if type(a) == "number" and type(b) == "userdata" then
+      a = scalar_to_tensor(a, b)
+    elseif type(a) == "userdata" and type(b) == "number" then
+      b = scalar_to_tensor(b, a)
+    end
     if type(a) ~= "userdata" or type(b) ~= "userdata" then
-      error("paddle: " .. name .. " expects two tensors for now")
+      error("paddle: " .. name .. " expects a tensor and a tensor or number")
     end
     return fn(a, b)
   end

@@ -233,7 +233,7 @@
 <h1 id="paddle.tensor">paddle.Tensor</h1><p><code>paddle.Tensor</code> 是 paddle.lua 的核心类型(sol2 usertype)。方法分三层:
 <strong>核心方法</strong>(C++ 绑定 + Lua 包装)、<strong>算子方法</strong>(<code>x:abs()</code> 等,由生成器
 批量挂载,签名与顶层函数共用同一张 argrule 规则表)、<strong>元方法</strong>(Lua 运算符)。</p><h2 id="核心方法已落地">核心方法(已落地)</h2><table><thead><tr><th>方法</th><th>说明</th></tr></thead><tbody><tr><td><code>x:shape()</code></td><td>形状,Lua 表(1-based 尺寸)</td></tr><tr><td><code>x:ndim()</code></td><td>维数</td></tr><tr><td><code>x:dtype()</code></td><td>数据类型(<code>paddle_core.PD_DTYPE_*</code> 枚举值;显示名用 <code>paddle.dtype.to_name</code>)</td></tr><tr><td><code>x:numel()</code></td><td>元素总数</td></tr><tr><td><code>x:is_contiguous()</code></td><td>是否连续</td></tr><tr><td><code>x:place_kind_index()</code></td><td>所在设备(kind + 0-based 设备号)</td></tr><tr><td><code>x:item([i])</code></td><td>取元素为 Lua 标量;0-d 直接取,带 1-based 平铺下标 <code>x:item(i)</code></td></tr><tr><td><code>x:to_host_bytes()</code></td><td>原始字节(Lua 字符串)</td></tr><tr><td><code>x:backward()</code></td><td>反向传播;与 <code>paddle.autograd.backward</code> 同底层,支持 <code>x:backward{grad_tensors=, retain_graph=}</code></td></tr></tbody></table><blockquote><p>📌 <code>item</code> 在 <code>paddle.jit.trace</code> 期间会报错而不是取值——用张量值
-分支会冻结控制流(已知陷阱,提前挡掉)。</p></blockquote><h2 id="元方法">元方法</h2><table><thead><tr><th>Lua 写法</th><th>对应</th></tr></thead><tbody><tr><td><code>x[i]</code> / <code>x[{i,j}]</code> / <code>x[{&quot;1:3&quot;, &quot;:&quot;}]</code></td><td>索引与切片(1-based;字符串切片语法)</td></tr><tr><td><code>x + y</code>、<code>x - y</code>、<code>x * y</code>、<code>x / y</code>、<code>-x</code></td><td>逐元素算术(<strong>两侧须为 Tensor</strong>;标量操作数随 broadcast 批次)</td></tr><tr><td><code>x == y</code></td><td><strong>未绑定</strong> <code>__eq</code>(Lua 要求布尔;逐元素比较用 <code>paddle.equal{x, y}</code>)</td></tr><tr><td><code>tostring(x)</code></td><td>形状/dtype/place 摘要(截断,不全量打印)</td></tr></tbody></table><blockquote><p>索引赋值(<code>x[i] = v</code>)尚未绑定(<code>__newindex</code> 随后续批次)。</p></blockquote><h2 id="示例">示例</h2><pre data-lang="lua"><code>local paddle = require &quot;paddle&quot;
+分支会冻结控制流(已知陷阱,提前挡掉)。</p></blockquote><h2 id="元方法">元方法</h2><table><thead><tr><th>Lua 写法</th><th>对应</th></tr></thead><tbody><tr><td><code>x[i]</code> / <code>x[{i,j}]</code> / <code>x[{&quot;1:3&quot;, &quot;:&quot;}]</code></td><td>索引与切片(1-based;字符串切片语法)</td></tr><tr><td><code>x + y</code>、<code>x - y</code>、<code>x * y</code>、<code>x / y</code>、<code>-x</code></td><td>逐元素算术;<strong>一侧是 <code>number</code> 时按另一侧的 shape/dtype 广播</strong>(<code>x + 5</code>、<code>5 - x</code>,与 Python 的 <code>t + 5</code> 一致)</td></tr><tr><td><code>x == y</code></td><td><strong>未绑定</strong> <code>__eq</code>(Lua 要求布尔;逐元素比较用 <code>paddle.equal{x, y}</code>)</td></tr><tr><td><code>tostring(x)</code></td><td>Python 同款 repr,<strong><code>[]</code> 换成 <code>{}</code></strong>:<code>Tensor(shape={2, 3}, dtype=float32, place=Place(cpu), stop_gradient=..., {{1., 1., 1.}, ...})</code>;超过 1000 个元素按 numpy 规则截断(每维首尾 3 个 + <code>...</code>)</td></tr></tbody></table><blockquote><p>索引赋值(<code>x[i] = v</code>)尚未绑定(<code>__newindex</code> 随后续批次)。</p></blockquote><h2 id="示例">示例</h2><pre data-lang="lua"><code>local paddle = require &quot;paddle&quot;
 
 local x = paddle.ones{2, 3}
 print(x:shape())     -- {2, 3}
@@ -245,8 +245,15 @@ print(x:item(1))     -- 1.0(1-based 平铺下标)
 local row = x[1]              -- 第一行
 local cols = x[{&quot;1:2&quot;, &quot;:&quot;}]   -- 前两行
 
--- 逐元素算术(两侧都是 Tensor)
+-- 逐元素算术(两侧都是 Tensor,或一侧是 number)
 local y = x * x
+local z = x + 5              -- 标量按 x 的 shape/dtype 广播
+
+-- print 输出 Python 同款 repr([] 换成 {})
+print(x)
+-- Tensor(shape={2, 3}, dtype=float32, place=Place(cpu), stop_gradient=True,
+--        {{1., 1., 1.},
+--         {1., 1., 1.}})
 </code></pre><h2 id="完整契约面随阶段落地">完整契约面(随阶段落地)</h2><p><code>to{place/dtype}</code> / <code>clone</code> / <code>detach</code> / <code>to_insight</code> / <code>clear_grad</code> /
 <code>register_hook</code> / <code>name</code> / <code>T</code> 等在契约文档
 <code>docs/migration/plan/api/tensor.md</code> 中定义,随 P5+/P9 阶段落地;

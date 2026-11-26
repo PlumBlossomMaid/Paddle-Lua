@@ -26,9 +26,9 @@
 | Lua 写法 | 对应 |
 |---|---|
 | `x[i]` / `x[{i,j}]` / `x[{"1:3", ":"}]` | 索引与切片(1-based;字符串切片语法) |
-| `x + y`、`x - y`、`x * y`、`x / y`、`-x` | 逐元素算术(**两侧须为 Tensor**;标量操作数随 broadcast 批次) |
+| `x + y`、`x - y`、`x * y`、`x / y`、`-x` | 逐元素算术;**一侧是 `number` 时按另一侧的 shape/dtype 广播**(`x + 5`、`5 - x`,与 Python 的 `t + 5` 一致) |
 | `x == y` | **未绑定** `__eq`(Lua 要求布尔;逐元素比较用 `paddle.equal{x, y}`) |
-| `tostring(x)` | 形状/dtype/place 摘要(截断,不全量打印) |
+| `tostring(x)` | Python 同款 repr,**`[]` 换成 `{}`**:`Tensor(shape={2, 3}, dtype=float32, place=Place(cpu), stop_gradient=..., {{1., 1., 1.}, ...})`;超过 1000 个元素按 numpy 规则截断(每维首尾 3 个 + `...`) |
 
 > 索引赋值(`x[i] = v`)尚未绑定(`__newindex` 随后续批次)。
 
@@ -47,8 +47,15 @@ print(x:item(1))     -- 1.0(1-based 平铺下标)
 local row = x[1]              -- 第一行
 local cols = x[{"1:2", ":"}]   -- 前两行
 
--- 逐元素算术(两侧都是 Tensor)
+-- 逐元素算术(两侧都是 Tensor,或一侧是 number)
 local y = x * x
+local z = x + 5              -- 标量按 x 的 shape/dtype 广播
+
+-- print 输出 Python 同款 repr([] 换成 {})
+print(x)
+-- Tensor(shape={2, 3}, dtype=float32, place=Place(cpu), stop_gradient=True,
+--        {{1., 1., 1.},
+--         {1., 1., 1.}})
 ```
 
 ## 完整契约面(随阶段落地)
