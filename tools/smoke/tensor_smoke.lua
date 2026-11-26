@@ -106,8 +106,14 @@ local ts2 = tostring(o2)
 assert(ts2:find("Tensor(shape={2, 2}, dtype=float32, place=Place(cpu)",
                 1, true) ~= nil, "repr header matches Python form")
 assert(ts2:find("stop_gradient=") ~= nil, "repr carries stop_gradient")
-assert(ts2:find("{{1., 1.},\n {1., 1.}})", 1, true) ~= nil,
+assert(ts2:find("{{1., 1.},\n        {1., 1.}})", 1, true) ~= nil,
        "repr nested values, numpy layout")
+
+-- deeper nesting: each level indents one more space past the 7-wide base
+local t3 = core.pd_op_full({2, 2, 2}, 1.0, core.PD_DTYPE_FLOAT32, cpu)
+local ts3 = tostring(t3)
+assert(ts3:find("{1., 1.},\n         {1., 1.}},", 1, true) ~= nil,
+       "repr 3-d indent aligns inner rows (base 7 + two levels)")
 
 -- --- scalar arithmetic: t + 5 / 5 + t promote the number to a full
 -- tensor of the partner's shape and dtype (Python tensor math.py)

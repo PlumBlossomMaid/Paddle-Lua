@@ -367,11 +367,13 @@ mt.__index = tensor_index
 --           {1., 1.}})
 -- Value text mirrors np.array2string(separator=', '): integral floats
 -- print "1.", ints plain, bool True/False, and >1000 elements truncate
--- each dim to numpy's edgeitems=3 with "...".
+-- each dim to edgeitems=3 with "...". (Python paddle prints a tensor by
+-- handing its numpy view to array2string; these are that call's defaults,
+-- kept here only as the print thresholds -- no numpy dependency.)
 -- ---------------------------------------------------------------------
 
-local NUMPY_THRESHOLD = 1000
-local EDGEITEMS = 3
+local PRINT_THRESHOLD = 1000
+local PRINT_EDGEITEMS = 3
 
 -- pd_place_kind_name returns upper case ("CPU"/"GPU"/"GPUPINNED"); the
 -- Python Place repr is lower case and only cpu is un-numbered.
@@ -400,11 +402,12 @@ end
 -- slice of the flat cursor so the tail elements decode correctly.
 local function build_values(vals, shape, dt, dim, pos, indent, truncate)
   local n = shape[dim]
-  local cut = truncate and n > 2 * EDGEITEMS
+  local cut = truncate and n > 2 * PRINT_EDGEITEMS
   local items = {}
   local elided = false
   for i = 1, n do
-    local keep = (not cut) or (i <= EDGEITEMS) or (i > n - EDGEITEMS)
+    local keep = (not cut) or (i <= PRINT_EDGEITEMS)
+      or (i > n - PRINT_EDGEITEMS)
     local s
     if dim == #shape then
       pos = pos + 1
@@ -459,8 +462,8 @@ local function tostring_tensor(t)
     for i = 0, numel - 1 do
       vals[i + 1] = decode_at(dt, bytes, i * esize + 1)
     end
-    value = build_values(vals, shape, dt, 1, 0, 0,
-                         numel > NUMPY_THRESHOLD)
+    value = build_values(vals, shape, dt, 1, 0, 7,
+                         numel > PRINT_THRESHOLD)
   end
   return ("Tensor(shape=%s, dtype=%s, place=%s, stop_gradient=%s,\n       %s)"):format(
     dims, dname, place, stop, value)
