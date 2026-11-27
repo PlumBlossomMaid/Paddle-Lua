@@ -36,6 +36,18 @@ local function pd_dtype(v)
   return dtype.to_pd_dtype(v)
 end
 
+-- Creation default dtype is paddle.get_default_dtype(), not a hardcoded
+-- float32 (creation.py:404/619/2021/3154; random.py:678/1582): the
+-- generated wrappers either hardcode FLOAT32 (zeros/ones/eye/empty) or
+-- pass nil straight to the C ABI (linspace/gaussian/uniform), so the
+-- contract layer resolves the real default here.
+local function default_dtype_name(v)
+  return v or dtype.get_default_dtype()
+end
+local function default_dtype(v)
+  return pd_dtype(default_dtype_name(v))
+end
+
 -- IntArray axis: scalar -> {v}; a table passes through. nil stays nil.
 local function intarray(v)
   if v == nil or type(v) == "table" then return v end
@@ -65,7 +77,7 @@ M.zeros = rule {
   { name = "dtype", type = argrule.string, opt = true, default = nil,
     doc = "dtype name, default float32" },
 }(function(shape, d)
-  return gen("zeros")(shape, pd_dtype(d), device_mod._default_core_place())
+  return gen("zeros")(shape, default_dtype(d), device_mod._default_core_place())
 end)
 
 -- ones{shape, dtype} -- creation.py:2118
@@ -75,7 +87,7 @@ M.ones = rule {
   { name = "dtype", type = argrule.string, opt = true, default = nil,
     doc = "dtype name, default float32" },
 }(function(shape, d)
-  return gen("ones")(shape, pd_dtype(d), device_mod._default_core_place())
+  return gen("ones")(shape, default_dtype(d), device_mod._default_core_place())
 end)
 
 -- full{shape, fill_value, dtype} -- creation.py:2160; top.md §2.1.5 判据
@@ -88,9 +100,308 @@ M.full = rule {
   { name = "dtype", type = argrule.string, opt = true, default = nil,
     doc = "dtype name, default float32" },
 }(function(shape, fill, d)
-  return gen("full")(shape, fill, pd_dtype(d),
+  return gen("full")(shape, fill, default_dtype(d),
                      device_mod._default_core_place())
 end)
+
+-- ---------------------------------------------------------------------
+-- 创建第二批(top.md §2.1):arange / range / linspace / logspace / eye /
+-- empty / random 族 / *_like。两条不同的 place 规则:
+--   * shape 族:上游签名没有用户 place(creation.py:2206 等;`device=`
+--     关键字是我们整层不移植的 torch 兼容外壳,D35),输出落**当前默认
+--     设备** —— 与 zeros/ones/full 同源。
+--   * *_like 族:输出跟**源 tensor 的 place**(creation.py:1441
+--     `if device is None: device = x.place`),不是默认设备。
+-- 生成物只补了部分上游默认值(empty/eye 补 dtype,tril_indices 没补),
+-- 上游默认值统一在包装层补齐。
+-- ---------------------------------------------------------------------
+
+-- 源 tensor 自己的 place(core handle),给 *_like 族用。
+local function tensor_place(x)
+  local kind, idx = x:place_kind_index()
+  return device_mod._to_core_place(device_mod.from_kind(kind, idx))
+end
+
+-- arange/range 的 dtype 推断:边界**数值**全整 -> int64,否则默认 dtype
+-- (creation.py:2273-2285)。Lua 只有一种 number 类型,分不出 Python 的
+-- `2` 与 `2.0`,所以按数值是否整判断:arange{3, 9, 2} 得 int64,而
+-- Python 的 arange(3, 9, 2.0)(float 字面量)得 float32 —— 这是语言差异,
+-- 需要浮点结果时显式给 dtype。
+local function arange_dtype(d, bounds)
+  if d ~= nil then return pd_dtype(d) end
+  for i = 1, #bounds do
+    local n = tonumber(bounds[i])
+    if n == nil or n % 1 ~= 0 then
+      return pd_dtype(dtype.get_default_dtype())
+    end
+  end
+  return pd_dtype("int64")
+end
+
+-- 标量转 1 元 CPU tensor(上游同此 creation.py:2340
+-- `fill_constant([1], ..., force_cpu=True)`)。
+local function cpu_core_place()
+  return device_mod._to_core_place(device_mod.CPUPlace())
+end
+
+local function scalar_tensor(v, dtname, place)
+  return gen("full")({ 1 }, v, pd_dtype(dtname), place)
+end
+
+-- arange/range 的边界标量按数值取宽度(整 -> int64,含小数 -> float64):
+-- arange_kernel.cc 的 Scalar 分支对 int/float 都宽容。
+local function arange_scalar(v, place)
+  return scalar_tensor(v, (v % 1 == 0) and "int64" or "float64", place)
+end
+
+-- arange{start, end, step, dtype} -- creation.py:2206;end 省略 =>
+-- end=start, start=0(creation.py:2270-2272),半开区间 [start, end)。
+M.arange = rule {
+  { name = "start", type = argrule.number,
+    doc = "start (used as end when end is omitted)" },
+  { name = "end", type = argrule.number, opt = true, default = nil,
+    doc = "end (exclusive); omit for [0, start)" },
+  { name = "step", type = argrule.number, opt = true, default = 1,
+    doc = "step" },
+  { name = "dtype", type = argrule.string, opt = true, default = nil,
+    doc = "dtype name; int64 for all-integer bounds" },
+}(function(start, stop, step, d)
+  local s, e = start, stop
+  if e == nil then s, e = 0, start end
+  local cp = cpu_core_place()
+  return gen("arange")(arange_scalar(s, cp), arange_scalar(e, cp),
+                       arange_scalar(step, cp),
+                       arange_dtype(d, { s, e, step }),
+                       device_mod._default_core_place())
+end)
+
+-- range{start, end, step, dtype} -- creation.py:2421;闭区间 [start, end]
+-- (与 arange 差一个端点;生成物名 range_v2)。
+M.range = rule {
+  { name = "start", type = argrule.number, doc = "start" },
+  { name = "end", type = argrule.number, opt = true, default = nil,
+    doc = "end (inclusive); omit for [0, start]" },
+  { name = "step", type = argrule.number, opt = true, default = 1,
+    doc = "step" },
+  { name = "dtype", type = argrule.string, opt = true, default = nil,
+    doc = "dtype name; int64 for all-integer bounds" },
+}(function(start, stop, step, d)
+  local s, e = start, stop
+  if e == nil then s, e = 0, start end
+  local cp = cpu_core_place()
+  return gen("range_v2")(arange_scalar(s, cp), arange_scalar(e, cp),
+                         arange_scalar(step, cp),
+                         arange_dtype(d, { s, e, step }),
+                         device_mod._default_core_place())
+end)
+
+-- linspace{start, stop, num, dtype} -- creation.py:337
+M.linspace = rule {
+  { name = "start", type = argrule.number, doc = "start of range" },
+  { name = "stop", type = argrule.number, doc = "end of range" },
+  { name = "num", type = argrule.number, doc = "number of values" },
+  { name = "dtype", type = argrule.string, opt = true, default = nil,
+    doc = "dtype name" },
+}(function(a, b, num, d)
+  local cp = cpu_core_place()
+  local dtname = default_dtype_name(d)
+  -- creation.py:420-426: start/stop ride the OUTPUT dtype, num is int32
+  -- (linspace_kernel.cc reads number.data<int32_t>()).
+  return gen("linspace")(scalar_tensor(a, dtname, cp),
+                         scalar_tensor(b, dtname, cp),
+                         scalar_tensor(num, "int32", cp),
+                         pd_dtype(dtname),
+                         device_mod._default_core_place())
+end)
+
+-- logspace{start, stop, num, base, dtype} -- creation.py:560;base 默认 10。
+M.logspace = rule {
+  { name = "start", type = argrule.number, doc = "start exponent" },
+  { name = "stop", type = argrule.number, doc = "end exponent" },
+  { name = "num", type = argrule.number, doc = "number of values" },
+  { name = "base", type = argrule.number, opt = true, default = 10.0,
+    doc = "log base" },
+  { name = "dtype", type = argrule.string, opt = true, default = nil,
+    doc = "dtype name" },
+}(function(a, b, num, base, d)
+  local cp = cpu_core_place()
+  local dtname = default_dtype_name(d)
+  -- creation.py:631-640: start/stop/base ride the OUTPUT dtype, num int32.
+  return gen("logspace")(scalar_tensor(a, dtname, cp),
+                         scalar_tensor(b, dtname, cp),
+                         scalar_tensor(num, "int32", cp),
+                         scalar_tensor(base, dtname, cp),
+                         pd_dtype(dtname),
+                         device_mod._default_core_place())
+end)
+
+-- eye{num_rows, num_columns, dtype} -- creation.py:1957;num_columns 省略
+-- => num_rows(生成物不补,传回 nil 会撞 C ABI 的 int 参数)。
+M.eye = rule {
+  { name = "num_rows", type = argrule.number, doc = "rows" },
+  { name = "num_columns", type = argrule.number, opt = true, default = nil,
+    doc = "columns; default = num_rows" },
+  { name = "dtype", type = argrule.string, opt = true, default = nil,
+    doc = "dtype name, default float32" },
+}(function(rows, cols, d)
+  if cols == nil then cols = rows end
+  return gen("eye")(rows, cols, default_dtype(d),
+                    device_mod._default_core_place())
+end)
+
+-- empty{shape, dtype} -- creation.py:3058
+M.empty = rule {
+  { name = "shape", type = argrule.List { argrule.number },
+    doc = "output shape" },
+  { name = "dtype", type = argrule.string, opt = true, default = nil,
+    doc = "dtype name, default float32" },
+}(function(shape, d)
+  return gen("empty")(shape, default_dtype(d),
+                      device_mod._default_core_place())
+end)
+
+-- tril_indices{rows, cols, offset, dtype} -- creation.py:3792;cols 省略 =>
+-- rows,offset 默认 0,dtype 默认 int64(生成物一个都没补)。
+M.tril_indices = rule {
+  { name = "rows", type = argrule.number, doc = "matrix rows" },
+  { name = "cols", type = argrule.number, opt = true, default = nil,
+    doc = "matrix cols; default = rows" },
+  { name = "offset", type = argrule.number, opt = true, default = 0,
+    doc = "diagonal offset" },
+  { name = "dtype", type = argrule.string, opt = true, default = nil,
+    doc = "index dtype, default int64" },
+}(function(rows, cols, offset, d)
+  if cols == nil then cols = rows end
+  return gen("tril_indices")(rows, cols, offset,
+                             pd_dtype(d or "int64"),
+                             device_mod._default_core_place())
+end)
+
+-- triu_indices{row, col, offset, dtype} -- creation.py:3889(同 tril_indices)
+M.triu_indices = rule {
+  { name = "row", type = argrule.number, doc = "matrix rows" },
+  { name = "col", type = argrule.number, opt = true, default = nil,
+    doc = "matrix cols; default = row" },
+  { name = "offset", type = argrule.number, opt = true, default = 0,
+    doc = "diagonal offset" },
+  { name = "dtype", type = argrule.string, opt = true, default = nil,
+    doc = "index dtype, default int64" },
+}(function(row, col, offset, d)
+  if col == nil then col = row end
+  return gen("triu_indices")(row, col, offset,
+                             pd_dtype(d or "int64"),
+                             device_mod._default_core_place())
+end)
+
+-- gaussian{shape, mean, std, seed, dtype} -- random.py:628;默认
+-- mean=0.0 / std=1.0 / seed=0(生成物不补,seed nil 会撞 int 参数)。
+M.gaussian = rule {
+  { name = "shape", type = argrule.List { argrule.number },
+    doc = "output shape" },
+  { name = "mean", type = argrule.number, opt = true, default = 0.0,
+    doc = "mean" },
+  { name = "std", type = argrule.number, opt = true, default = 1.0,
+    doc = "standard deviation" },
+  { name = "seed", type = argrule.number, opt = true, default = 0,
+    doc = "random seed" },
+  { name = "dtype", type = argrule.string, opt = true, default = nil,
+    doc = "dtype name" },
+}(function(shape, mean, std, seed, d)
+  return gen("gaussian")(shape, mean, std, seed, default_dtype(d),
+                         device_mod._default_core_place())
+end)
+
+-- randn{shape, dtype} -- random.py:938 = gaussian(shape, 0, 1)
+M.randn = rule {
+  { name = "shape", type = argrule.List { argrule.number },
+    doc = "output shape" },
+  { name = "dtype", type = argrule.string, opt = true, default = nil,
+    doc = "dtype name" },
+}(function(shape, d)
+  return gen("gaussian")(shape, 0.0, 1.0, 0, default_dtype(d),
+                         device_mod._default_core_place())
+end)
+
+-- uniform{shape, dtype, min, max, seed} -- random.py:1486;默认
+-- min=0 / max=1.0 / seed=0(注意生成物 positional 顺序是 dtype 在前)。
+M.uniform = rule {
+  { name = "shape", type = argrule.List { argrule.number },
+    doc = "output shape" },
+  { name = "dtype", type = argrule.string, opt = true, default = nil,
+    doc = "dtype name" },
+  { name = "min", type = argrule.number, opt = true, default = 0.0,
+    doc = "lower bound (inclusive)" },
+  { name = "max", type = argrule.number, opt = true, default = 1.0,
+    doc = "upper bound (exclusive)" },
+  { name = "seed", type = argrule.number, opt = true, default = 0,
+    doc = "random seed" },
+}(function(shape, d, lo, hi, seed)
+  return gen("uniform")(shape, default_dtype(d), lo, hi, seed,
+                        device_mod._default_core_place())
+end)
+
+-- rand{shape, dtype} -- random.py:2320 = uniform(shape, dtype, 0, 1)
+M.rand = rule {
+  { name = "shape", type = argrule.List { argrule.number },
+    doc = "output shape" },
+  { name = "dtype", type = argrule.string, opt = true, default = nil,
+    doc = "dtype name" },
+}(function(shape, d)
+  return gen("uniform")(shape, default_dtype(d), 0.0, 1.0, 0,
+                        device_mod._default_core_place())
+end)
+
+-- randint{low, high, shape, dtype} -- random.py:1748;默认 low=0、
+-- shape={1},dtype 默认 int64(生成物已补 dtype)。
+M.randint = rule {
+  { name = "low", type = argrule.number, opt = true, default = 0,
+    doc = "lower bound (inclusive)" },
+  { name = "high", type = argrule.number, doc = "upper bound (exclusive)" },
+  { name = "shape", type = argrule.List { argrule.number }, opt = true,
+    default = nil, doc = "output shape, default {1}" },
+  { name = "dtype", type = argrule.string, opt = true, default = nil,
+    doc = "dtype name, default int64" },
+}(function(lo, hi, shape, d)
+  if shape == nil then shape = { 1 } end
+  return gen("randint")(lo, hi, shape, pd_dtype(d),
+                        device_mod._default_core_place())
+end)
+
+-- randperm{n, dtype} -- random.py:2231;dtype 默认 int64(生成物没补)。
+M.randperm = rule {
+  { name = "n", type = argrule.number, doc = "upper bound (0..n-1)" },
+  { name = "dtype", type = argrule.string, opt = true, default = nil,
+    doc = "dtype name, default int64" },
+}(function(n, d)
+  return gen("randperm")(n, pd_dtype(d or "int64"),
+                         device_mod._default_core_place())
+end)
+
+-- full_like{x, value, dtype} -- creation.py:1380/1453;dtype 省略 => 跟 x,
+-- place 跟 x.place(creation.py:1441)。
+M.full_like = rule {
+  { name = "x", type = Tensor, doc = "source tensor" },
+  { name = "value", type = argrule.number, doc = "fill value" },
+  { name = "dtype", type = argrule.string, opt = true, default = nil,
+    doc = "dtype name; omit to keep x's dtype" },
+}(function(x, value, d)
+  return gen("full_like")(x, value, pd_dtype(d), tensor_place(x))
+end)
+
+-- zeros_like / ones_like / empty_like{x, dtype} -- place 跟 x.place
+local function like(name)
+  return rule {
+    { name = "x", type = Tensor, doc = "source tensor" },
+    { name = "dtype", type = argrule.string, opt = true, default = nil,
+      doc = "dtype name; omit to keep x's dtype" },
+  }(function(x, d)
+    return gen(name)(x, pd_dtype(d), tensor_place(x))
+  end)
+end
+
+M.zeros_like = like("zeros_like")
+M.ones_like = like("ones_like")
+M.empty_like = like("empty_like")
 
 -- ---------------------------------------------------------------------
 -- 逻辑与比较(top.md §2.5):cast / equal / greater_than(首批)

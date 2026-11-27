@@ -17,6 +17,12 @@ local to_pd_dtype = require("paddle.dtype").to_pd_dtype
 local core_ones = require("paddle._ops.ones").ones
 local core_matmul = require("paddle._ops.matmul").matmul
 
+-- ---- default device must be gpu:0 on the GPU build -------------------
+assert(P.device.get_device() == "gpu:0",
+  "GPU build default device, got " .. P.device.get_device())
+assert(P.device.is_compiled_with_cuda() == true,
+  "GPU build is_compiled_with_cuda")
+
 -- ---- CUDAPlace(0): value semantics + repr ----------------------------
 local gpu = P.CUDAPlace(0)
 assert(tostring(gpu) == "Place(gpu:0)",
@@ -41,6 +47,19 @@ local m = core_matmul(x, y, 0, 0)
 local sm = tostring(m)
 assert(sm:match("gpu:0"), "matmul on gpu, repr=" .. sm)
 assert(sm:match("4"), "matmul value has 4: " .. sm)
+
+-- ---- default-device creation (top_ops 2nd batch on GPU build) -------
+-- IS_CUDA => get_device() == "gpu:0": shape-family creation must land on
+-- the default device without an explicit place (same rule as zeros/ones).
+local ar = P.arange{ 4 }
+assert(tostring(ar):find("gpu:0", 1, true),
+  "arange on default device: " .. tostring(ar):sub(1, 60))
+local rn = P.randn{ 2, 2 }
+assert(tostring(rn):find("gpu:0", 1, true),
+  "randn on default device: " .. tostring(rn):sub(1, 60))
+local ls = P.linspace{ 0, 1, 4 }
+assert(tostring(ls):find("gpu:0", 1, true),
+  "linspace on default device: " .. tostring(ls):sub(1, 60))
 
 print("CUDA_SMOKE PASS: GPU ones/add/matmul verified")
 print(sx)

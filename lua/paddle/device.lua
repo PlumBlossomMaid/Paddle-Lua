@@ -170,10 +170,18 @@ end
 -- (device/__init__.py:664-667), i.e. the compiled-in backend decides.
 local IS_CUDA = false
 do
-  local okc, cnt = pcall(paddle_core.pd_device_count,
-                         paddle_core.PD_PLACE_CUDA)
-  if okc and type(cnt) == "number" and cnt > 0 then
-    IS_CUDA = true
+  -- paddle_core.device_count (module.cc:121 "device_count" -> l_device_count,
+  -- which wraps the C ABI pd_device_count). The old name `pd_device_count`
+  -- was nil on the Lua side, silently pinning every build to CPU -- pcall
+  -- must not be allowed to swallow a missing symbol again, so probe the
+  -- type first. CPU build: the C side errors on PD_PLACE_CUDA (no CUDA
+  -- branch) and pd::check() turns that into a Lua error -> pcall -> false.
+  local count = paddle_core.device_count
+  if type(count) == "function" then
+    local okc, cnt = pcall(count, paddle_core.PD_PLACE_CUDA)
+    if okc and type(cnt) == "number" and cnt > 0 then
+      IS_CUDA = true
+    end
   end
 end
 local default_device = IS_CUDA and "gpu:0" or "cpu"

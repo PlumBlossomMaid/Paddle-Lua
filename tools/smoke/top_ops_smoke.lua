@@ -105,6 +105,105 @@ check(math.abs(f32_at(mn:to_host_bytes(), 1) - 4.0) < 1e-6, "minimum 4,5 -> 4")
 local ab = paddle.abs{ paddle.full{ { 2 }, -3.0 } }
 check(math.abs(f32_at(ab:to_host_bytes(), 1) - 3.0) < 1e-6, "abs -3 -> 3")
 
+-- i64 LE decode (non-negative values: low 32 bits suffice; int64 tensor
+-- stride is 8 bytes, so f32_at would decode the wrong width).
+local function i64_at(s, idx)
+  local b1, b2, b3, b4 = s:byte(idx, idx + 3)
+  return b1 + b2 * 256 + b3 * 65536 + b4 * 16777216
+end
+
+-- ---- creation 2nd batch (top_ops.lua: arange/range/linspace/logspace/
+-- eye/empty/random/*_like; refs creation.py:2206/2421/337/560/1957/3058/
+-- 3792/3889, random.py:628/938/1486/2320/1748/2231) ----
+local ar = paddle.arange{ 5 }
+check(ar:shape()[1] == 5, "arange(5) length 5")
+check(ar:dtype() == core.PD_DTYPE_INT64,
+      "arange(5) int64 (all-integer bounds)")
+local arb = ar:to_host_bytes()
+check(i64_at(arb, 1) == 0 and i64_at(arb, 9) == 1 and i64_at(arb, 33) == 4,
+      "arange(5) == 0..4")
+local ar2 = paddle.arange{ 3, 9, 2 }
+check(ar2:dtype() == core.PD_DTYPE_INT64,
+      "arange(3,9,2) int64 (integral bounds; Lua numbers carry no int/float tag)")
+local ar2b = ar2:to_host_bytes()
+check(i64_at(ar2b, 1) == 3 and i64_at(ar2b, 9) == 5 and i64_at(ar2b, 17) == 7,
+      "arange(3,9,2) == 3,5,7")
+local ar3 = paddle.arange{ 0.5, 3, 1 }
+check(ar3:dtype() == core.PD_DTYPE_FLOAT32,
+      "arange(0.5,3,1) float32 (fractional bound)")
+check(math.abs(f32_at(ar3:to_host_bytes(), 1) - 0.5) < 1e-6,
+      "arange(0.5,3,1) starts 0.5")
+local rg = paddle.range{ 1, 5, 2 }
+check(rg:shape()[1] == 3, "range(1,5,2) length 3 (closed interval)")
+check(i64_at(rg:to_host_bytes(), 1) == 1 and i64_at(rg:to_host_bytes(), 17) == 5,
+      "range(1,5,2) == 1..5 closed")
+local ls = paddle.linspace{ 2, 8, 4 }
+check(ls:shape()[1] == 4, "linspace(2,8,4) length 4")
+check(math.abs(f32_at(ls:to_host_bytes(), 1) - 2.0) < 1e-5
+      and math.abs(f32_at(ls:to_host_bytes(), 13) - 8.0) < 1e-5,
+      "linspace(2,8,4) == 2..8")
+local lg = paddle.logspace{ 0, 3, 4 }
+check(math.abs(f32_at(lg:to_host_bytes(), 1) - 1.0) < 1e-5
+      and math.abs(f32_at(lg:to_host_bytes(), 13) - 1000.0) < 1e-2,
+      "logspace(0,3,4) == 1..1000")
+local ey = paddle.eye{ 2 }
+local eyb = ey:to_host_bytes()
+check(math.abs(f32_at(eyb, 1) - 1.0) < 1e-6 and f32_at(eyb, 5) == 0.0
+      and f32_at(eyb, 9) == 0.0
+      and math.abs(f32_at(eyb, 13) - 1.0) < 1e-6,
+      "eye(2) identity")
+check(paddle.eye{ 2, 3 }:shape()[2] == 3, "eye(2,3) cols 3")
+local em = paddle.empty{ 3, 4 }
+check(em:shape()[1] == 3 and em:shape()[2] == 4
+      and em:dtype() == core.PD_DTYPE_FLOAT32, "empty(3,4) shape + float32")
+local ti = paddle.tril_indices{ 3 }
+check(ti:dtype() == core.PD_DTYPE_INT64, "tril_indices default int64")
+check(ti:shape()[1] == 2, "tril_indices -> (2, k)")
+
+-- random family: shape/dtype contract (values are random)
+local g = paddle.randn{ 2, 3 }
+check(g:shape()[1] == 2 and g:shape()[2] == 3, "randn{2,3} shape")
+check(g:dtype() == core.PD_DTYPE_FLOAT32, "randn default float32")
+local u = paddle.rand{ 4 }
+check(u:shape()[1] == 4 and u:dtype() == core.PD_DTYPE_FLOAT32,
+      "rand{4} shape + float32")
+local ri = paddle.randint{ 2, 10, { 2 } }
+check(ri:shape()[1] == 2 and ri:dtype() == core.PD_DTYPE_INT64,
+      "randint(2,10,{2}) shape + int64")
+local rp = paddle.randperm{ 5 }
+check(rp:shape()[1] == 5 and rp:dtype() == core.PD_DTYPE_INT64,
+      "randperm(5) length 5 + int64")
+check(paddle.randperm{ 4, dtype = "int32" }:dtype() == core.PD_DTYPE_INT32,
+      "randperm dtype int32")
+
+-- default dtype follows set_default_dtype (creation.py:404 et al.)
+paddle.set_default_dtype("float64")
+local z64 = paddle.zeros{ 2 }
+check(z64:dtype() == core.PD_DTYPE_FLOAT64,
+      "zeros honors set_default_dtype('float64')")
+local ls64 = paddle.linspace{ 0, 1, 2 }
+check(ls64:dtype() == core.PD_DTYPE_FLOAT64,
+      "linspace honors set_default_dtype('float64')")
+paddle.set_default_dtype("float32")
+
+-- *_like: output follows the SOURCE tensor (creation.py:1441), dtype kept
+check(paddle.zeros_like{ z }:shape()[1] == 2
+      and paddle.zeros_like{ z }:dtype() == core.PD_DTYPE_FLOAT32
+      and tostring(paddle.zeros_like{ z }.place) == "Place(cpu)",
+      "zeros_like keeps x shape/dtype/place")
+local ol = paddle.ones_like{ z }
+check(ol:to_host_bytes():sub(1, 4) == string.char(0, 0, 0x80, 0x3f),
+      "ones_like fills 1.0")
+local flk = paddle.full_like{ z, 7.0, dtype = "int32" }
+check(flk:dtype() == core.PD_DTYPE_INT32
+      and flk:to_host_bytes():sub(1, 4) == string.char(7, 0, 0, 0),
+      "full_like fill 7 int32")
+check(paddle.full_like{ z, 2.0 }:dtype() == core.PD_DTYPE_FLOAT32,
+      "full_like dtype omitted keeps x's float32")
+check(paddle.empty_like{ z }:shape()[2] == 2
+      and tostring(paddle.empty_like{ z }.place) == "Place(cpu)",
+      "empty_like shape + x place")
+
 -- ---- error paths: bad dtype / positional form ----
 local ok, err = pcall(function() return paddle.cast{ z, dtype = "bogus" } end)
 check(not ok and tostring(err):find("dtype", 1, true) ~= nil,

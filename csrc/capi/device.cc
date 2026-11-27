@@ -23,6 +23,7 @@
 #include "paddle/fluid/platform/init.h"
 #include "paddle/phi/backends/context_pool.h"
 #include "paddle/phi/backends/device_manager.h"
+#include "paddle/phi/backends/gpu/gpu_info.h"
 #include "paddle/phi/core/device_context.h"
 #include "paddle/phi/core/memory/stats.h"
 
@@ -65,6 +66,14 @@ int pd_device_count(int kind) {
       // once. Do NOT call GetDeviceCount("CPU") -- it throws and we would
       // turn every query into an error.
       return 1;
+#ifdef PADDLE_WITH_CUDA
+    case PD_PLACE_CUDA:
+    case PD_PLACE_CUDAPINNED:
+      // gpu_info.h:34 -- cudaGetDeviceCount under the hood; GPU build only
+      // (the CPU build has no CUDA branch and reports -1 via the default,
+      // which paddle.device's pcall turns into IS_CUDA=false).
+      return phi::backends::gpu::GetGPUDeviceCount();
+#endif
     default:
       // -1 means "error" per 01-c-abi.md group 5; set the status so the
       // sol2 layer's pd::check() turns it into a Lua error.
