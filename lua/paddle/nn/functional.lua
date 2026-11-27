@@ -19,13 +19,15 @@ local argrule = require "argrule"
 local rule = require "argrule.rule"
 local paddle_core = require "paddle_core"
 
--- CPU place 缓存(dropout_nd 的 uniform/full 需要 place 参数)
-local CPU_PLACE
-local function cpu_place()
-  if CPU_PLACE == nil then
-    CPU_PLACE = paddle_core.pd_place_new(paddle_core.PD_PLACE_CPU, 0)
-  end
-  return CPU_PLACE
+-- dropout_nd's uniform/full need a place argument. The mask must follow
+-- the INPUT device, not the default device and not a hardcoded CPU: ops
+-- run on the input's place, so a GPU input with a CPU mask would die in
+-- greater_equal / multiply (mixed-device inputs, 2026-11-28).
+local device_mod
+local function x_place(x)
+  if device_mod == nil then device_mod = require "paddle.device" end
+  local kind, idx = x:place_kind_index()
+  return device_mod._to_core_place(device_mod.from_kind(kind, idx))
 end
 
 -- Shared LuaTensor usertype metatable (tensor.lua augments the same one).
@@ -908,9 +910,9 @@ M.dropout = rule {
       mask_shape[idx] = input_shape[idx]
     end
     local random_tensor = paddle_core.pd_op_uniform(
-      mask_shape, paddle_core.PD_DTYPE_FLOAT32, 0.0, 1.0, 0, cpu_place())
+      mask_shape, paddle_core.PD_DTYPE_FLOAT32, 0.0, 1.0, 0, x_place(x))
     local p_t = paddle_core.pd_op_full(
-      { 1 }, p, paddle_core.PD_DTYPE_FLOAT32, cpu_place())
+      { 1 }, p, paddle_core.PD_DTYPE_FLOAT32, x_place(x))
     local keep_mask = paddle_core.pd_op_greater_equal(random_tensor, p_t)
     local dt = x:dtype()
     scale_input = paddle_core.pd_op_cast(scale_input, dt)

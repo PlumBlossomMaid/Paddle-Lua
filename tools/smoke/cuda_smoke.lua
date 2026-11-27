@@ -61,6 +61,40 @@ local ls = P.linspace{ 0, 1, 4 }
 assert(tostring(ls):find("gpu:0", 1, true),
   "linspace on default device: " .. tostring(ls):sub(1, 60))
 
+-- ---- layer params/buffers follow the default device ------------------
+-- BatchNorm weight/bias/running stats (nn/layers/norm.lua), PReLU weight
+-- (nn/layers/activation.lua) and the dropout_nd mask (nn/functional.lua)
+-- used to be hardcoded CPU (fixed 2026-11-28); ResNet18 on GPU needs
+-- them on gpu:0. BN forward + backward + Adam step closes the loop.
+local nn = P.nn
+local bn = nn.BatchNorm2D{ num_features = 3 }
+assert(tostring(bn.weight):find("gpu:0", 1, true),
+  "bn.weight on default device: " .. tostring(bn.weight))
+assert(tostring(bn._mean):find("gpu:0", 1, true),
+  "bn running mean on default device: " .. tostring(bn._mean))
+local xb = P.randn{ 2, 3, 8, 8 }
+local ob = bn(xb)
+assert(tostring(ob):find("gpu:0", 1, true),
+  "bn forward on gpu: " .. tostring(ob):sub(1, 60))
+local loss = paddle_core.pd_op_sum(ob, {}, paddle_core.PD_DTYPE_UNDEFINED, 0)
+loss:backward()
+local adam = P.optimizer.Adam{ parameters = { bn.weight, bn.bias },
+                                learning_rate = 0.1 }
+adam:step()
+
+local prelu = nn.PReLU{ num_parameters = 1 }
+assert(tostring(prelu.weight):find("gpu:0", 1, true),
+  "prelu.weight on default device: " .. tostring(prelu.weight))
+local op = prelu(P.randn{ 2, 3 })
+assert(tostring(op):find("gpu:0", 1, true), "prelu forward on gpu")
+
+local functional = require "paddle.nn.functional"
+local od = functional.dropout{ x = P.randn{ 4, 4 }, p = 0.5,
+                               axis = { 1 }, training = true }
+assert(tostring(od):find("gpu:0", 1, true),
+  "dropout_nd mask follows input device: " .. tostring(od):sub(1, 60))
+
 print("CUDA_SMOKE PASS: GPU ones/add/matmul verified")
+print("CUDA_SMOKE PASS: BN/PReLU/dropout params follow the default device")
 print(sx)
 print(sm)

@@ -26,13 +26,15 @@ local paddle_core = require "paddle_core"
 local Layer = require("paddle.nn.layer").Layer
 local functional = require "paddle.nn.functional"
 
-local CPU_PLACE
-
-local function cpu_place()
-  if CPU_PLACE == nil then
-    CPU_PLACE = paddle_core.pd_place_new(paddle_core.PD_PLACE_CPU, 0)
-  end
-  return CPU_PLACE
+-- PReLU's weight is a layer parameter, so it rides the CURRENT default
+-- device (upstream create_parameter resolves the global expected place,
+-- layers.py:1160) -- same rule as nn/layer.lua's create_parameter and
+-- nn/layers/norm.lua. A hardcoded CPU place would leave it on CPU while
+-- the rest of the model is on GPU.
+local device_mod
+local function default_place()
+  if device_mod == nil then device_mod = require "paddle.device" end
+  return device_mod._default_core_place()
 end
 
 -- 通用薄壳工厂:构造存参(去 name)+ forward 转发 fn。
@@ -291,7 +293,7 @@ PReLU._init = rule {
   self._num_parameters = num_parameters
   self._data_format = data_format
   self.name = name
-  local place = cpu_place()
+  local place = default_place()
   local w = paddle_core.pd_op_full({ num_parameters }, init,
     paddle_core.PD_DTYPE_FLOAT32, place)
   w:set_stop_gradient(false)

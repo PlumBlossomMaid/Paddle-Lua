@@ -24,13 +24,18 @@ local paddle_core = require "paddle_core"
 local Layer = require("paddle.nn.layer").Layer
 local functional = require "paddle.nn.functional"
 
-local CPU_PLACE_CACHE
-
-local function cpu_place()
-  if CPU_PLACE_CACHE == nil then
-    CPU_PLACE_CACHE = paddle_core.pd_place_new(paddle_core.PD_PLACE_CPU, 0)
-  end
-  return CPU_PLACE_CACHE
+-- Params and buffers ride the CURRENT default device: upstream
+-- create_parameter resolves the global expected place (layers.py:1160),
+-- so after paddle.device.set_device("gpu") BN weight/bias/running stats
+-- must land on GPU too. The old hardcoded CPU place left them on CPU
+-- while conv params were on GPU -- ResNet18 on GPU dies on the first
+-- batch_norm (2026-11-28; same bug class as nn/layer.lua's old
+-- CPU_PLACE_CACHE and optimizer.lua's old cpu_place, both fixed in
+-- d221537). Lazy require keeps the module graph unchanged at load time.
+local device_mod
+local function default_place()
+  if device_mod == nil then device_mod = require "paddle.device" end
+  return device_mod._default_core_place()
 end
 
 -- ---------------------------------------------------------------------
@@ -73,7 +78,7 @@ local function build_batch_norm(ndim, default_fmt, valid_fmts)
     self:super()
     self._dtype = paddle_core.PD_DTYPE_FLOAT32
     local shape = { num_features }
-    local place = cpu_place()
+    local place = default_place()
     if weight_attr ~= false then
       -- Constant(1.0):pd_op_full 造全 1,add_parameter 注册(参数槽)
       local w = paddle_core.pd_op_full(shape, 1.0, self._dtype, place)
@@ -173,7 +178,7 @@ LayerNorm._init = rule {
   self._normalized_shape = shape
   self._epsilon = epsilon
   self._dtype = paddle_core.PD_DTYPE_FLOAT32
-  local place = cpu_place()
+  local place = default_place()
   local n = 1
   for _, s in ipairs(shape) do n = n * s end
   if weight_attr ~= false then
@@ -254,7 +259,7 @@ GroupNorm._init = rule {
   if string.sub(data_format, 2, 2) ~= "C" then self._data_format = "NHWC" end
   self._dtype = paddle_core.PD_DTYPE_FLOAT32
   local shape = { num_channels }
-  local place = cpu_place()
+  local place = default_place()
   if weight_attr ~= false then
     local w = paddle_core.pd_op_full(shape, 1.0, self._dtype, place)
     w:set_stop_gradient(false)
