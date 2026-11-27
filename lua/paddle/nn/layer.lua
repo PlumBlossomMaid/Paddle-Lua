@@ -600,7 +600,14 @@ end)
 -- create_parameter(shape, dtype) (positional) -- both normalize.
 -- ---------------------------------------------------------------------
 
-local CPU_PLACE_CACHE
+local device_mod
+-- create_parameter rides the CURRENT default device (upstream uses the
+-- global expected place, layers.py:1160 -> the place set_device last
+-- wrote), so params land on GPU once paddle.device.set_device("gpu") ran.
+local function core_place()
+  if device_mod == nil then device_mod = require "paddle.device" end
+  return device_mod._default_core_place()
+end
 
 Layer.create_parameter = rule {
   { name = "self", type = Layer },
@@ -609,10 +616,7 @@ Layer.create_parameter = rule {
   { name = "default_initializer", type = argrule.Callable, opt = true },
 }(function(self, shape, dtype, default_initializer)
   if dtype == nil then dtype = paddle_core.PD_DTYPE_FLOAT32 end
-  if CPU_PLACE_CACHE == nil then
-    CPU_PLACE_CACHE = paddle_core.pd_place_new(paddle_core.PD_PLACE_CPU, 0)
-  end
-  local v = paddle_core.pd_op_full(shape, 0.0, dtype, CPU_PLACE_CACHE)
+  local v = paddle_core.pd_op_full(shape, 0.0, dtype, core_place())
   v:set_stop_gradient(false)
   if default_initializer ~= nil then
     -- 初始化在 no_grad 下跑(gaussian_inplace 等 in-place 初始化算子带

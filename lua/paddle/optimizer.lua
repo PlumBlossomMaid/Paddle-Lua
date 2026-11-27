@@ -36,13 +36,15 @@ local argrule = require "argrule"
 local rule = require "argrule.rule"
 local paddle_core = require "paddle_core"
 
--- CPU place cache (full/zeros_like need a place argument)
-local CPU_PLACE
-local function cpu_place()
-  if CPU_PLACE == nil then
-    CPU_PLACE = paddle_core.pd_place_new(paddle_core.PD_PLACE_CPU, 0)
-  end
-  return CPU_PLACE
+-- Optimizer state rides the PARAMETER's device: upstream builds it with
+-- zeros_like(param), whose default device is x.place (creation.py:1441).
+-- A hardcoded CPU place left Adam's m/v on CPU while the grads were on
+-- GPU. Lazy require keeps the module graph unchanged at load time.
+local device_mod
+local function param_place(p)
+  if device_mod == nil then device_mod = require "paddle.device" end
+  local kind, idx = p:place_kind_index()
+  return device_mod._to_core_place(device_mod.from_kind(kind, idx))
 end
 
 -- Structural LuaTensor test (same probe pattern as nn/functional.lua)
@@ -155,7 +157,7 @@ Optimizer.clear_grad = rule {
     if g ~= nil then
       -- g is a shell SHARING the autograd grad storage (autograd.cc:167),
       -- so writing zeros through it zeroes the real grad.
-      local z = paddle_core.pd_op_zeros_like(g, 0, cpu_place())
+      local z = paddle_core.pd_op_zeros_like(g, 0, param_place(g))
       g:copy_from(z)
     end
   end
@@ -226,8 +228,8 @@ Adam._init = rule {
   self._state = {}
   for i, p in ipairs(self._params) do
     self._state[i] = {
-      mom1 = paddle_core.pd_op_zeros_like(p, 0, cpu_place()),
-      mom2 = paddle_core.pd_op_zeros_like(p, 0, cpu_place()),
+      mom1 = paddle_core.pd_op_zeros_like(p, 0, param_place(p)),
+      mom2 = paddle_core.pd_op_zeros_like(p, 0, param_place(p)),
       beta1_pow = beta1,
       beta2_pow = beta2,
     }
@@ -305,7 +307,7 @@ Momentum._init = rule {
   self.type = "momentum"
   self._state = {}
   for i, p in ipairs(self._params) do
-    self._state[i] = { velocity = paddle_core.pd_op_zeros_like(p, 0, cpu_place()) }
+    self._state[i] = { velocity = paddle_core.pd_op_zeros_like(p, 0, param_place(p)) }
   end
 end)
 

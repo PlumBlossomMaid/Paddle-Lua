@@ -19,16 +19,26 @@
 -- 1-based;layer/argmax 内部已把 1-based 转 0-based 喂算子。
 
 -- ---- 运行环境(smoke 同款:仓库根执行,Insight 非必需) ----------
--- package.path/cpath 指向本仓库的 Lua 层与 build-test 下的 paddle_core
--- (io_smoke.lua 同款;libpaddle 运行 DLL 由调用方放进 PATH)
+-- package.path/cpath 指向本仓库的 Lua 层与 build 下的 paddle_core
+-- (io_smoke.lua 同款;libpaddle 运行 DLL 由调用方放进 PATH)。
+-- 双 build 机器显式选:MNIST_BUILD=build-test-cuda(默认 build-test,
+-- 即 M1 验收原路径)+ MNIST_DEVICE=gpu 走 GPU。GPU 路线下数据仍先经
+-- from_host_bytes 落 CPU(host 字节唯一安全通道),再 :to(设备);参数
+-- 创建与优化器状态自动跟随默认设备/参数设备。
+local BUILD_DIR = os.getenv("MNIST_BUILD") or "build-test"
 package.path = "./lua/?.lua;./lua/?/init.lua;" .. package.path
-package.cpath = "./build-test/?.dll;" .. package.cpath
+package.cpath = "./" .. BUILD_DIR .. "/?.dll;./build-test/?.dll;"
+             .. "./build-test-cuda/?.dll;" .. package.cpath
 
 local paddle_core = require "paddle_core"
 paddle_core.init()
 
 require "paddle.tensor"
 local paddle = require "paddle"
+
+local DEVICE = os.getenv("MNIST_DEVICE") or "cpu"
+local DEV_PLACE = paddle.device.set_device(DEVICE)
+print("MNIST device: " .. paddle.device.get_device())
 
 local DATA_DIR = os.getenv("MNIST_DATA_DIR") or "build-test/mnist-data"
 
@@ -96,6 +106,16 @@ local tr_x = make_images(tr_rows, tr_cols, tr_img_payload)
 local tr_y = make_labels(tr_label_payload)
 local te_x = make_images(te_rows, te_cols, te_img_payload)
 local te_y = make_labels(te_label_payload)
+
+-- GPU 路线:数据先在 CPU 上整块构造(from_host_bytes 的唯一安全通道),
+-- 再一次性 :to(目标设备)(to 内部同设备时原样返回)。
+if DEVICE ~= "cpu" then
+  tr_x = tr_x:to(DEV_PLACE)
+  tr_y = tr_y:to(DEV_PLACE)
+  te_x = te_x:to(DEV_PLACE)
+  te_y = te_y:to(DEV_PLACE)
+  print("MNIST data moved to: " .. tostring(tr_x.place))
+end
 
 -- ---- 模型(LeNet 风格):28->14->7 ---------------------------------
 -- Conv2D 权重自带 gaussian(conv.lua);Linear 权重显式初始化
