@@ -240,6 +240,15 @@
 | 需要 | 决策:C 层建 tensor 时是否镜像 Python 默认(stop_gradient=False)?涉及 tensor 创建的 C ABI 全链(pd_op_* 输出),改默认影响面大,需产品层(P1/P6 契约)定;定之前文档示例一律显式 `set_stop_gradient(false)` |
 | 影响 | 用户从 Python 迁移的第一体验(照抄代码不反传,报错信息不指向原因)。不阻塞文档站(示例已显式设置) |
 
+### Q-29 · `require "insight"` 间歇性抛 bare "C++ exception"(Windows,环境/时序不稳定)
+
+| | |
+|---|---|
+| 现象 | 2026-11-28 深夜实测:同一命令行环境(GPU 配方与 CPU 配方都试过;`build-test-cuda\luajit.exe` 与 vcpkg luajit 都试过;paddle_core+set_device+transforms 先加载也都试过),`require "insight"` **稳定失败**,pcall 错误信息只有裸的 `C++ exception`,无 traceback 可用。连累两处:①`tools/smoke/vision_transforms_smoke.lua` 直接崩(硬 require);②`examples/cifar10.lua` 的 dataset 构造崩——insight 缺失时 lua-pickle 走 degraded 路径,`data_arr.data` 是**嵌套 table**而非 raw bytes(`ndarray.lua to_native`),dataset 的 `raw = data_arr.data` 分支按 raw bytes 写 → `#raw/3072` = 10000/3072 = 3.25 → 报 `rows 3 != labels 10000`(**误报截断,实为分支形态错**) |
+| 已排查 | ①归档完好(MD5 一致、tar 成员齐、pickle 解码正常:shape [10000,3072]、labels 10000);②CPU/GPU 两种 paddle_core、两种 luajit、先/后加载 insight、有/无 CUDA context,全部复现失败;③**但同夜更早的 GPU CIFAR 真跑(1-epoch 探针 + 10-epoch 验收,`examples/cifar10.lua` 完整执行)成功读了 50000 张**——dataset 的 insight userdata 分支必然走通 → 同环境同二进制下 insight 有时能加载、有时不能,非确定性;④lua-pickle 仓 clean(HEAD 28a42cc),paddle-lua 的 dataset/transforms 代码本夜未改 |
+| 需要 | 拿到 insight 失败的**真实异常**:pcall 只给 "C++ exception"(sol2 吞了 what());可用 insight 仓单独编译的 debug 版、或 `_insight.dll` 的 PDB + cdb(§4.3 配方)挂 require 过程。另需查 degraded 路径的历史:dataset 注释称 "raw bytes kept by lua-pickle",与当前 ndarray.lua 的嵌套 table 不符——要么 lua-pickle 改过形态,要么该分支从未被任何测试覆盖过(vision 系 smoke 都硬依赖 insight 加载成功) |
+| 影响 | CIFAR/MNIST vision 数据集加载与 transforms 全家在 insight 加载失败的进程里全崩;**CPU 侧 cifar 回归当前不可跑**(GPU 侧 2026-11-28 已过验收,产物不受影响)。不阻塞 GPU 线推进,但阻塞 vision 层的稳定性回归,应在下一个 vision 相关任务前关掉 |
+
 ## 2. 已关闭
 
 | # | 问题 | 结论 | 关闭时间 |

@@ -36,11 +36,25 @@
 --     OpenMP 与 Lanes 形成线程风暴,4 worker 反比 1 worker 慢;OMP=1 让
 --     Lanes 成为唯一并行层,P13 实测 nw=0=4.5 / nw=4=13.8 = 3.07x 达标）
 --   E:\code\vcpkg\installed\x64-windows\tools\luajit\luajit.exe examples/cifar10.lua
+--
+-- GPU 路线(双 build 机器,照 mnist.lua 的开关模式):
+--   CIFAR_BUILD=build-test-cuda(默认 build-test=CPU)选 paddle_core;
+--   CIFAR_DEVICE=gpu(默认 cpu)走 GPU。数据管线(Insight transform +
+--   DataLoader collate)全在 CPU 上,逐 batch :to(设备)送 GPU;参数与
+--   优化器状态自动跟随默认设备/参数设备。P13 吞吐段是 CPU 专属测量
+--   (Lanes + Insight CPU kernel),GPU 跑 P12 时用 CIFAR_SKIP_TP=1 跳过。
+--   CIFAR_ACC_MIN 覆盖验收阈值(默认 0.78;1-epoch 探针设低值)。
 
+local BUILD_DIR = os.getenv("CIFAR_BUILD") or "build-test"
 package.path = "./lua/?.lua;./lua/?/init.lua;" .. package.path
-package.cpath = "./build-test/?.dll;" .. package.cpath
-package.cpath = "./build-test/dl-deps/luajit-lib/?.dll;" .. package.cpath
-package.cpath = "./build-test/dl-deps/luajit-lib/?/core.dll;" .. package.cpath
+-- Order matters: prepending twice lets build-test shadow build-test-cuda
+-- (first match wins in cpath), which silently loads the CPU paddle_core
+-- into the GPU luajit.exe and dies in core.init() with 0xC0000005
+-- (2026-11-28). One explicit string keeps BUILD_DIR first.
+package.cpath = "./" .. BUILD_DIR .. "/?.dll;./build-test/?.dll;"
+             .. "./build-test/dl-deps/luajit-lib/?.dll;"
+             .. "./build-test/dl-deps/luajit-lib/?/core.dll;"
+             .. package.cpath
 -- lua-pickle (CIFAR archive 是 py2 pickle)
 package.path = "E:/code/lua-pickle/src/?.lua;E:/code/lua-pickle/src/?/init.lua;"
   .. package.path
@@ -58,8 +72,15 @@ local nn = paddle.nn
 local vision = paddle.vision
 local io = paddle.io
 
+-- 设备:set_device 在建模之前调用——参数走默认设备(create_parameter
+-- 读 _default_core_place),优化器状态跟参数设备(zeros_like(param))。
+local DEVICE = os.getenv("CIFAR_DEVICE") or "cpu"
+local DEV_PLACE = paddle.device.set_device(DEVICE)
+print("CIFAR device: " .. paddle.device.get_device())
+
 local EPOCHS = tonumber(os.getenv("CIFAR_EPOCHS")) or 10
 local BATCH = tonumber(os.getenv("CIFAR_BATCH")) or 128
+local ACC_MIN = tonumber(os.getenv("CIFAR_ACC_MIN")) or 0.78
 local SKIP_TP = os.getenv("CIFAR_SKIP_TP") == "1"
 -- P12 已另验(四跑最优 0.7943 / 第四跑 0.7886 > 0.78)时设 1:跳过
 -- 3.7h 重训直达 P13 吞吐段,省一轮完整训练成本。
@@ -100,8 +121,14 @@ local test_t = vision.transforms.Compose{
 -- 验收脚本零网络依赖(下载与 MD5 是 3.1.1 的职责,UTILS_DOWNLOAD_SMOKE
 -- 覆盖;这里直接吃缓存)。Cifar10 实例不暴露 data_file 字段,按
 -- default_cache_dir 规则重建,同时供 P13 工厂段复用。
-local home = os.getenv("USERPROFILE") or os.getenv("HOME") or "."
-local CIFAR_TAR = home .. "/.cache/paddle/dataset/cifar/cifar-10-python.tar.gz"
+local ds_home = os.getenv("PADDLE_LUA_DATASET_HOME")
+local CIFAR_TAR
+if ds_home and ds_home ~= "" then
+  CIFAR_TAR = ds_home .. "/cifar/cifar-10-python.tar.gz"
+else
+  local home = os.getenv("USERPROFILE") or os.getenv("HOME") or "."
+  CIFAR_TAR = home .. "/.cache/paddle/dataset/cifar/cifar-10-python.tar.gz"
+end
 assert(pcall(function()
   -- NOTE: 本文件顶部 `local io = paddle.io` 遮蔽了标准库 io;
   -- 文件存在性检查必须走 _G.io(标准库)。
@@ -177,6 +204,11 @@ for epoch = 1, EPOCHS do
     -- default_collate (x,y) 双字段 → pl.List: batch[1]=x [B,3,32,32],
     -- batch[2]=y I64 [B] 1-based labels
     local x, y = batch[1], batch[2]
+    -- 数据管线在 CPU(Insight transform + collate),逐 batch 送设备。
+    if DEVICE ~= "cpu" then
+      x = x:to(DEV_PLACE)
+      y = y:to(DEV_PLACE)
+    end
     local loss = criterion(net(x), y)
     total_loss = total_loss + loss:item()
     n_batches = n_batches + 1
@@ -204,6 +236,10 @@ local dl = io.DataLoader{ dataset = test_ds, batch_size = BATCH,
                           num_workers = 0 }
 for _, batch in dl:iter() do
   local x, y = batch[1], batch[2]
+  if DEVICE ~= "cpu" then
+    x = x:to(DEV_PLACE)
+    y = y:to(DEV_PLACE)
+  end
   local logits = net(x)
   local pred = core.pd_op_argmax(logits, -1, 0, 0, core.PD_DTYPE_INT64)
   local eq = core.pd_op_cast(core.pd_op_equal(pred, y), core.PD_DTYPE_INT32)
@@ -215,9 +251,9 @@ core.set_has_grad(true)
 
 local acc = correct / total
 print(("test accuracy %.4f (%d/%d)"):format(acc, correct, total))
-assert(acc > 0.78,
-       ("M2 P12 验收失败:test accuracy %.4f <= 0.78"):format(acc))
-print("M2 P12 ACCEPT: ResNet18 CIFAR-10 test accuracy > 78%")
+assert(acc > ACC_MIN,
+       ("M2 P12 验收失败:test accuracy %.4f <= %.2f"):format(acc, ACC_MIN))
+print(("M2 P12 ACCEPT: ResNet18 CIFAR-10 test accuracy > %.2f"):format(ACC_MIN))
 
 end -- TP_ONLY
 
@@ -266,8 +302,14 @@ end
 
 -- 归档路径与数据集默认缓存一致(verify:已核实文件存在)。Cifar10
 -- 实例不暴露 data_file 字段,这里按 default_cache_dir 规则重建。
-local home = os.getenv("USERPROFILE") or os.getenv("HOME") or "."
-local CIFAR_TAR = home .. "/.cache/paddle/dataset/cifar/cifar-10-python.tar.gz"
+local ds_home = os.getenv("PADDLE_LUA_DATASET_HOME")
+local CIFAR_TAR
+if ds_home and ds_home ~= "" then
+  CIFAR_TAR = ds_home .. "/cifar/cifar-10-python.tar.gz"
+else
+  local home = os.getenv("USERPROFILE") or os.getenv("HOME") or "."
+  CIFAR_TAR = home .. "/.cache/paddle/dataset/cifar/cifar-10-python.tar.gz"
+end
 
 -- 测量:同一数据,固定批数(warmup 后计时)。返回批/秒。
 local function batches_per_sec(nw, n_warm, n_meas)
