@@ -122,6 +122,17 @@ target_compile_definitions(paddle_core PRIVATE
 
 if(MSVC)
   target_compile_options(paddle_core PRIVATE /bigobj /W0)
+  # Optional address -> function-name map for crash triage: the GPU
+  # libpaddle baseline ships no PDB, so a 0xC0000005 inside a statically
+  # linked function only shows as "nearest export + huge offset" in cdb.
+  # The .map carries the COFF symbols of every linked .obj. OFF by default
+  # -- it drops a ~600 MB paddle_core.map next to the DLL. Enable with
+  # -DPADDLE_LUA_LINK_MAP=ON when chasing a GPU crash.
+  option(PADDLE_LUA_LINK_MAP "Emit paddle_core.map for cdb crash triage" OFF)
+  if(PADDLE_LUA_LINK_MAP)
+    target_link_options(paddle_core PRIVATE
+      "/MAP:$<TARGET_FILE_DIR:paddle_core>/paddle_core.map")
+  endif()
   # sol2 needs the Lua headers first; vcpkg include only for sol itself
   # (T-M1-06 pit 3)
   target_include_directories(paddle_core SYSTEM PRIVATE

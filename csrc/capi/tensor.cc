@@ -368,7 +368,16 @@ int64_t pd_tensor_to_host_buffer(const pd_tensor t, void* data, size_t nbytes) {
     return -1;
   }
   const paddle::Tensor& src = reinterpret_cast<const pd_tensor_t*>(t)->value;
-  const void* p = src.data();  // tensor.h:397 -- non-const data() also OK
+  // A non-CPU tensor's data() is a DEVICE pointer; memcpy'ing it on the
+  // host faults (0xC0000005, the GPU-build crash). Route any non-CPU
+  // source through Paddle's own copy machinery first -- the same host
+  // round-trip Python's repr does (tensor.cc:364 fix, GPU init crash).
+  paddle::Tensor host;
+  const void* p = src.data();  // tensor.h:397 -- a device pointer unless src is_cpu()
+  if (!src.is_cpu()) {         // tensor.h:299
+    host = src.copy_to(phi::CPUPlace(), /*blocking=*/true);  // tensor.h:501
+    p = host.data();
+  }
   if (p == nullptr) {
     pd_set_error(PD_ERROR, "tensor has no data (uninitialized?)");
     return -1;
