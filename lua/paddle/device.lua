@@ -151,6 +151,15 @@ function M._to_core_place(p)
   return paddle_core.pd_place_new(p.kind, index)
 end
 
+-- Default-device place as a core LuaPlace handle, for the creation APIs:
+-- zeros/ones/full take a trailing place and must land on the CURRENT
+-- default device (device/__init__.py:605-664 -- set_device writes the
+-- global expected place, creation reads it). No caching: the string parse
+-- plus pd_place_new per call is negligible and always reflects set_device.
+function M._default_core_place()
+  return M._to_core_place(M.device(M.get_device()))
+end
+
 -- ----------------------------------------------------------------------
 -- device global state (api/dtype-device.md sec.2.3)
 -- ----------------------------------------------------------------------

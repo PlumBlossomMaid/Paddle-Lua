@@ -73,4 +73,16 @@ assert(not tostring(erro):match("slice"), "no slice example in: "
 assert(tostring(erro):match("nonsense_method"), "error names the attr: "
   .. tostring(erro))
 
+-- ---- creation APIs land on the default device ------------------------
+local z = P.zeros{2,2}
+assert(tostring(z):find("Place(cpu)", 1, true), "zeros on default device: "
+  .. tostring(z):sub(1, 60))
+P.device.set_device("cpu")
+local o = P.ones{2,2}
+assert(tostring(o):find("Place(cpu)", 1, true), "ones after set_device: "
+  .. tostring(o):sub(1, 60))
+local f = P.full({2,2}, 7)
+assert(tostring(f):find("Place(cpu)", 1, true) and tostring(f):match("7"),
+  "full on default device: " .. tostring(f):sub(1, 60))
+
 print("TO_API_SMOKE PASS")

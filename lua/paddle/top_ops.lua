@@ -16,6 +16,7 @@
 local argrule = require "argrule"
 local rule = require "argrule.rule"
 local dtype = require "paddle.dtype"
+local device_mod = require "paddle.device"
 
 -- Shared LuaTensor usertype metatable (tensor.lua augments the same one).
 local probe = require("paddle_core").tensor{1}
@@ -50,6 +51,11 @@ end
 -- ---------------------------------------------------------------------
 -- 创建(top.md §2.1):zeros / ones / full
 -- ---------------------------------------------------------------------
+-- Creation APIs carry no user place argument in Paddle's signature
+-- (creation.py:1807/2118/2160); the output lands on the CURRENT default
+-- device, i.e. whatever device.set_device() last wrote
+-- (device/__init__.py:605-664). Pass that place to the generated
+-- wrappers, whose trailing place defaults to CPU.
 
 -- zeros{shape, dtype} -- creation.py:1807, size_args 不移植(D35);
 -- 默认 float32(生成物 default)。
@@ -59,7 +65,7 @@ M.zeros = rule {
   { name = "dtype", type = argrule.string, opt = true, default = nil,
     doc = "dtype name, default float32" },
 }(function(shape, d)
-  return gen("zeros")(shape, pd_dtype(d))
+  return gen("zeros")(shape, pd_dtype(d), device_mod._default_core_place())
 end)
 
 -- ones{shape, dtype} -- creation.py:2118
@@ -69,7 +75,7 @@ M.ones = rule {
   { name = "dtype", type = argrule.string, opt = true, default = nil,
     doc = "dtype name, default float32" },
 }(function(shape, d)
-  return gen("ones")(shape, pd_dtype(d))
+  return gen("ones")(shape, pd_dtype(d), device_mod._default_core_place())
 end)
 
 -- full{shape, fill_value, dtype} -- creation.py:2160; top.md §2.1.5 判据
@@ -82,7 +88,8 @@ M.full = rule {
   { name = "dtype", type = argrule.string, opt = true, default = nil,
     doc = "dtype name, default float32" },
 }(function(shape, fill, d)
-  return gen("full")(shape, fill, pd_dtype(d))
+  return gen("full")(shape, fill, pd_dtype(d),
+                     device_mod._default_core_place())
 end)
 
 -- ---------------------------------------------------------------------
