@@ -69,6 +69,15 @@ local function new_place(kind, index, dev_type)
                         dev_type = dev_type }, PlaceMT)
 end
 
+-- Rebuild a Place value from raw (kind, index) -- used by tensor.place so
+-- `x.place` returns a real Place object (Python returns a Place instance).
+function M.from_kind(kind, index)
+  local name = KIND_TO_NAME[kind]
+  if name == nil then return nil end
+  if index == nil then index = 0 end
+  return new_place(kind, index, nil)
+end
+
 -- ----------------------------------------------------------------------
 -- place constructors (api/dtype-device.md sec.1.2 / sec.2.2)
 -- ----------------------------------------------------------------------
@@ -147,32 +156,57 @@ end
 -- ----------------------------------------------------------------------
 -- Process-per-Lua-state global default device string ("cpu" / "gpu:0"),
 -- mirroring upstream set_device/get_device (device/__init__.py:605-664).
--- NOTE: the C ABI has no eager device-set hook yet; this is Lua-side
--- state consulted by the creation APIs, wired in tensor.lua (P5 step 3).
-local default_device = "cpu"
+-- get_device's documented default: "it will return a string which is
+-- 'gpu:x' when cuda is available or ... 'cpu' when cuda is not available"
+-- (device/__init__.py:664-667), i.e. the compiled-in backend decides.
+local IS_CUDA = false
+do
+  local okc, cnt = pcall(paddle_core.pd_device_count,
+                         paddle_core.PD_PLACE_CUDA)
+  if okc and type(cnt) == "number" and cnt > 0 then
+    IS_CUDA = true
+  end
+end
+local default_device = IS_CUDA and "gpu:0" or "cpu"
 
 function M.get_device()
   return default_device
 end
 
 function M.set_device(spec)
+  local place
   if type(spec) == "table" then
-    default_device = tostring(spec)
-    return spec
+    place = spec
+  else
+    local name, idx = string.match(tostring(spec), DEVICE_RE)
+    -- pinned places are not settable devices (upstream ValueError lists
+    -- cpu/gpu/dcu/xpu/npu only, device/__init__.py:414-424 area).
+    local kind = name and NAME_TO_KIND[name]
+    if kind == nil
+        or kind == paddle_core.PD_PLACE_CUDAPINNED
+        or kind == paddle_core.PD_PLACE_XPUPINNED
+        or kind == paddle_core.PD_PLACE_CUSTOM then
+      error("The device must be a string which is like 'cpu', 'gpu', "
+            .. "'gpu:x', 'dcu', 'dcu:x', 'xpu', 'xpu:x', 'npu', 'npu:x'", 2)
+    end
+    if idx == "" then idx = "0" end
+    place = new_place(kind, tonumber(idx), nil)
   end
-  local name, idx = string.match(tostring(spec), DEVICE_RE)
-  if not NAME_TO_KIND[name] then
-    error(("paddle.device.set_device: unknown device '%s'")
-      :format(tostring(spec)), 2)
+  local nm = KIND_TO_NAME[place.kind] or "?"
+  if place.kind ~= paddle_core.PD_PLACE_CPU and not IS_CUDA then
+    error(("The device should not be '%s', "
+           .. "since PaddlePaddle is not compiled with CUDA"):format(nm), 2)
   end
-  default_device = idx == "" and name or (name .. ":" .. idx)
-  return M.device(spec)
+  if place.kind == paddle_core.PD_PLACE_CUDA then
+    default_device = "gpu:" .. tostring(place.index)
+  else
+    default_device = nm
+  end
+  return place
 end
 
 function M.is_compiled_with_cuda()
-  -- pd_device_count(PD_PLACE_CUDA) > 0 on a CUDA build; this build is
-  -- CPU-only, so false (paddle_c.h:199-201).
-  return paddle_core.device_count(paddle_core.PD_PLACE_CUDA) > 0
+  return IS_CUDA
 end
 
 return M

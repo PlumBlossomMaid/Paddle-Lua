@@ -52,6 +52,126 @@ local METHODS = {}
 local ATTRS = {}
 
 -- ---------------------------------------------------------------------
+-- device/dtype conversion: Tensor.to / :cpu / :cuda / :pin_memory and the
+-- place / dtype attributes. Python refs (verified 2026-11-27 against the
+-- installed paddle 3.5.0.dev): base/dygraph/tensor_patch_methods.py:599
+-- (_to), :759 (to), :1111 (cpu), :1135 (cuda), :1242 (pin_memory);
+-- nn/layer/layers.py:225-320 (_parse_to_args).
+-- ---------------------------------------------------------------------
+local VALID_DTYPES = {
+  bfloat16 = true, bool = true, complex64 = true, complex128 = true,
+  float16 = true, float32 = true, float64 = true,
+  int8 = true, int16 = true, int32 = true, int64 = true, uint8 = true,
+}
+
+local cast_op = require("paddle._ops.cast").cast
+local copy_to_op = require("paddle._ops.copy_to").copy_to
+
+-- to(device=None, dtype=None, blocking=True, copy=False)
+-- to(dtype, blocking, copy)
+-- to(otherTensor, blocking, copy)
+local function parse_to_args(...)
+  local n = select("#", ...)
+  local device, dtype, blocking, copy = nil, nil, true, false
+  if n > 0 then
+    local first = select(1, ...)
+    if type(first) == "userdata" then          -- Tensor instance
+      device = first.place
+      dtype = first:dtype()   -- C++ enum getter (ATTRS.dtype is NOT defined:
+                              -- "dtype" already means the C++ method here)
+      if n >= 2 then blocking = select(2, ...) end
+      if n >= 3 then copy = select(3, ...) end
+    elseif type(first) == "string"
+        and VALID_DTYPES[string.lower(first)] then
+      dtype = first
+      if n >= 2 then blocking = select(2, ...) end
+      if n >= 3 then copy = select(3, ...) end
+    else
+      device = first
+      if n >= 2 then dtype = select(2, ...) end
+      if n >= 3 then blocking = select(3, ...) end
+      if n >= 4 then copy = select(4, ...) end
+    end
+  end
+  if blocking == nil then blocking = true end
+  return device, dtype, blocking, copy == true
+end
+
+local function to_place_value(dev)
+  if dev == nil then return nil end
+  if type(dev) == "table" then return dev end
+  return device_mod.device(tostring(dev))
+end
+
+local function to_dtype_enum(dt)
+  if dt == nil then return nil end
+  if type(dt) == "number" then return dt end
+  return dtype_mod.to_pd_dtype(tostring(dt))
+end
+
+function METHODS.to(t, ...)
+  local device, dtype, blocking, copy = parse_to_args(...)
+  local cur = t
+  local want_dt = to_dtype_enum(dtype)
+  if want_dt ~= nil and want_dt ~= cur:dtype() then
+    cur = cast_op(cur, want_dt)
+  end
+  local want_dev = to_place_value(device)
+  if want_dev ~= nil then
+    local kind, idx = cur:place_kind_index()
+    if want_dev.kind ~= kind or want_dev.index ~= idx then
+      cur = copy_to_op(cur, device_mod._to_core_place(want_dev), blocking)
+    end
+  end
+  -- copy=True asks for a fresh tensor even when dtype/place already match
+  -- (Python copy.deepcopy at tensor_patch_methods.py:718). No clone op is
+  -- generated yet, so the no-op path returns self for now.
+  return cur
+end
+
+function METHODS.cpu(t, blocking)
+  if blocking == nil then blocking = true end
+  local kind = select(1, t:place_kind_index())
+  if kind == paddle_core.PD_PLACE_CPU then return t end
+  return copy_to_op(t, device_mod._to_core_place(device_mod.CPUPlace()),
+                    blocking ~= false)
+end
+
+function METHODS.cuda(t, device_id, blocking)
+  if blocking == nil then blocking = true end
+  if not device_mod.is_compiled_with_cuda() then
+    error("paddle.Tensor.cuda: No available device found.", 2)
+  end
+  local place
+  if device_id == nil then
+    place = device_mod.CUDAPlace(0)
+  elseif type(device_id) == "number" then
+    place = device_mod.CUDAPlace(device_id)
+  elseif type(device_id) == "string" then
+    place = device_mod.device(device_id)
+  elseif type(device_id) == "table" then
+    place = device_id
+  else
+    error("paddle.Tensor.cuda: device_id must be None, int, str or Place", 2)
+  end
+  return copy_to_op(t, device_mod._to_core_place(place), blocking ~= false)
+end
+
+function METHODS.pin_memory(t, blocking)
+  if blocking == nil then blocking = true end
+  if not device_mod.is_compiled_with_cuda() then
+    error("paddle.Tensor.pin_memory: No CUDA support.", 2)
+  end
+  return copy_to_op(t, device_mod._to_core_place(device_mod.CUDAPinnedPlace()),
+                    blocking ~= false)
+end
+
+function ATTRS.place(t)
+  local kind, idx = t:place_kind_index()
+  return device_mod.from_kind(kind, idx)
+end
+
+-- ---------------------------------------------------------------------
 -- scalar decode (__tostring / item printing)
 -- little-endian host layout, phi stores raw host bytes (float16.h:1107
 -- etc. are byte-exact) -- verified via to_host_bytes round-trip.
@@ -349,11 +469,13 @@ local function tensor_index(t, k)
   m = rawget(orig_index, k)
   if m ~= nil then return m end
   local a = ATTRS[k]
-  if a ~= nil then return a end
+  if a ~= nil then
+    if type(a) == "function" then return a(t) end
+    return a
+  end
   -- not a method/attr: slicing, with a spelling-error guard
   if not string.find(k, ":") and not string.find(k, ",") then
-    error(("paddle.Tensor: unknown attribute or method '%s' "
-           .. "(did you mean a slice like \"1:3, :\"?)"):format(k), 2)
+    error(("paddle.Tensor: unknown attribute or method '%s'"):format(k), 2)
   end
   return index_string(t, k)
 end
