@@ -137,6 +137,15 @@ target_link_libraries(paddle_core PRIVATE
 if(WIN32)
   # libonednn.lib / libcblas.lib sit at the build root (m0-report sec.2)
   target_link_directories(paddle_core PRIVATE "${LibPaddle_BUILD_DIR}")
+  # A GPU libpaddle's link baseline carries bare CUDA component libs
+  # (cudadevrt.lib, cudart.lib, cublas.lib, ...) which resolve via
+  # /LIBPATH: -- add the CUDA / cuDNN lib dirs when the toolchains are set.
+  if(DEFINED ENV{CUDA_PATH})
+    target_link_directories(paddle_core PRIVATE "$ENV{CUDA_PATH}/lib/x64")
+  endif()
+  if(DEFINED ENV{CUDNN_ROOT})
+    target_link_directories(paddle_core PRIVATE "$ENV{CUDNN_ROOT}/lib/x64")
+  endif()
   # module name must be paddle_core.dll (require "paddle_core")
   set_target_properties(paddle_core PROPERTIES PREFIX "" OUTPUT_NAME paddle_core)
 endif()

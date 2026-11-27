@@ -129,9 +129,14 @@ if(LibPaddle_BUILD_DIR AND WIN32 AND _lp_ninja)
   string(REGEX MATCH "\n  INCLUDES = ([^\n]*)\n" _lp_inc "${_lp_ninja}")
   if(_lp_inc)
     set(_lp_incs "${CMAKE_MATCH_1}")
-    string(REGEX MATCHALL "-I([^ ]+)" _lp_inc_hits "${_lp_incs}")
+    # GPU build.ninja carries quoted CUDA paths with spaces
+    # (-I"C:\Program Files\...\CUDA\v12.9\include") -- a plain [^ ]+ match
+    # truncates at the first space and yields "C:\Program". Match a quoted
+    # path or a bare token, then strip the -I prefix and surrounding quotes.
+    string(REGEX MATCHALL "-I(\"[^\"]*\"|[^ ]+)" _lp_inc_hits "${_lp_incs}")
     foreach(_h IN LISTS _lp_inc_hits)
       string(REGEX REPLACE "^-I" "" _p "${_h}")
+      string(REGEX REPLACE "^\"|\"$" "" _p "${_p}")
       list(APPEND _lp_third_incs "${_p}")
     endforeach()
   endif()
@@ -166,7 +171,17 @@ if(LibPaddle_BUILD_DIR AND WIN32 AND _lp_ninja)
       "GOOGLE_GLOG_DLL_DECL=\"\"" "GOOGLE_GLOG_DLL_DECL=" _lp_defs
       "${_lp_defs}")
     separate_arguments(_lp_defs)
-    set(LibPaddle_DEFINES ${_lp_defs})
+    # GPU build.ninja carries quoted macro values with spaces
+    # (-DCUDA_TOOLKIT_ROOT_DIR="C:/Program Files/..."). separate_arguments
+    # splits them into junk tokens (-DCUDA_TOOLKIT_ROOT_DIR="\"\\\"C:/Program",
+    # -DComputing, -DFiles/NVIDIA, -DGPU, -DToolkit/CUDA/v12.9\""...). They are
+    # Paddle-internal and not consumed by paddle_capi/paddle_core; pass only
+    # clean -DNAME or -DNAME=value tokens and drop the rest.
+    foreach(_d IN LISTS _lp_defs)
+      if(_d MATCHES "^-D[A-Za-z_][A-Za-z0-9_]*=.*$" OR _d MATCHES "^-D[A-Za-z_][A-Za-z0-9_]*$")
+        list(APPEND LibPaddle_DEFINES ${_d})
+      endif()
+    endforeach()
   endif()
 endif()
 if(NOT LibPaddle_DEFINES)
