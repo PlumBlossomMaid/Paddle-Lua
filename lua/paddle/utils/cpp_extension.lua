@@ -303,7 +303,11 @@ local function compiler_id()
 end
 
 local function cache_key(name, sources, toolchain)
-  local parts = { name, paddle_version(), toolchain, compiler_id() }
+  -- PADDLE_VCVARS_TOOLSET belongs in the key: 14.52 vs 14.44 products are
+  -- ABI-family-compatible but the CUDA path only builds under 14.44
+  -- (cudafe++ dies on 14.52), so a toolset switch must not reuse a slot.
+  local parts = { name, paddle_version(), toolchain, compiler_id(),
+                  os.getenv("PADDLE_VCVARS_TOOLSET") or "" }
   for _, p in ipairs(sources) do
     local content = read_file(p)
     if not content then

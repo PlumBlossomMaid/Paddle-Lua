@@ -33,9 +33,18 @@ local paddle = require "paddle"
 local pickle = require "pickle"
 local ins = require "insight"
 
--- same archive the dataset uses (default cache dir)
-local home = os.getenv("USERPROFILE") or os.getenv("HOME")
-local TAR = home .. "/.cache/paddle/dataset/cifar/cifar-10-python.tar.gz"
+-- same archive the dataset uses: PADDLE_LUA_DATASET_HOME override (mirrors
+-- the dataset module + examples/cifar10.lua), else the default cache dir.
+-- Without the override this smoke read ~/.cache even when the caller had
+-- configured a different dataset home (2026-11-28 full-sweep finding).
+local TAR
+local ds_home = os.getenv("PADDLE_LUA_DATASET_HOME")
+if ds_home and ds_home ~= "" then
+  TAR = ds_home .. "/cifar/cifar-10-python.tar.gz"
+else
+  local home = os.getenv("USERPROFILE") or os.getenv("HOME")
+  TAR = home .. "/.cache/paddle/dataset/cifar/cifar-10-python.tar.gz"
+end
 
 local ntests = 0
 local function check(cond, msg)
