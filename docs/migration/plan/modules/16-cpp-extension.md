@@ -130,7 +130,19 @@ Python 版提供两条路:`setup()`(预编译)和 `load()`(JIT 编译)。
 - [x] 同一个算子的反向正确,能参与 `backward()`
       —— **2026-11-02 `smoke_custom_backward.lua` PASS**(官方 custom_linear_op.cc 源码零改动,
       `paddle.autograd.grad` 反向 gX/gW/gB 与手算一致;`pd_custom_op_eager_run`)
-- [ ] CUDA 版本同上 —— 未做(本机无 GPU;cl.exe JIT 已按平台分支骨架)
+- [x] CUDA 版本同上(前向 + 反向)
+      —— **2026-11-28 `custom_gpu_smoke.lua` PASS**:官方 demo_ci
+      `custom_relu_op.cc` + `custom_relu_op.cu` **零改动**,nvcc 12.9(`-arch=sm_61`)
+      经 `load{}` 编译进同一 DLL;前向 `relu_gpu(-1)=0` / `relu_gpu(0.5)=0.5` 且落在
+      `gpu:0`(kernel 派发按输入 place),eager 反向 `paddle.autograd.grad` 得
+      grad 0/1 与手算一致。**两个实测踩坑**:① 含空格路径(CUDA 在 `C:\Program Files\...`)
+      的 `-I` 与 `cudart.lib` 必须加引号 —— 否则 nvcc 报 "single input file required"、
+      cl 把路径碎片当源文件;② **nvcc 12.x 与 MSVC 14.52(VS 18 默认)不兼容**,
+      `cudafe++` 直接 0xC0000005 —— 用 `-vcvars_ver=14.44`(v143 side-by-side,与
+      GPU `paddle_core.dll` 同一工具集;`PADDLE_VCVARS_TOOLSET` 环境变量),`CUDA_PATH`
+      钉 12.9(机器上还有 12.6,`where nvcc` 会先命中它)。运行配方 =
+      `.qwen/tmp/run_custom_gpu_smoke.bat`(PADDLE_BUILD_DIR=Paddle build-cuda,
+      PADDLE_LUA_BUILD=build-test-cuda)
 - [x] 第二次 `load()` 命中缓存,耗时 < 100ms
       —— **2026-11-02 smoke 断言**(sources 哈希缓存,命中直接复用 DLL 不重编)
 - [x] 改一行源码后 `load()`,缓存正确失效

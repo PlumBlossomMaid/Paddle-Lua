@@ -182,7 +182,7 @@
  +-- [🔵] 4. M3 完整                         前置:3
  |         ★ 2026-11-28 收尾:4.1/4.2/4.4 ✅,4.3 ⛔(无多卡环境,待拍板 P2)。报告 = process/m3-report.md;节点保持 🔵 直到用户选定 M4 或 P2 |
  |    +-- [✅] 4.1 静态图 trace              -> plan/modules/15-to-static.md   ★ 2026-11-02 验收完成:ResNet18 trace 前向逐位一致 + Python jit.load 读回一致(atol 1e-5)+ item 门 + trace 3 根因修复(feed UAF / value_of impl-key / batch_norm_ 录制)。P15-B(训练态)判后续可选。见 tasks T-M3-01
- |    +-- [✅] 4.2 cpp_extension             -> plan/modules/16-cpp-extension.md   ★ 2026-11-02 本机范围验收:加载链/执行链/load{} Lua face/签名查询/EAGER 反向/缓存失效/ABI 守卫全通(18+11 断言);余 CUDA/Linux/double-grad map(环境缺)。见 tasks T-M3-02
+ |    +-- [✅] 4.2 cpp_extension             -> plan/modules/16-cpp-extension.md   ★ 2026-11-02 本机范围验收:加载链/执行链/load{} Lua face/签名查询/EAGER 反向/缓存失效/ABI 守卫全通(18+11 断言);**2026-11-28 CUDA 版验收补齐**(custom_gpu_smoke:官方 .cc+.cu 零改动经 nvcc 编译,GPU 前向+反向 PASS;坑=nvcc 需 -vcvars_ver=14.44 + 含空格路径加引号);余 Linux/double-grad map(环境缺)。见 tasks T-M3-02
  |    +-- [⛔] 4.3 distributed               -> plan/modules/17-distributed.md
  |    |         阻塞:无多卡环境(待拍板 P2),写得了测不了
  |    +-- [✅] 4.4 metrics-lua / ocean-lua   独立仓库   ★ 2026-11-02 完成(三仓库切分 D11 落地):metrics-lua **五批 20 指标**(Accuracy/P/R/F1/AUROC/AP/ConfusionMatrix/MAE/MSE/RMSE/R2/Pearson/PSNR/MRR/NDCG/BLEU/MetricCollection/Mean/Sum/Cat,METRICS_SMOKE **40 断言** PASS;仅 SSIM 留后 —— 需 Gaussian 卷积,公开 API 无 conv2d,边际成本高,M3 结转)。ocean-lua **双模式全实证**(Lightning:MNIST 2 epoch acc 0.9810>0.95,public-API 管线;Keras:prepare+fit{loader,epochs,val_loader} 全链路,val metric 上报;OCEAN_SMOKE 26 断言)+ 8 callback + 3 logger + Accelerator/Strategy/Precision 三层。两仓库只调 paddle-lua 公开 API(overview §1)。见 tasks T-M3-03

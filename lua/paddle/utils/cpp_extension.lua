@@ -89,7 +89,32 @@ local function paddle_build_dir(root)
         .. root .. " (set PADDLE_BUILD_DIR to override)", 3)
 end
 
--- Locate the MSVC vcvars64.bat. Order: VCVARS64 env override -> vswhere
+-- Locate nvcc for .cu sources (CUDA_PATH\bin -> where nvcc). Returns nil
+-- when no CUDA toolkit is on the machine; compile() only errors when a
+-- .cu source actually needs it (16-cpp-extension: CUDA 路径).
+local _nvcc
+local function find_nvcc()
+  if _nvcc ~= nil then return _nvcc end
+  local cands = {}
+  local cp = os.getenv("CUDA_PATH")
+  if cp and cp ~= "" then cands[#cands + 1] = cp .. "\\bin\\nvcc.exe" end
+  local p = io.popen("where nvcc 2>nul")
+  if p then
+    for line in p:lines() do
+      cands[#cands + 1] = (line:gsub("\r$", ""))
+    end
+    p:close()
+  end
+  for _, c in ipairs(cands) do
+    if exists(c) then
+      _nvcc = c
+      return _nvcc
+    end
+  end
+  return nil
+end
+
+-- The MSVC vcvars64.bat. Order: VCVARS64 env override -> vswhere
 -- -> common VS install paths (16/17/18 Community/Professional/Enterprise).
 local function find_vcvars()
   local v = os.getenv("VCVARS64")
@@ -206,7 +231,13 @@ local function paddle_link_libs(root, build)
   add("build-test\\paddle_core.lib")
   add("build\\paddle_core.lib")
   for _, cand in ipairs(cands) do
-    if exists(cand) then pd_core_lib = cand break end
+    -- PADDLE_LUA_BUILD may be the build DIR (docstring says so) or a full
+    -- .lib path (older smokes); normalize dirs by appending the lib name
+    -- so a GPU host (build-test-cuda) resolves its own paddle_core.lib
+    -- instead of silently linking the CPU build-test one (2026-11-28).
+    local lib = cand
+    if not lib:match("%.lib$") then lib = lib .. "\\paddle_core.lib" end
+    if exists(lib) then pd_core_lib = lib break end
   end
   if not pd_core_lib then
     error("paddle.utils.cpp_extension: paddle_core.lib not found "
@@ -354,7 +385,34 @@ local function compile(name, sources, extra_cxx_cflags, verbose)
   local incs, libs = paddle_include_dirs(root, build), paddle_link_libs(root, build)
 
   local out_dir = extension_dir()
-  local key = cache_key(name, sources, root .. "\\" .. build)
+  -- .cu sources need nvcc + the CUDA-flavoured Paddle build tree
+  -- (16-cpp-extension CUDA acceptance, 2026-11-28). Arch mirrors the
+  -- installed GPU (P620 = sm_61); PADDLE_CUDA_ARCH overrides.
+  local has_cu = false
+  for _, p in ipairs(sources) do
+    if p:match("%.cu$") then has_cu = true break end
+  end
+  local nvcc, cuda_root
+  local cuda_defs, cuda_incs, cuda_libs = "", {}, {}
+  local cuda_arch = os.getenv("PADDLE_CUDA_ARCH") or "sm_61"
+  if has_cu then
+    nvcc = find_nvcc()
+    if not nvcc then
+      return nil, "a .cu source needs nvcc (set CUDA_PATH or put "
+        .. "nvcc.exe on PATH)"
+    end
+    cuda_root = nvcc:match("^(.*)[/\\]bin[/\\]nvcc%.exe$")
+      or nvcc:match("^(.*)[/\\]nvcc%.exe$") or ""
+    cuda_defs = " -DPADDLE_WITH_CUDA"
+    cuda_incs = { cuda_root .. "\\include" }
+    cuda_libs = { cuda_root .. "\\lib\\x64\\cudart.lib" }
+  end
+  local toolchain = root .. "\\" .. build
+  if has_cu then
+    -- a different nvcc/arch produces a different (incompatible) product
+    toolchain = toolchain .. "|" .. nvcc .. "|" .. cuda_arch
+  end
+  local key = cache_key(name, sources, toolchain)
   local dll = out_dir .. "\\" .. name .. "_" .. key:sub(1, 12) .. ".dll"
   if exists(dll) then
     -- cache hit: nothing to compile
@@ -376,14 +434,14 @@ local function compile(name, sources, extra_cxx_cflags, verbose)
   local vcvars = find_vcvars()
   local defs = table.concat(paddle_defines(), " ")
   local inc_args = {}
-  for _, d in ipairs(incs) do inc_args[#inc_args + 1] = "-I" .. d end
+  -- quote every path: CUDA lives under "C:\Program Files\..." and an
+  -- unquoted -I splits into extra input files (measured 2026-11-28)
+  for _, d in ipairs(incs) do inc_args[#inc_args + 1] = '-I"' .. d .. '"' end
   for i, p in ipairs(sources) do
     sources[i] = absolute_cwd(p)
   end
   local cflags_extra = extra_cxx_cflags and table.concat(extra_cxx_cflags, " ")
                          or ""
-  local lib_args = {}
-  for _, l in ipairs(libs) do lib_args[#lib_args + 1] = l end
 
   local log = out_dir .. "\\" .. name .. "_" .. key:sub(1, 12) .. ".log"
   local obj_prefix = out_dir .. "\\" .. name .. "_" .. key:sub(1, 12)
@@ -396,25 +454,59 @@ local function compile(name, sources, extra_cxx_cflags, verbose)
   -- "&&" inside one quoted cmd /c string breaks on the nested quotes of
   -- vcvars64.bat's path (measured 2026-11-02 -- later commands escape
   -- the outer quote and run without the MSVC env, exit 255, empty log).
-  local vc = 'call "' .. vcvars .. '" >nul 2>nul'
+  -- vcvars toolset override: nvcc rejects MSVC >= 14.52 (CUDA 12.x dies
+  -- in cudafe++, project memory), while the GPU paddle_core.dll was
+  -- built with the v143 14.44 side-by-side toolset. Set
+  -- PADDLE_VCVARS_TOOLSET=14.44 for .cu builds (2026-11-28).
+  local vc = 'call "' .. vcvars .. '"'
+  local vs_ver = os.getenv("PADDLE_VCVARS_TOOLSET")
+  if vs_ver and vs_ver ~= "" then
+    vc = vc .. " -vcvars_ver=" .. vs_ver
+  end
+  vc = vc .. " >nul 2>nul"
   local script_lines = { "@echo off", vc }
   for _, p in ipairs(sources) do
     local base = p:match("([^/\\]+)$"):gsub("%.", "_")
-    script_lines[#script_lines + 1] =
-      "cl /nologo /c /O2 /EHsc /std:c++17 /MT /bigobj "
-      .. defs .. " " .. table.concat(inc_args, " ")
-      .. cflags_extra .. " " .. p
-      .. ' /Fo:' .. obj_prefix .. "_" .. base .. ".obj"
+    if p:match("%.cu$") then
+      -- nvcc: host flags ride -Xcompiler (one quoted cl-style token);
+      -- the CUDA include dir joins the Paddle baseline includes
+      local cinc = {}
+      for _, d in ipairs(incs) do cinc[#cinc + 1] = '-I"' .. d .. '"' end
+      for _, d in ipairs(cuda_incs) do cinc[#cinc + 1] = '-I"' .. d .. '"' end
+      script_lines[#script_lines + 1] =
+        '"' .. nvcc .. '" -c -std=c++17 -arch=' .. cuda_arch
+        .. ' -Xcompiler "/nologo /O2 /EHsc /bigobj /MT"'
+        .. cuda_defs .. " " .. defs
+        .. " " .. table.concat(cinc, " ")
+        .. cflags_extra .. " " .. p
+        .. ' -o "' .. obj_prefix .. "_" .. base .. '.obj"'
+    else
+      script_lines[#script_lines + 1] =
+        "cl /nologo /c /O2 /EHsc /std:c++17 /MT /bigobj "
+        .. defs .. " " .. table.concat(inc_args, " ")
+        .. cflags_extra .. " " .. p
+        .. ' /Fo:' .. obj_prefix .. "_" .. base .. ".obj"
+    end
   end
   local objs = {}
   for _, p in ipairs(sources) do
     local base = p:match("([^/\\]+)$"):gsub("%.", "_")
     objs[#objs + 1] = obj_prefix .. "_" .. base .. ".obj"
   end
+  -- cudart joins the link line for .cu products (the host Paddle already
+  -- carries its own; the extension DLL needs its own import for the
+  -- __cudaRegisterLinkedBinary et al stubs nvcc emits)
+  local link_libs = {}
+  -- quote lib paths: cudart lives under "C:\Program Files\..." (measured
+  -- 2026-11-28: unquoted, cl eats the path fragments as source files)
+  for _, l in ipairs(libs) do link_libs[#link_libs + 1] = '"' .. l .. '"' end
+  for _, l in ipairs(cuda_libs) do link_libs[#link_libs + 1] = '"' .. l .. '"' end
+  local obj_args = {}
+  for _, o in ipairs(objs) do obj_args[#obj_args + 1] = '"' .. o .. '"' end
   script_lines[#script_lines + 1] =
     "cl /nologo /LD "
-    .. table.concat(objs, " ")
-    .. ' /Fe:"' .. dll .. '" ' .. table.concat(lib_args, " ")
+    .. table.concat(obj_args, " ")
+    .. ' /Fe:"' .. dll .. '" ' .. table.concat(link_libs, " ")
   local script = out_dir .. "\\" .. name .. "_" .. key:sub(1, 12) .. ".cmd"
   local sf = io.open(script, "w")
   sf:write(table.concat(script_lines, "\r\n"))
