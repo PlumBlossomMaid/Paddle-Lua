@@ -120,6 +120,8 @@ docs/migration/
 |---|---|
 | **`process/status.md`** | 当前闸门 / 当前任务 / 环境记录 / M0 进度 |
 | **`process/tasks.md`** | 原子任务板,含前置条件与验收标准 |
+| `process/m0-report.md` | **M0 验证报告**(G0/G1 开闸依据,结论先行 + 证据链) |
+| `process/m3-report.md` | **M3 完整收尾报告**(P15–P17 四子节点状态 + 结转 + 待拍板) |
 | `process/conventions.md` | Lua 5.1 子集规则、命名、索引转换、错误处理、测试、提交 |
 | `process/decisions.md` | 决策理由 + **翻案记录** + 待人拍板事项 |
 | `process/open-questions.md` | 未解问题 Q-01…Q-16 + 已关闭/已决问题 |

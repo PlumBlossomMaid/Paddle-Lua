@@ -237,6 +237,8 @@ docs/
 │   ├── process/           现在做到哪了、下一步做啥(高频变更)
 │   │   ├── status.md          当前闸门 / 任务 / 环境记录
 │   │   ├── tasks.md           原子任务板
+│   │   ├── m0-report.md       M0 验证报告(G0/G1 开闸依据)
+│   │   ├── m3-report.md       M3 完整收尾报告(2026-11-28)
 │   │   ├── conventions.md     代码约定
 │   │   ├── decisions.md       决策理由 + 翻案记录
 │   │   └── open-questions.md  未解问题

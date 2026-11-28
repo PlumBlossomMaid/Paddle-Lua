@@ -68,12 +68,23 @@ local function expand_braces_all(s)
   return results
 end
 
--- 从指针文本提取所有 .md 路径(自动截断行尾注释)
-local function md_paths(ptr)
+-- 从指针文本提取目标路径。指针 = `->` 之后、`★` 之前的部分:
+-- 多个目标用 `+` 分隔,每个目标取第一个空白分隔的 token 并做花括号展开。
+-- ★ 之后的描述散文里出现的裸 .md 文件名(如 "nn.md 基类/容器")不是链接,
+-- 不当目标 —— 早期版本从整行抽取,把这些散文词误判成断链(2026-11-28 修)。
+local function target_paths(ptr)
+  local spec = ptr
+  local star = spec:find("★", 1, true)
+  if star then spec = spec:sub(1, star - 1) end
   local out = {}
-  for _, expanded in ipairs(expand_braces_all(ptr)) do
-    for p in expanded:gmatch("[%w_./%-]+%.md") do
-      out[#out + 1] = p
+  for part in spec:gmatch("[^+]+") do
+    local token = part:match("^%s*(%S+)")
+    if token then
+      for _, expanded in ipairs(expand_braces_all(token)) do
+        if expanded:sub(-3) == ".md" then
+          out[#out + 1] = expanded
+        end
+      end
     end
   end
   return out
@@ -96,7 +107,7 @@ for line in block:gmatch("[^\n]+") do
   local arrow = line:find("->", 1, true)
   if st and arrow then
     local ptr = line:sub(arrow + 2)
-    local paths = md_paths(ptr)
+    local paths = target_paths(ptr)
     if #paths == 0 then
       skipped = skipped + 1 -- 指针指向动作描述(如 1.7.0 的"去 luarocks 占位"),跳过
     else
