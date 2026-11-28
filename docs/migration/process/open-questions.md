@@ -240,14 +240,13 @@
 | 需要 | 决策:C 层建 tensor 时是否镜像 Python 默认(stop_gradient=False)?涉及 tensor 创建的 C ABI 全链(pd_op_* 输出),改默认影响面大,需产品层(P1/P6 契约)定;定之前文档示例一律显式 `set_stop_gradient(false)` |
 | 影响 | 用户从 Python 迁移的第一体验(照抄代码不反传,报错信息不指向原因)。不阻塞文档站(示例已显式设置) |
 
-### Q-29 · `require "insight"` 间歇性抛 bare "C++ exception"(Windows,环境/时序不稳定)
+### ✅ Q-29 · `require "insight"` 抛 bare "C++ exception"(2026-11-28 关闭:诊断命令的 PATH 没生效,非产品 bug)
 
 | | |
 |---|---|
-| 现象 | 2026-11-28 深夜实测:同一命令行环境(GPU 配方与 CPU 配方都试过;`build-test-cuda\luajit.exe` 与 vcpkg luajit 都试过;paddle_core+set_device+transforms 先加载也都试过),`require "insight"` **稳定失败**,pcall 错误信息只有裸的 `C++ exception`,无 traceback 可用。连累两处:①`tools/smoke/vision_transforms_smoke.lua` 直接崩(硬 require);②`examples/cifar10.lua` 的 dataset 构造崩——insight 缺失时 lua-pickle 走 degraded 路径,`data_arr.data` 是**嵌套 table**而非 raw bytes(`ndarray.lua to_native`),dataset 的 `raw = data_arr.data` 分支按 raw bytes 写 → `#raw/3072` = 10000/3072 = 3.25 → 报 `rows 3 != labels 10000`(**误报截断,实为分支形态错**) |
-| 已排查 | ①归档完好(MD5 一致、tar 成员齐、pickle 解码正常:shape [10000,3072]、labels 10000);②CPU/GPU 两种 paddle_core、两种 luajit、先/后加载 insight、有/无 CUDA context,全部复现失败;③**但同夜更早的 GPU CIFAR 真跑(1-epoch 探针 + 10-epoch 验收,`examples/cifar10.lua` 完整执行)成功读了 50000 张**——dataset 的 insight userdata 分支必然走通 → 同环境同二进制下 insight 有时能加载、有时不能,非确定性;④lua-pickle 仓 clean(HEAD 28a42cc),paddle-lua 的 dataset/transforms 代码本夜未改 |
-| 需要 | 拿到 insight 失败的**真实异常**:pcall 只给 "C++ exception"(sol2 吞了 what());可用 insight 仓单独编译的 debug 版、或 `_insight.dll` 的 PDB + cdb(§4.3 配方)挂 require 过程。另需查 degraded 路径的历史:dataset 注释称 "raw bytes kept by lua-pickle",与当前 ndarray.lua 的嵌套 table 不符——要么 lua-pickle 改过形态,要么该分支从未被任何测试覆盖过(vision 系 smoke 都硬依赖 insight 加载成功) |
-| 影响 | CIFAR/MNIST vision 数据集加载与 transforms 全家在 insight 加载失败的进程里全崩;**CPU 侧 cifar 回归当前不可跑**(GPU 侧 2026-11-28 已过验收,产物不受影响)。不阻塞 GPU 线推进,但阻塞 vision 层的稳定性回归,应在下一个 vision 相关任务前关掉 |
+| **结论** | **不是环境/代码问题,是我自己诊断命令的 bug。** 凡用内联 `cmd /d /s /c "set CUDA=...&& set PATH=%CUDA%;%PATH%&& ..."` 启动的进程,**PATH 从未被修改**——cmd 对整行做**解析期**变量展开,`%CUDA%` 在 `set CUDA=...` 执行前就展开为空(实测 `cmd /c "set FOO=hello&& echo [%FOO%]"` 不输出 hello)。于是 Insight7/vcpkg 目录不在 PATH → `insight/init.lua` 的 `_find_and_load_backends()` 预载后端 DLL 找不到其依赖(openblas 等)→ `require "_insight"` 抛裸 C++ exception → lua-pickle 降级为嵌套 table。**走 .bat(逐行执行,变量展开在 set 之后)的进程一律正常**——16:42/16:58 两次 GPU cifar 成功、此前全部 bat 驱动回归全绿,与之完全吻合。故 Q-29 无产品侧待修项 |
+| 排查中暴露的**真问题**(已修/已记) | ①`Cifar10: dataset` 的 degraded 分支按 "raw bytes" 写、实际拿到嵌套 table,把"insight 未加载"误报成 `rows 3 != labels 10000` —— **已修**:data 非 string 时明确报"需要 Insight7 且其 DLL 依赖在 PATH"(lua/paddle/vision/datasets/cifar10.lua);②Insight7 侧(`_find_and_load_backends` 依赖 PATH 定位后端依赖)属跨仓健壮性,只记不擅自改;③**自身纪律**:环境敏感命令一律写 .bat 或 `cmd /v:on` + `!VAR!` 延迟展开,永远不要 `set X=..&& set PATH=%X%;..` 内联 |
+| 关前会诊 | 2026-11-28 下午 1 小时:归档/pickle/insight 三链路逐层排除;位置相关(16:42 原路径成功 vs 16:53 拷贝失败)最后被反例推翻——**内联跑原路径同样失败**,唯一变量是启动方式(bat vs 内联) |
 
 ## 2. 已关闭
 

@@ -214,7 +214,20 @@ Cifar10._init = rule {
       end
       raw = ins.to_dlpack(data_arr):bytes()
     elseif type(data_arr) == "table" and data_arr.data then
-      raw = data_arr.data           -- degraded: raw bytes kept by lua-pickle
+      -- degraded ndarray: raw bytes kept by lua-pickle -- but with the
+      -- current to_native mapping the payload may arrive as nested tables
+      -- when insight was missing at decode time. A table here used to fall
+      -- through into "#raw / 3072" and surface as a bogus "rows 3 != labels
+      -- 10000" (2026-11-28: PATH lacked the Insight7 dirs, require
+      -- "insight" threw and pickle degraded) -- say what actually happened.
+      if type(data_arr.data) ~= "string" then
+        error("Cifar10: decoded numpy array has no raw bytes (data is a "
+              .. type(data_arr.data) .. ") -- Insight7 was not loadable "
+              .. "when pickle decoded the archive (its backends and their "
+              .. "DLL deps must be on PATH), and lua-pickle's degraded "
+              .. "ndarray form is nested tables, not bytes", 3)
+      end
+      raw = data_arr.data
     else
       error("Cifar10: unhandled b'data' form " .. type(data_arr), 3)
     end
