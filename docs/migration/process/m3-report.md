@@ -13,7 +13,7 @@
 | # | 子节点 | 状态 | 证据 |
 |---|---|---|---|
 | 4.1 | 静态图 trace(P15) | ✅ 2026-11-02 | `tasks.md` T-M3-01:`resnet18_trace_smoke.lua` 5 断言,`traced(x)==eager(x)` **逐位一致**,trace 0.041s;Python `paddle.jit.load` 读回 max\|diff\|=**3.8e-6 ≤ 1e-5**;3 根因修复(feed UAF / `value_of` 以 impl 指针为 key / `batch_norm_` 录制) |
-| 4.2 | cpp_extension / custom op(P16) | ✅ 2026-11-02(本机范围) | `tasks.md` T-M3-02:执行链(`pd_custom_op_run`,8ca2681)/ `load{}` Lua face(ca6f3ff)/ 签名查询(5942b99)/ **EAGER 反向**(官方 `custom_linear` 的 `PD_BUILD_GRAD_OP` 零改动,`smoke_custom_backward` 11 断言 gX/gW/gB 与手算一致)/ 缓存失效 + ABI 守卫(`smoke_cpp_extension` 18 断言)。余 CUDA / Linux / double-grad map(环境缺) |
+| 4.2 | cpp_extension / custom op(P16) | ✅ 2026-11-02(11-28 补齐 CUDA + double grad) | `tasks.md` T-M3-02:执行链(`pd_custom_op_run`,8ca2681)/ `load{}` Lua face(ca6f3ff)/ 签名查询(5942b99)/ **EAGER 反向**(官方 `custom_linear` 的 `PD_BUILD_GRAD_OP` 零改动,`smoke_custom_backward` 11 断言 gX/gW/gB 与手算一致)/ 缓存失效 + ABI 守卫(`smoke_cpp_extension` 18 断言)。**2026-11-28 增补**:CUDA 版(官方 `.cc`+`.cu` 零改动经 nvcc 编译,GPU 前向+反向,`custom_gpu_smoke` PASS,提交 5abcbb2)+ double grad(官方 custom_tanh 两阶求导 −2y(1−y²) 与手算一致,`custom_double_grad_smoke` PASS)。余 Linux(无环境) |
 | 4.3 | distributed | ⛔ 阻塞 | 无多卡环境。overview §2.1.4 / AGENTS §9:**没有多卡测试环境前一行都不写**;开工前先解决环境(单机多进程模拟或 CI 租 2 卡) |
 | 4.4 | metrics-lua / ocean-lua | ✅ 2026-11-02(11-28 复核) | `tasks.md` T-M3-03:metrics-lua **19/20 指标**(仅 SSIM 结转,需 `nn.functional.conv2d`)+ `METRICS_SMOKE` **40 断言**;ocean-lua **双模式全实证**(Lightning:MNIST 2 epoch acc **0.9810** > 0.95;Keras:`prepare`+`fit{loader,epochs,val_loader}` 全链路,`OCEAN_SMOKE` 26 + `ocean_keras_smoke` 6 断言)。两仓库只调 paddle-lua 公开 API |
 
@@ -36,7 +36,7 @@
 | 项 | 状态 | 处置 |
 |---|---|---|
 | 4.3 distributed | ⛔ 环境 | 待用户拍板 P2;拍板前不写(AGENTS §9) |
-| cpp_extension CUDA 反向 | 环境缺 | 本机 CUDA 已装好(GPU 线已通),可评估接;**double-grad map** 需先有 double-grad op 冒烟;Linux 无环境 |
+| cpp_extension CUDA 反向 / double grad | ✅ 2026-11-28 | CUDA 反向(custom_gpu_smoke,5abcbb2)+ double grad(custom_double_grad_smoke)均 PASS;**Linux 仍无环境** |
 | metrics SSIM | 结转 | 需 Gaussian 卷积核,公开 API 无 `conv2d`;先补 `nn.functional.conv2d` 再做 |
 | P15-B trace 训练态 | 可选 | 判后续可选(15-to-static.md) |
 | `paddle.hub` / `distributed` 上层 | M3+ | overview §2.1.5 |
@@ -60,6 +60,6 @@
 
 1. **M4 开工?**(5.1 script 模式 / AST,前置 D20/R40:SOT/静态图编译/script 曾被判"生态有需求再做";vendored luacheck parser 已定 D21)
 2. **P2 distributed 开工?**(先解决多卡测试环境;否则整块停留 ⛔)
-3. 或继续 GPU / 生态线:cpp_extension **CUDA 反向**(环境已具备)、文档站长尾、Insight7 侧健壮性(`_find_and_load_backends` 依赖 PATH,建议改为相对 `_insight.dll` 定位 —— 跨仓,需授权)
+3. 或继续 GPU / 生态线:文档站长尾(部署验收 + 视觉细节)、Insight7 侧健壮性(`_find_and_load_backends` 依赖 PATH,建议改为相对 `_insight.dll` 定位 —— 跨仓,需授权)
 
 > WORKPLAN 节点 4 保持 🔵 直到用户选定下一步(M4 或 P2);4.3 的 ⛔ 不因 M3 收尾而解除。

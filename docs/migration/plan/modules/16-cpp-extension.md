@@ -157,6 +157,16 @@ Python 版提供两条路:`setup()`(预编译)和 `load()`(JIT 编译)。
       (smoke:patch 副本 14→2 后 `_check_abi` 拒绝;未 patch 原样通过)
 - [x] Python 版 Paddle 的自定义算子示例代码零改动可用
       —— **2026-11-02**:custom_relu / custom_simple_slice / custom_linear 三个官方例子全部零改动
+- [x] double grad(§6 遗留:double-grad map)
+      —— **2026-11-28 `custom_double_grad_smoke.lua` PASS(3 断言)**:官方
+      `test/custom_op/custom_tanh_op.cc` 零改动(含 `PD_BUILD_DOUBLE_GRAD_OP`)。
+      一阶 `grad{y,x,create_graph=true}` = 1−y² = 0.7864477;二阶对一阶结果再求导
+      = d²y/dx² = −2y(1−y²) = **−0.726862**(f32)。机制:我们执行器用的是**上游
+      `egr::RunCustomOpNode`**,double-grad 的槽表 `ConstructFwdAndBwdMap` 在
+      `RunCustomOpNode::run` 内部(311 行)自动构造并派 `RunCustomOpDoubleGradNode`
+      -> `run_custom_op_impl(vec_map[2])` 跑二阶 kernel —— **C ABI 侧无需额外补 map**,
+      之前记的"在 C ABI 侧补齐"作废;唯一要求 = `paddle.autograd.grad` 的
+      `create_graph=true` 能建二阶图(已支持)。
 - [ ] Linux 与 Windows 各验一遍 —— 未做(本机仅 Windows;Lua 侧已按平台分支)
 
 ---
@@ -166,5 +176,9 @@ Python 版提供两条路:`setup()`(预编译)和 `load()`(JIT 编译)。
 - ~~Q-07 `WITH_PYTHON=OFF` 下 `OpProtoHolder` 链是否存活(M0 第 15 项)~~
   已关闭(T-M0-15):签名查询走 `OpMetaInfoHelper::GetInputs/GetOutputs/GetAttrs`(op_meta_info.h:1080-1084),
   no-Python 下可直接查,无需手工声明
-- eager 反向的 double-grad map(`ConstructFwdAndBwdMap` custom_operator_node.cc:28)
-  —— 留待有 double-grad op 的冒烟出现时在 C ABI 侧补齐
+- ~~eager 反向的 double-grad map(`ConstructFwdAndBwdMap` custom_operator_node.cc:28)
+  —— 留待有 double-grad op 的冒烟出现时在 C ABI 侧补齐~~
+  **已关闭(2026-11-28)**:官方 custom_tanh(带 `PD_BUILD_DOUBLE_GRAD_OP`)经
+  `create_graph=true` 两阶求导与手算一致 —— 槽表构造是**上游
+  `RunCustomOpNode::run` 内部自动做**的(custom_operator_node.cc:311),
+  我们复用上游节点,C ABI 侧不需要任何补丁;见 §5 验收记录
