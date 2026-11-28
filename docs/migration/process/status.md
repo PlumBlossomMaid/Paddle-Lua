@@ -52,7 +52,7 @@ G3  ✅ 已通过(2026-10-31)  M2 验收:CIFAR + 吞吐 3×(P12 acc > 0.78 判�
 | Python | 3.11.4 | 2026-10-21 |
 | 编译器 | **MSVC 14.50.35730(cl.exe,VS 18.x)** —— 需 vcvars64 环境;冒烟编译脚本里已固化 `call "C:\Program Files (x86)\Microsoft Visual Studio\...\VC\Auxiliary\Build\vcvars64.bat"` | 2026-10-22 |
 | 构建工具链 | **CMake + Ninja**(`build-nopy` 用 Ninja 生成器);dumpbin 可用(/symbols /exports) | 2026-10-22 |
-| GPU | Quadro P620 4GB(sm_61 / Pascal)。**CUDA 12.9(V12.9.41)已装**,驱动 576.57,cuDNN 9.28(`C:\Program Files\NVIDIA\CUDNN\v9.28`,软链 `E:\tools\cudnn-9.28`)。CUDA 13.x 需 580+ 且移除 Pascal ⇒ 12.9 是本机上限 | 2026-11-27 |
+| GPU | Quadro P620 4GB(sm_61 / Pascal)。**CUDA 12.9(V12.9.41)已装**,驱动 576.57。**运行时 cuDNN = 9.8.0.87**(`E:\tools\cudnn-9.8\bin\x64`,PyPI wheel 解出;9.28 无 sm_61 内核——cubin 只有 sm_75/80/90a/100/120,`C:\Program Files\NVIDIA\CUDNN\v9.28`,软链 `E:\tools\cudnn-9.28` 仅留作参考)。**nvcc 双装**:v12.9(主用)与 v12.6 并存,`where nvcc` 会先命中 12.6 ⇒ 扩展编译须显式 `CUDA_PATH=C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v12.9`。CUDA 13.x 需 580+ 且移除 Pascal ⇒ 12.9 是本机上限 | 2026-11-28 |
 | GPU 构建工具链 | **CUDA 12.9 拒 MSVC 14.52**,必须 vcvars `-vcvars_ver=14.44`(v143 14.44.35207,VS 2026 自带);`-DCMAKE_CUDA_FLAGS=-allow-unsupported-compiler`;GPU libpaddle 在 `E:\code\Paddle\build-cuda`,绑定在 `E:\code\paddle-lua\build-test-cuda`(应用目录部署 GPU 运行时 DLL) | 2026-11-27 |
 | 调试工具 | **cdb**(`C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe`,winsdksetup Debuggers 组件,2026-11-28 装) | 2026-11-28 |
 | git remote | `github.com/PlumBlossomMaid/Paddle-Lua` | 2026-10-21 |
