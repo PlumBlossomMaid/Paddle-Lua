@@ -50,7 +50,7 @@
 | GPU MNIST(LeNet,2 epoch) | **0.9853**(9853/10000) | 2026-11-28 实跑,d221537 |
 | CPU MNIST 同批回归 | **0.9858** | 同日 CPU 回归(`run_cpu_regression_full.bat`) |
 | GPU CIFAR-10(ResNet18,10 epoch) | **0.7845**(7845/10000) | 2026-11-28 实跑,判据 > 0.78 |
-| CIFAR P13 吞吐 | nw=0 **3.8** / nw=4 **14.1** batches/s = **3.7x** > 3x | 同日 TP_ONLY 回归(OMP=1) |
+| CIFAR P13 吞吐 | nw=0 **3.8** / nw=4 **14.1** batches/s = **3.7x** > 3x(legacy 测法);**公平负载(两侧同增强,CIFAR_TP_FAIR=1)= 2.2–2.6 / 4.9–5.3 = ≈2.0–2.2x** | 同日 TP_ONLY 回归(OMP=1)+ 11-28 fair 复测两次 |
 | vision_transforms_smoke | **46 断言** PASS | 同日回归 |
 | metrics / ocean | **40 / 26+6 断言** | T-M3-03 |
 
