@@ -47,6 +47,7 @@
 <a href="../../../api/nn/functional/binary_cross_entropy.html">paddle.nn.functional.binary_cross_entropy</a>
 <a href="../../../api/nn/functional/binary_cross_entropy_with_logits.html">paddle.nn.functional.binary_cross_entropy_with_logits</a>
 <a href="../../../api/nn/functional/celu.html">paddle.nn.functional.celu</a>
+<a href="../../../api/nn/functional/conv2d.html">paddle.nn.functional.conv2d</a>
 <a href="../../../api/nn/functional/cross_entropy.html" class="active">paddle.nn.functional.cross_entropy</a>
 <a href="../../../api/nn/functional/dropout.html">paddle.nn.functional.dropout</a>
 <a href="../../../api/nn/functional/elu.html">paddle.nn.functional.elu</a>
@@ -268,7 +269,7 @@ local logits = paddle.full{ {2, 3}, 0.5 }        -- [N, C]
 local label = paddle.full{ {2}, 1, &quot;int64&quot; }     -- 1-based class id(C4)
 local loss = F.cross_entropy{ input = logits, label = label }
 print(loss:ndim())                               -- 0(标量)
-</code></pre><div class="pager"><a href="../../../api/nn/functional/celu.html">← paddle.nn.functional.celu</a><a href="../../../api/nn/functional/dropout.html">→ paddle.nn.functional.dropout</a></div>
+</code></pre><div class="pager"><a href="../../../api/nn/functional/conv2d.html">← paddle.nn.functional.conv2d</a><a href="../../../api/nn/functional/dropout.html">→ paddle.nn.functional.dropout</a></div>
 </main>
 <aside class="toc"><div class="toc-title">本页目录</div>
 <a href="#代码示例">代码示例</a>

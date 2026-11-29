@@ -28,99 +28,18 @@ local class = require "pl.class"
 local argrule = require "argrule"
 local rule = require "argrule.rule"
 local paddle_core = require "paddle_core"
+local conv_utils = require "paddle.nn._conv_utils"
 local Layer = require("paddle.nn.layer").Layer
 
 -- IntOrList: kernel/stride/dilation 三态(int/{a,b}/[a,b])
 local IntOrList = argrule.Union { argrule.number, argrule.table }
 
--- _update_padding_nd Lua 版(conv.py:83-136),ndim 泛化。
--- 返回 (padding_list, algorithm)。
-local function update_padding_nd(padding, channel_last, ndim)
-  if type(padding) == "string" then
-    local u = string.upper(padding)
-    if u ~= "SAME" and u ~= "VALID" then
-      error(("paddle.nn: unknown padding %q, only 'SAME'/'VALID'")
-        :format(padding), 3)
-    end
-    local zeros = {}
-    for _ = 1, ndim do zeros[#zeros + 1] = 0 end
-    return zeros, u
-  end
-  if type(padding) == "table" then
-    -- pair-list: len == 2 + ndim,首元素是表 → 剔除 batch/channel
-    if #padding == 2 + ndim and type(padding[1]) == "table" then
-      -- _zero_padding_in_batch_and_channel:非 channel_last 时前两对是
-      -- batch/channel(保留 3..2+ndim);channel_last 时首尾两对(保
-      -- 留 2..1+ndim)
-      local flat = {}
-      local keep = {}
-      local skip = {}
-      if channel_last then
-        for i = 2, 1 + ndim do keep[#keep + 1] = i end
-        skip = { 1, 2 + ndim }
-      else
-        for i = 3, 2 + ndim do keep[#keep + 1] = i end
-        skip = { 1, 2 }
-      end
-      for _, i in ipairs(skip) do
-        if padding[i][1] ~= 0 or padding[i][2] ~= 0 then
-          error("paddle.nn: non-zero padding in batch/channel "
-            .. "dimension is not supported", 3)
-        end
-      end
-      for _, i in ipairs(keep) do
-        flat[#flat + 1] = padding[i][1]
-        flat[#flat + 1] = padding[i][2]
-      end
-      padding = flat
-    end
-    -- 对称折叠:成对相等 → 取每对第 1 个
-    if #padding == 2 * ndim and type(padding[1]) == "number" then
-      local sym = true
-      for i = 1, ndim do
-        if padding[i * 2 - 1] ~= padding[i * 2] then sym = false end
-      end
-      if sym then
-        local half = {}
-        for i = 1, ndim do half[#half + 1] = padding[i * 2 - 1] end
-        padding = half
-      end
-    end
-    if #padding ~= ndim and #padding ~= 2 * ndim then
-      error(("paddle.nn: invalid padding table (len %d, want %d "
-        .. "or %d)"):format(#padding, ndim, 2 * ndim), 3)
-    end
-  else
-    -- 整数 → 每维同值
-    local lst = {}
-    for _ = 1, ndim do lst[#lst + 1] = padding end
-    padding = lst
-  end
-  for _, p in ipairs(padding) do
-    if p < 0 then
-      error("paddle.nn: padding must be >= 0", 3)
-    end
-  end
-  return padding, "EXPLICIT"
-end
+-- padding 归一化(update_padding_nd)/ 标量展平(to_list)/ bias reshape+add
+-- 全部在 `paddle.nn._conv_utils`(conv.lua 与 nn.functional.conv2d 共用)
 
--- 标量 → ndim 个同值的列表
-local function to_list(v, ndim)
-  if type(v) == "table" then return v end
-  local lst = {}
-  for _ = 1, ndim do lst[#lst + 1] = v end
-  return lst
-end
-
--- reshape bias 成 [1,-1,1,1](NCHW 系)后 add(conv.py:259-262)。
--- channel_dim 是 0-based 通道轴(由 data_format 决定)。
-local function add_bias(out, bias, ndim, channel_dim)
-  local new_shape = {}
-  for _ = 1, ndim + 2 do new_shape[#new_shape + 1] = 1 end
-  new_shape[channel_dim + 1] = -1
-  local b = paddle_core.pd_op_reshape(bias, new_shape)
-  return paddle_core.pd_op_add(out, b)
-end
+local update_padding_nd = conv_utils.update_padding_nd
+local to_list = conv_utils.to_list
+local add_bias = conv_utils.add_bias
 
 -- 1D 前插/后插 helper(给 stride/dilation/padding 前插 1 或 0)
 local function prepend1(v)

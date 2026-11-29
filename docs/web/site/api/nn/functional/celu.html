@@ -47,6 +47,7 @@
 <a href="../../../api/nn/functional/binary_cross_entropy.html">paddle.nn.functional.binary_cross_entropy</a>
 <a href="../../../api/nn/functional/binary_cross_entropy_with_logits.html">paddle.nn.functional.binary_cross_entropy_with_logits</a>
 <a href="../../../api/nn/functional/celu.html" class="active">paddle.nn.functional.celu</a>
+<a href="../../../api/nn/functional/conv2d.html">paddle.nn.functional.conv2d</a>
 <a href="../../../api/nn/functional/cross_entropy.html">paddle.nn.functional.cross_entropy</a>
 <a href="../../../api/nn/functional/dropout.html">paddle.nn.functional.dropout</a>
 <a href="../../../api/nn/functional/elu.html">paddle.nn.functional.elu</a>
@@ -267,7 +268,7 @@ local F = paddle.nn.functional
 local x = paddle.full{ {2, 2}, 1.0 }   -- 正数输入,避免 log/sqrt 类域问题
 local y = F.celu(x)                       -- 或表调用 F.celu{ x = x }
 print(y:shape())                        -- {2, 2}
-</code></pre><div class="pager"><a href="../../../api/nn/functional/binary_cross_entropy_with_logits.html">← paddle.nn.functional.binary_cross_entropy_with_logits</a><a href="../../../api/nn/functional/cross_entropy.html">→ paddle.nn.functional.cross_entropy</a></div>
+</code></pre><div class="pager"><a href="../../../api/nn/functional/binary_cross_entropy_with_logits.html">← paddle.nn.functional.binary_cross_entropy_with_logits</a><a href="../../../api/nn/functional/conv2d.html">→ paddle.nn.functional.conv2d</a></div>
 </main>
 <aside class="toc"><div class="toc-title">本页目录</div>
 <a href="#代码示例">代码示例</a>

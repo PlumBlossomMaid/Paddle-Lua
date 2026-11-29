@@ -1180,4 +1180,62 @@ M.cross_entropy = rule {
   return paddle_core.pd_op_mean_all(out)  -- loss.py:3395
 end)
 
+-- ---------------------------------------------------------------------
+-- conv2d(conv.py:716)。层类 nn.Conv2D 之外的函数式入口;metrics SSIM
+-- 的高斯核卷积就靠它(2026-11-29,GPU·生态线)。
+-- 生成物 `_ops/conv2d.lua` 的两个默认值是错的(padding_algorithm/
+-- data_format 带内嵌引号 `"EXPLICIT"`),所以这里显式传全部参数,
+-- 生成物永远收不到 nil(functional.lua 头部三例坑的同款纪律)。
+-- ---------------------------------------------------------------------
+
+local conv_utils = require "paddle.nn._conv_utils"
+
+M.conv2d = rule {
+  { name = "x", type = Tensor, doc = "input [N,C,H,W] (conv.py:786)" },
+  { name = "weight", type = Tensor,
+    doc = "kernel [M, C/groups, kH, kW] (conv.py:787)" },
+  { name = "bias", type = Tensor, opt = true, default = nil,
+    doc = "optional bias [M] (conv.py:788)" },
+  { name = "stride", type = argrule.any, opt = true, default = 1,
+    doc = "int or {sH, sW} (conv.py:789)" },
+  { name = "padding", type = argrule.any, opt = true, default = 0,
+    doc = "int / {pH, pW} / {t,b,l,r} / 'SAME' / 'VALID' (conv.py:790)" },
+  { name = "dilation", type = argrule.any, opt = true, default = 1,
+    doc = "int or {dH, dW} (conv.py:791)" },
+  { name = "groups", type = argrule.number, opt = true, default = 1,
+    doc = "grouped conv (conv.py:792)" },
+  { name = "data_format", type = argrule.string, opt = true, default = "NCHW",
+    doc = "'NCHW' or 'NHWC' (conv.py:793)" },
+}(function(x, weight, bias, stride, padding, dilation, groups,
+          data_format)
+  if data_format ~= "NCHW" and data_format ~= "NHWC" then
+    error("paddle.nn.functional.conv2d: data_format must be 'NCHW' or "
+      .. "'NHWC', received " .. tostring(data_format), 2)
+  end
+  local channel_last = data_format == "NHWC"
+  local pad, alg = conv_utils.update_padding_nd(padding, channel_last, 2)
+  local st = conv_utils.to_list(stride, 2)
+  local dl = conv_utils.to_list(dilation, 2)
+  -- groups 整除校验(conv.py:856-871)
+  local xs, ws = x:shape(), weight:shape()
+  local in_ch = channel_last and xs[4] or xs[2]
+  if in_ch % groups ~= 0 then
+    error(("paddle.nn.functional.conv2d: The channel of input must be "
+      .. "divisible by groups, received: the channel of input is %d, "
+      .. "the groups is %d"):format(in_ch, groups), 2)
+  end
+  if ws[1] % groups ~= 0 then
+    error(("paddle.nn.functional.conv2d: The number of filters must be "
+      .. "divisible by groups, received: the number of filters is %d, "
+      .. "the groups is %d"):format(ws[1], groups), 2)
+  end
+  -- eager 路径(conv.py:903-908):先卷积,bias 走 reshape+add
+  local out = paddle_core.pd_op_conv2d(x, weight, st, pad, alg, dl,
+                                        groups, data_format)
+  if bias ~= nil then
+    out = conv_utils.add_bias(out, bias, 2, channel_last and 3 or 1)
+  end
+  return out
+end)
+
 return M
