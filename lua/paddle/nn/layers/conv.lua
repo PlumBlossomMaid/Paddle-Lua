@@ -215,12 +215,22 @@ local function build_conv_class(name, dims, transposed)
     filter_elem_num = filter_elem_num * in_channels
     local std = (2.0 / filter_elem_num) ^ 0.5
     self._dtype = paddle_core.PD_DTYPE_FLOAT32
+    -- 上游默认 = Normal(0, sqrt(2/(in*prod(ks)))) (conv.py:64
+    -- _get_default_param_initializer);显式 weight_attr(initializer
+    -- 对象,2026-11-29)优先。
+    local w_init
+    if weight_attr ~= nil then
+      w_init = weight_attr
+    else
+      local std = (2.0 / filter_elem_num) ^ 0.5
+      w_init = function(v)
+        paddle_core.pd_op_gaussian_inplace(v, 0.0, std, 0)  -- gen_ops_g.cc:71
+      end
+    end
     self.weight = self:create_parameter{
       shape = filter_shape,
       dtype = self._dtype,
-      default_initializer = function(v)
-        paddle_core.pd_op_gaussian_inplace(v, 0.0, std, 0)  -- gen_ops_g.cc:71
-      end,
+      default_initializer = w_init,
     }
     if bias_attr ~= false then
       self.bias = self:create_parameter{

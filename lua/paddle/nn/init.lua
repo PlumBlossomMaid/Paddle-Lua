@@ -16,6 +16,7 @@ local loss = require "paddle.nn.layers.loss"
 local common = require "paddle.nn.layers.common"
 local containers = require "paddle.nn.containers"
 local functional = require "paddle.nn.functional"
+local initializer = require "paddle.nn.initializer"
 
 local M = {}
 
@@ -108,6 +109,11 @@ M.AdaptiveMaxPool3D = pooling.AdaptiveMaxPool3D
 -- Functionals (2.9.3): activation + more, all argrule-wrapped (D31;
 -- api/nn-functional.md). First batch = 16 activations.
 M.functional = functional
+
+-- nn.initializer (P9 遗留补齐, 2026-11-29): Normal/TruncatedNormal/
+-- Uniform/Xavier*/Kaiming*/Constant/Assign + calculate_gain.
+-- 可调用对象协议 = Layer:create_parameter 的 default_initializer。
+M.initializer = initializer
 
 -- 2.9.1 internals exposed for tests/CI greps (rawset discipline).
 M._FIELDS = layer.FIELDS

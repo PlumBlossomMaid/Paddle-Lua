@@ -35,17 +35,27 @@ local argrule = require "argrule"
 local rule = require "argrule.rule"
 local paddle_core = require "paddle_core"
 local dtype_mod = require "paddle.dtype"
+local init = require "paddle.nn.initializer"
 local Layer = require("paddle.nn.layer").Layer
 
 local Linear = class(Layer)
 Linear._name = "Linear"
 
--- v1: weight_attr/bias_attr initializer OBJECTS land with 2.9.3
--- (nn.initializer); the only branch honored today is bias_attr == false
--- (no bias, upstream docstring common.py:149). Default fill is
--- Constant(0) via create_parameter (Xavier/Constant default arrives with
--- 2.9.3). weight_attr/bias_attr accept `any` for now so initializer
--- objects pass the type gate before 2.9.3 wires them.
+-- weight_attr/bias_attr (2026-11-29, nn.initializer 落地后按上游接线):
+--   nil          -> 上游默认(param_attr.py:163 XavierUniform / :175 Constant(0.0))
+--   initializer  -> 直接用(可调用对象,create_parameter 的 default_initializer)
+--   false        -> 仅 bias:不创建(common.py:149)
+-- 其余形态(ParamAttr 表)暂不支持,argrule Callable 会明确报错。
+local function attr_initializer(attr, is_bias)
+  if attr ~= nil then return attr end
+  if is_bias then return init.Constant{ value = 0.0 } end
+  return init.XavierUniform{}
+end
+
+-- v1: weight_attr/bias_attr 支持 initializer 对象(2026-11-29);
+-- nil = 上游默认(XavierUniform / Constant(0)),false 只对 bias 生效。
+-- weight_attr/bias_attr 仍以 argrule.any 收,具体形态在 attr_initializer
+-- 与 create_parameter 的 Callable 规则处校验。
 Linear._init = rule {
   { name = "self", type = Layer,
     doc = "pl.class instance (auto) -- first rule is self (argrule QWEN.md)" },
@@ -65,11 +75,13 @@ Linear._init = rule {
   self.weight = self:create_parameter{
     shape = { in_features, out_features },
     dtype = self._dtype,
+    default_initializer = attr_initializer(weight_attr, false),
   }
   if bias_attr ~= false then
     self.bias = self:create_parameter{
       shape = { out_features },
       dtype = self._dtype,
+      default_initializer = attr_initializer(bias_attr, true),
     }
   end
   self.name = name

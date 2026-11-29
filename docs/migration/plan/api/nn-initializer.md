@@ -152,9 +152,16 @@ local g = init.calculate_gain{ nonlinearity = 'relu' }   -- √2
 
 ## 7. 未实现 / 延后
 
+> **2026-11-29 更新**:核心 9 类已落地(`lua/paddle/nn/initializer.lua`,T-ECO-01)——
+> `Normal`/`TruncatedNormal`/`Uniform`/`XavierNormal`/`XavierUniform`/`KaimingNormal`/`KaimingUniform`/`Constant`/`Assign`
+> + `calculate_gain`,签名对齐 §2.2(fan 可显式可推断,`Kaiming*` 带 `negative_slope`/`nonlinearity`/`mode`)。
+> Linear/Conv 已接线(`param_attr.py:163/175` 与 `conv.py:64` 的默认形态)。
+
 | 项 | 状态 |
 |---|---|
-| `Orthogonal` / `Dirac` / `Bilinear` | P9 分批(非训练必需) |
-| `set_global_initializer`(全局默认) | P9 末(显式 `weight_attr` 优先) |
-| 新类签名的 fan 自动计算 | P9 读 `xavier.py` 实体后定 |
-| 初始化器对象是否为 usertype vs 纯表 | P9 绑定层定(`01-c-abi.md` 约定) |
+| `Orthogonal` / `Dirac` / `Bilinear` | 仍延后(非训练必需) |
+| `set_global_initializer`(全局默认) | 仍延后(显式 `weight_attr` 优先;`_global_*` 链 layer_helper_base.py:366-380 待接) |
+| §6 ① fan 自动计算 | ✅ 已定:新类 fan_in/fan_out 可选,nil 时按 shape 推断(xavier.py:196-198) |
+| §6 ④ 初始化器对象形态 | ✅ 已定:pl 表 + 共享类表 `__call`(rawget 到具体类,绕开 5.1 __index 链),无状态可复用 |
+| `Assign` 收 Lua array / insight.Array | ❌ 暂不支持(Insight DLPack 桥未绑),只收 number/Tensor,否则明确报错 |
+| 退化保护(fan=0) | ✅ Lua 侧兜:uniform `min==max` / gaussian `std==0` 按常值填充(`phi/infermeta/unary.cc:6297` 会拒) |

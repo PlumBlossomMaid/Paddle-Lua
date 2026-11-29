@@ -491,6 +491,7 @@ end
 local MODULES = {
   { file = "lua/paddle/top_ops.lua",                 out_dir = "api/top",             prefix = "paddle",                    title = "paddle 顶层算子",            ex_dir = "top" },
   { file = "lua/paddle/nn/functional.lua",           out_dir = "api/nn/functional",   prefix = "paddle.nn.functional",      title = "paddle.nn.functional",        ex_dir = "functional" },
+  { file = "lua/paddle/nn/initializer.lua",          out_dir = "api/nn/initializer",  prefix = "paddle.nn.initializer",     title = "paddle.nn.initializer",       ex_dir = "initializer" },
   { file = "lua/paddle/nn/layer.lua",                out_dir = "api/nn/layers",       prefix = "paddle.nn",                title = "paddle.nn",                    ex_dir = "nn_layers" },
   { file = "lua/paddle/nn/containers.lua",           out_dir = "api/nn/layers",       prefix = "paddle.nn",                title = "paddle.nn",                    ex_dir = "nn_layers" },
   { file = "lua/paddle/optimizer.lua",               out_dir = "api/optimizer",       prefix = "paddle.optimizer",          title = "paddle.optimizer",            ex_dir = "optimizer" },

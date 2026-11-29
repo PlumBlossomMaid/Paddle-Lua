@@ -22,6 +22,7 @@ paddle.lua 的公开 API 与 Python PaddlePaddle 一一对应(命名铁律:忠�
 
 - [paddle.nn 总览](nn/index.html) —— Layer 基类、容器
 - [paddle.nn.functional](nn/functional/index.html) ⚙ —— 激活 / 池化 / 函数式接口(49 个)
+- [paddle.nn.initializer](nn/initializer/index.html) ⚙ —— Normal / Uniform / Xavier / Kaiming / Constant / Assign,`calculate_gain`
 - [paddle.nn 层类](nn/layers/index.html) ⚙ —— 激活 28 / 卷积 6 / 池化 12 / 归一化 / 损失 / Linear / 通用层
 
 ## 训练与数据

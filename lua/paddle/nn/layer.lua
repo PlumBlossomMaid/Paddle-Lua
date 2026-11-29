@@ -590,10 +590,11 @@ Layer.add_sublayer = rule {
 end)
 
 -- ---------------------------------------------------------------------
--- create_parameter (layers.py:1160). v1: shape + dtype + optional
--- default_initializer (callable, nn.initializer objects land in 2.9.3).
--- Default fill is Constant(0) for now -- the upstream Xavier/Constant
--- default (layers.py:1193-1217) arrives with 2.9.3 initializers.
+-- create_parameter (layers.py:1160). shape + dtype + optional
+-- default_initializer (callable -- nn.initializer objects, mounted
+-- 2026-11-29). Callers decide the default (Linear mirrors upstream
+-- param_attr.py:163/175: XavierUniform / Constant(0)); with no
+-- initializer the tensor stays Constant(0) (pd_op_full fill).
 -- Registered as a parameter (trainable, appears in state_dict).
 -- argrule-wrapped: shape is IntList (api/README.md sec.2.1.2),
 -- callable as create_parameter{shape={...}, dtype=...} (table) or

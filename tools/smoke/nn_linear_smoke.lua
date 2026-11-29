@@ -55,13 +55,37 @@ local sd = lin:state_dict()
 assert(sd["weight"] ~= nil and sd["bias"] ~= nil,
        "state_dict has weight and bias")
 
--- --- 3: zero-init forward -> y == 0 (default Constant(0) fill) ---------
+-- --- 3: default init mirrors upstream (param_attr.py:163/175) ---------
+-- weight = XavierUniform: fan_in=2, fan_out=3 -> limit = sqrt(6/5)
+-- bias   = Constant(0). (Before nn.initializer landed the fill was
+-- Constant(0), which this section used to assert; the upstream default
+-- is Xavier -- see nn/initializer.lua.)
+local wbound = math.sqrt(6.0 / (2 + 3))
+local win, wnonzero = true, false
+for i = 1, 2 * 3 do
+  local v = lin.weight:item(i)
+  if math.abs(v) > wbound + 1e-6 then win = false end
+  if v ~= 0.0 then wnonzero = true end
+end
+assert(win, "default weight within XavierUniform bound sqrt(6/5)")
+assert(wnonzero, "default weight is not all zeros (XavierUniform)")
+local bzero = true
+for i = 1, 3 do
+  if lin.bias:item(i) ~= 0.0 then bzero = false end
+end
+assert(bzero, "default bias is Constant(0)")
+
 local x0 = core.pd_op_full({1, 2}, 5.0, F32,
                            core.pd_place_new(core.PD_PLACE_CPU, 0))
 local y0 = lin(x0)
 assert(y0:shape()[1] == 1 and y0:shape()[2] == 3, "output [1,3]")
-assert(math.abs(item(y0) - 0.0) < 1e-6,
-       "default zero weights -> y == 0 (got " .. item(y0) .. ")")
+-- forward == x @ W (bias is exactly 0), element-wise
+local ref0 = core.pd_op_matmul(x0, lin.weight, 0, 0)
+local yok = true
+for j = 1, 3 do
+  if math.abs(y0:item(j) - ref0:item(j)) > 1e-6 then yok = false end
+end
+assert(yok, "default forward == x @ W with zero bias")
 
 -- --- 4: no-bias branch (bias_attr=false) -> matmul, real numerics ------
 -- NOTE: {2, 3, nil, false} would be a HOLY table -- the array part
