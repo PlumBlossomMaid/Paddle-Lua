@@ -211,6 +211,19 @@ check(not ok and tostring(err):find("dtype", 1, true) ~= nil,
 local ok2 = pcall(function() return paddle.sum(x, 2, nil, true) end)
 check(ok2, "positional form sum(x, 2, nil, true) works")
 
+-- ---- add: alpha 缩放 y(math.py:723/818,METRICS 生态线缺口) ----------
+local ax = paddle.full{ { 2 }, 1.0 }
+local ay = paddle.full{ { 2 }, 2.0 }
+local asum = paddle.add{ ax, ay }
+check(math.abs(f32_at(asum:to_host_bytes(), 1) - 3.0) < 1e-6,
+      "add{1,2} == 3")
+local ascaled = paddle.add{ x = ax, y = ay, alpha = 2.0 }
+check(math.abs(f32_at(ascaled:to_host_bytes(), 1) - 5.0) < 1e-6,
+      "add alpha=2 -> 1 + 2*2 == 5")
+check(math.abs(f32_at(paddle.add(ax, ay):to_host_bytes(), 1) - 3.0) < 1e-6,
+      "add positional form")
+check(not pcall(paddle.add, { ax }), "add without y errors")
+
 -- ---- to_tensor: Lua 表 → 张量(creation.py:1675) ----------------------
 -- 2-D float 表 f32 逐字节;整型默认 int64;嵌套不齐报错
 local tt = paddle.to_tensor{ { 1.5, -2.0 }, { 0.25, 4.0 } }

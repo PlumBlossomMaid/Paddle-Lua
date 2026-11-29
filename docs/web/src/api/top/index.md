@@ -27,6 +27,7 @@
 | [paddle.greater_than](greater_than.html) | `greater_than( x, y )` |
 | [paddle.sum](sum.html) | `sum( x, axis, dtype, keepdim )` |
 | [paddle.mean](mean.html) | `mean( x, axis, keepdim )` |
+| [paddle.add](add.html) | `add( x, y, alpha )` |
 | [paddle.argmax](argmax.html) | `argmax( x, axis, keepdims, flatten, dtype )` |
 | [paddle.argsort](argsort.html) | `argsort( x, axis, descending, stable )` |
 | [paddle.topk](topk.html) | `topk( x, k, axis, largest, sorted )` |

@@ -483,6 +483,22 @@ bin("maximum")
 bin("minimum")
 bin("multiply")
 
+-- add{x, y, alpha} -- math.py:723(elementwise_add)。alpha≠1 时先把 y 缩放
+-- (math.py:818-826,scale 算子 bias=0);metrics 生态线踩到的缺口 ——
+-- 同组的 subtract/divide/multiply 都在,唯独 add 没接(top.md §2.2:62)。
+M.add = rule {
+  { name = "x", type = Tensor, doc = "first tensor" },
+  { name = "y", type = Tensor, doc = "second tensor (broadcast to x)" },
+  { name = "alpha", type = argrule.number, opt = true, default = 1,
+    doc = "scale applied to y when not 1 (math.py:822)" },
+}(function(x, y, alpha)
+  local scaled = y
+  if alpha ~= 1 then
+    scaled = gen("scale")(y, alpha, 0.0, true)
+  end
+  return gen("add")(x, scaled)
+end)
+
 -- ---------------------------------------------------------------------
 -- 补充(4.4 metrics 第二批):索引/排序 top.md §2.4 —— argmax / argsort /
 -- topk。1-based 轴由生成物转;返回索引 tensor 的 ±1 语义在 C ABI 层
