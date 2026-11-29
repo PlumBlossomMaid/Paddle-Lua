@@ -223,6 +223,9 @@ check(math.abs(f32_at(ascaled:to_host_bytes(), 1) - 5.0) < 1e-6,
 check(math.abs(f32_at(paddle.add(ax, ay):to_host_bytes(), 1) - 3.0) < 1e-6,
       "add positional form")
 check(not pcall(paddle.add, { ax }), "add without y errors")
+local sdiff = paddle.subtract{ x = ay, y = ax, alpha = 2.0 }
+check(math.abs(f32_at(sdiff:to_host_bytes(), 1) - (2.0 - 2 * 1.0)) < 1e-6,
+      "subtract alpha=2 -> 2 - 2*1 == 0")
 
 -- ---- to_tensor: Lua 表 → 张量(creation.py:1675) ----------------------
 -- 2-D float 表 f32 逐字节;整型默认 int64;嵌套不齐报错

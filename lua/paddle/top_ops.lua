@@ -477,7 +477,6 @@ una("sqrt")
 una("square")
 una("log")
 una("log10")
-bin("subtract")
 bin("divide")
 bin("maximum")
 bin("minimum")
@@ -497,6 +496,21 @@ M.add = rule {
     scaled = gen("scale")(y, alpha, 0.0, true)
   end
   return gen("add")(x, scaled)
+end)
+
+-- subtract{x, y, alpha} -- math.py:921(x − y,alpha 缩放 y,math.py:988)
+-- 与 add 同一契约句(top.md §2.2:63),alpha 同款补齐。
+M.subtract = rule {
+  { name = "x", type = Tensor, doc = "first tensor" },
+  { name = "y", type = Tensor, doc = "second tensor (broadcast to x)" },
+  { name = "alpha", type = argrule.number, opt = true, default = 1,
+    doc = "scale applied to y when not 1 (math.py:988)" },
+}(function(x, y, alpha)
+  local scaled = y
+  if alpha ~= 1 then
+    scaled = gen("scale")(y, alpha, 0.0, true)
+  end
+  return gen("subtract")(x, scaled)
 end)
 
 -- ---------------------------------------------------------------------

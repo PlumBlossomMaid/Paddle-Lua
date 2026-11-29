@@ -28,6 +28,7 @@
 | [paddle.sum](sum.html) | `sum( x, axis, dtype, keepdim )` |
 | [paddle.mean](mean.html) | `mean( x, axis, keepdim )` |
 | [paddle.add](add.html) | `add( x, y, alpha )` |
+| [paddle.subtract](subtract.html) | `subtract( x, y, alpha )` |
 | [paddle.argmax](argmax.html) | `argmax( x, axis, keepdims, flatten, dtype )` |
 | [paddle.argsort](argsort.html) | `argsort( x, axis, descending, stable )` |
 | [paddle.topk](topk.html) | `topk( x, k, axis, largest, sorted )` |
@@ -47,7 +48,6 @@
 | [paddle.zeros_like](zeros_like.html) | `zeros_like( x, dtype )` |
 | [paddle.ones_like](ones_like.html) | `ones_like( x, dtype )` |
 | [paddle.empty_like](empty_like.html) | `empty_like( x, dtype )` |
-| [paddle.subtract](subtract.html) | `subtract( x, y )` |
 | [paddle.divide](divide.html) | `divide( x, y )` |
 | [paddle.maximum](maximum.html) | `maximum( x, y )` |
 | [paddle.minimum](minimum.html) | `minimum( x, y )` |
