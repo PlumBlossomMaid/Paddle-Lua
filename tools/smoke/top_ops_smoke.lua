@@ -211,6 +211,34 @@ check(not ok and tostring(err):find("dtype", 1, true) ~= nil,
 local ok2 = pcall(function() return paddle.sum(x, 2, nil, true) end)
 check(ok2, "positional form sum(x, 2, nil, true) works")
 
+-- ---- to_tensor: Lua 表 → 张量(creation.py:1675) ----------------------
+-- 2-D float 表 f32 逐字节;整型默认 int64;嵌套不齐报错
+local tt = paddle.to_tensor{ { 1.5, -2.0 }, { 0.25, 4.0 } }
+check(tt:shape()[1] == 2 and tt:shape()[2] == 2, "to_tensor 2x2 shape")
+check(tt:dtype() == core.PD_DTYPE_FLOAT32, "to_tensor with floats → f32")
+local tb = tt:to_host_bytes()
+check(f32_at(tb, 1) == 1.5 and f32_at(tb, 5) == -2.0
+      and f32_at(tb, 9) == 0.25 and f32_at(tb, 13) == 4.0,
+      "to_tensor float bytes 1.5/-2.0/0.25/4.0")
+check(tt:stop_gradient() == true, "to_tensor stop_gradient defaults true")
+local ti = paddle.to_tensor{ { 1, 2, 3 } }
+check(ti:dtype() == core.PD_DTYPE_INT64, "to_tensor all-int → int64")
+local ti32 = paddle.to_tensor{ { 1, 2 }, dtype = "int32" }
+check(ti32:dtype() == core.PD_DTYPE_INT32
+      and ti32:to_host_bytes():sub(1, 4) == string.char(1, 0, 0, 0)
+      and ti32:to_host_bytes():sub(5, 8) == string.char(2, 0, 0, 0),
+      "to_tensor dtype=int32 keeps 1,2")
+check(paddle.to_tensor{ 7.0 }:shape()[1] == 1,
+      "to_tensor scalar → shape {1}")
+check(paddle.to_tensor{ { 1, 2, 3 }, stop_gradient = false }
+      :stop_gradient() == false, "to_tensor stop_gradient=false honored")
+local same = paddle.to_tensor{ data = tt }
+check(same == tt, "to_tensor(tensor) returns the same tensor")
+local ok_r = pcall(paddle.to_tensor, { { 1, 2 }, { 3 } })
+check(not ok_r, "to_tensor ragged nested table errors")
+local ok_d = pcall(paddle.to_tensor, { { 1 }, dtype = "float64" })
+check(not ok_d, "to_tensor unsupported dtype errors")
+
 print(("SMOKE PASS: top_ops (paddle.zeros/cast/sum/...) OK "
        .. "(%d assertions)"):format(ntests))
 os.exit(0)

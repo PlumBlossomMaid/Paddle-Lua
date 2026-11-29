@@ -211,6 +211,7 @@
 <a href="../../api/top/stack.html">paddle.stack</a>
 <a href="../../api/top/subtract.html">paddle.subtract</a>
 <a href="../../api/top/sum.html" class="active">paddle.sum</a>
+<a href="../../api/top/to_tensor.html">paddle.to_tensor</a>
 <a href="../../api/top/topk.html">paddle.topk</a>
 <a href="../../api/top/tril_indices.html">paddle.tril_indices</a>
 <a href="../../api/top/triu_indices.html">paddle.triu_indices</a>
@@ -273,7 +274,7 @@ print(s:item())                        -- 6.0(每个元素都是 1)
 -- 带轴向(1-based):按第 1 维求和 -&gt; 形状 {3}
 local r = paddle.sum{ x = x, axis = 1, keepdim = false }
 print(r:shape())                       -- {3}
-</code></pre><div class="pager"><a href="../../api/top/subtract.html">← paddle.subtract</a><a href="../../api/top/topk.html">→ paddle.topk</a></div>
+</code></pre><div class="pager"><a href="../../api/top/subtract.html">← paddle.subtract</a><a href="../../api/top/to_tensor.html">→ paddle.to_tensor</a></div>
 </main>
 <aside class="toc"><div class="toc-title">本页目录</div>
 <a href="#代码示例">代码示例</a>

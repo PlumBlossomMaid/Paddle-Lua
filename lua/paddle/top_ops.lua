@@ -584,4 +584,138 @@ M.not_equal = rule(equal_rule)(function(x, y)
   return gen("not_equal")(x, y)
 end)
 
+-- ---------------------------------------------------------------------
+-- to_tensor(creation.py:1675)。从 Lua 嵌套表/数字/Tensor 建张量 ——
+-- SSIM 要用它把 11x11 高斯核(算出来的浮点数)变成权重张量,此前
+-- 公开 API 没有任何"数值表 → 张量"的入口(init.lua:80 的
+-- `paddle.to_tensor lands later` 就是这里补上的)。
+--
+-- 与 Python 的对齐点:
+--   * dtype 默认:全整数 → int64,否则 float32(to_tensor(1)=int64、
+--     to_tensor(1.0)=float32,creation.py:1729-1760 的推断);
+--   * stop_gradient 默认 **true**(与 zeros/ones 不同 —— 这是上游
+--     to_tensor 的默认,creation.py:1690);
+--   * 传 Tensor 时原样返回(必要时 cast),不复制数据。
+-- 未支持:dtype 只做 float32/int32/int64(float64/bf16 待需要时补);
+-- place 只收 nil(默认设备)或 core place 句柄。
+-- ---------------------------------------------------------------------
+
+local paddle_core = require "paddle_core"
+
+local function is_number(t)
+  return type(t) == "number"
+end
+
+-- IEEE754 float32 小端打包(Lua 5.1 没有 string.pack)
+local function pack_f32(v)
+  if v ~= v then return string.char(0, 0, 0xC0, 0x7F) end          -- NaN
+  if v == math.huge then return string.char(0, 0, 0x80, 0x7F) end
+  if v == -math.huge then return string.char(0, 0, 0x80, 0xFF) end
+  local sign = 0
+  if v < 0 then sign = 1; v = -v end
+  if v == 0 then return string.char(0, 0, 0, sign * 128) end
+  local m, e = math.frexp(v)                -- v = m * 2^e, m in [0.5,1)
+  local exp = e - 1 + 127
+  local mant = math.floor((m * 2 - 1) * 8388608 + 0.5)
+  if mant >= 8388608 then mant = 0; exp = exp + 1 end  -- rounding carry
+  if exp <= 0 then                                       -- denormal
+    mant = math.floor(v / 2 ^ (-126) * 8388608 + 0.5)
+    exp = 0
+  elseif exp >= 255 then
+    mant = 0; exp = 255
+  end
+  local lo = mant % 256
+  local mid = math.floor(mant / 256) % 256
+  -- byte3 = mant bits 16..22 | exp bit0 << 7;byte4 = sign | exp bits 1..7
+  local hi = math.floor(mant / 65536) % 128 + (exp % 2) * 128
+  local top = math.floor(exp / 2) + sign * 128
+  return string.char(lo, mid, hi, top)
+end
+
+local function pack_uint(v, nbytes)
+  local out = {}
+  v = math.floor(v)
+  if v < 0 then v = v + 2 ^ (8 * nbytes) end  -- two's complement
+  for _ = 1, nbytes do
+    out[#out + 1] = v % 256
+    v = math.floor(v / 256)
+  end
+  return string.char(unpack(out))
+end
+
+-- 嵌套表 → (flat numbers, dims);同时校验"矩形"(每层长度一致)
+local function flatten(data)
+  local flat, dims, depth = {}, {}, 0
+  local function rec(node, d)
+    if type(node) ~= "table" then
+      if not is_number(node) then
+        error("paddle.to_tensor: nested value must be a number, got "
+          .. type(node), 3)
+      end
+      flat[#flat + 1] = node
+      if d - 1 > depth then depth = d - 1 end
+      return
+    end
+    if d > depth then depth = d end
+    dims[d] = dims[d] or #node
+    if dims[d] ~= #node then
+      error(("paddle.to_tensor: ragged nested table at dim %d "
+        .. "(%d vs %d)"):format(d, dims[d], #node), 3)
+    end
+    for _, v in ipairs(node) do rec(v, d + 1) end
+  end
+  rec(data, 1)
+  return flat, dims
+end
+
+M.to_tensor = rule {
+  { name = "data", type = argrule.any,
+    doc = "number / nested table of numbers / Tensor (creation.py:1689)" },
+  { name = "dtype", type = argrule.Optional { argrule.string }, opt = true,
+    doc = "float32 / int32 / int64; nil infers from the values" },
+  { name = "place", type = argrule.any, opt = true,
+    doc = "core place handle; nil = current default device" },
+  { name = "stop_gradient", type = argrule.boolean, opt = true,
+    default = true, doc = "default true (creation.py:1690)" },
+}(function(data, dt, place, stop_gradient)
+  if is_tensor(data) then
+    local out = data
+    if dt ~= nil and out:dtype() ~= dtype.to_pd_dtype(dt) then
+      out = gen("cast")(data, dtype.to_pd_dtype(dt))
+    end
+    out:set_stop_gradient(stop_gradient)
+    return out
+  end
+  if is_number(data) then data = { data } end
+  if type(data) ~= "table" then
+    error("paddle.to_tensor: data must be a number, a nested table or a "
+      .. "Tensor, got " .. type(data), 2)
+  end
+  local flat, dims = flatten(data)
+  if dt == nil then
+    local all_int = true
+    for _, v in ipairs(flat) do
+      if v ~= math.floor(v) then all_int = false; break end
+    end
+    dt = all_int and "int64" or "float32"
+  end
+  local pd = dtype.to_pd_dtype(dt)
+  local parts = {}
+  if pd == paddle_core.PD_DTYPE_FLOAT32 then
+    for _, v in ipairs(flat) do parts[#parts + 1] = pack_f32(v) end
+  elseif pd == paddle_core.PD_DTYPE_INT32 then
+    for _, v in ipairs(flat) do parts[#parts + 1] = pack_uint(v, 4) end
+  elseif pd == paddle_core.PD_DTYPE_INT64 then
+    for _, v in ipairs(flat) do parts[#parts + 1] = pack_uint(v, 8) end
+  else
+    error("paddle.to_tensor: dtype " .. tostring(dt) .. " is not supported "
+      .. "yet (float32 / int32 / int64)", 2)
+  end
+  local core_place = place or device_mod._default_core_place()
+  local t = paddle_core.from_host_bytes(table.concat(parts), dims, pd,
+                                        core_place)
+  t:set_stop_gradient(stop_gradient)
+  return t
+end)
+
 return M
