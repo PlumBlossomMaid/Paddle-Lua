@@ -46,6 +46,8 @@ assert(not okp, "pin_memory() must fail on CPU build")
 assert(P.device.get_device() == "cpu", "default device: "
   .. tostring(P.device.get_device()))
 assert(P.device.is_compiled_with_cuda() == false, "is_compiled_with_cuda")
+-- 顶层形态(python/paddle/__init__.py:323 的顶层导出,dtype-device.md:63)
+assert(P.is_compiled_with_cuda() == false, "top-level is_compiled_with_cuda")
 
 -- ---- set_device("gpu") on CPU build -> not-compiled error ------------
 local okg, errg = pcall(P.device.set_device, "gpu")

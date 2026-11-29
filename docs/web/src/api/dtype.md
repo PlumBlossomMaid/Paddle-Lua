@@ -1,6 +1,7 @@
-# paddle.dtype
+# 数据类型(dtype)
 
-数据类型常量与数值范围查询。
+数据类型常量与数值范围查询(全部挂在 `paddle` 顶层:`paddle.float32`、
+`paddle.finfo` 等;**没有 `paddle.dtype` 子表**)。
 
 ## 数据类型常量
 

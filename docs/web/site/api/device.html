@@ -252,9 +252,9 @@
 <a href="../api/tensor.html">paddle.Tensor</a>
 <a href="../api/autograd.html">paddle.autograd</a>
 <a href="../api/device.html" class="active">paddle.device(place)</a>
-<a href="../api/dtype.html">paddle.dtype</a>
 <a href="../api/serialization.html">paddle.save / paddle.load</a>
 <a href="../api/scope.html">paddle.scope</a>
+<a href="../api/dtype.html">数据类型(dtype)</a>
 </details>
 <details><summary><a href="../tutorials/index.html">tutorials</a></summary>
 <a href="../tutorials/cifar10.html">CIFAR-10 图像分类</a>
@@ -264,18 +264,19 @@
 <div class="wrap">
 <main class="content">
 <div class="crumbs"><a href="../api/index.html">api</a><span class="sep">/</span>paddle.device(place)</div>
-<h1 id="paddle.deviceplace">paddle.device(place)</h1><p>设备(place)构造与全局默认设备。</p><h2 id="place-构造器">Place 构造器</h2><table><thead><tr><th>构造器</th><th>说明</th></tr></thead><tbody><tr><td><code>paddle.CPUPlace()</code></td><td>CPU</td></tr><tr><td><code>paddle.CUDAPlace(dev_id)</code></td><td>GPU;省略 <code>dev_id</code> = 自动选择(内部 -1)</td></tr><tr><td><code>paddle.CUDAPinnedPlace()</code></td><td>锁页内存(CUDA host pinned)</td></tr><tr><td><code>paddle.XPUPlace(dev_id)</code> / <code>XPUPinnedPlace()</code></td><td>昆仑芯 XPU</td></tr><tr><td><code>paddle.IPUPlace(dev_id)</code></td><td>IPU</td></tr><tr><td><code>paddle.CustomPlace(dev_type, dev_id)</code></td><td>自定义硬件</td></tr></tbody></table><h2 id="通用构造与全局状态">通用构造与全局状态</h2><table><thead><tr><th>函数</th><th>说明</th></tr></thead><tbody><tr><td><code>paddle.device(spec)</code></td><td>按字符串构造:<code>&quot;cpu&quot;</code>、<code>&quot;gpu:0&quot;</code>、<code>&quot;xpu:1&quot;</code>…;传 place 表原样返回</td></tr><tr><td><code>paddle.get_device()</code></td><td>当前默认设备(字符串,如 <code>&quot;cpu&quot;</code> / <code>&quot;gpu:0&quot;</code>)</td></tr><tr><td><code>paddle.set_device(spec)</code></td><td>设置默认设备;返回对应 place</td></tr><tr><td><code>paddle.is_compiled_with_cuda()</code></td><td>构建是否含 CUDA</td></tr></tbody></table><h2 id="示例">示例</h2><pre data-lang="lua"><code>local paddle = require &quot;paddle&quot;
+<h1 id="paddle.deviceplace">paddle.device(place)</h1><p>设备(place)构造与全局默认设备。</p><h2 id="place-构造器">Place 构造器</h2><table><thead><tr><th>构造器</th><th>说明</th></tr></thead><tbody><tr><td><code>paddle.CPUPlace()</code></td><td>CPU</td></tr><tr><td><code>paddle.CUDAPlace(dev_id)</code></td><td>GPU;省略 <code>dev_id</code> = 自动选择(内部 -1)</td></tr><tr><td><code>paddle.CUDAPinnedPlace()</code></td><td>锁页内存(CUDA host pinned)</td></tr><tr><td><code>paddle.XPUPlace(dev_id)</code> / <code>XPUPinnedPlace()</code></td><td>昆仑芯 XPU</td></tr><tr><td><code>paddle.IPUPlace(dev_id)</code></td><td>IPU</td></tr><tr><td><code>paddle.CustomPlace(dev_type, dev_id)</code></td><td>自定义硬件</td></tr></tbody></table><h2 id="通用构造与全局状态">通用构造与全局状态</h2><table><thead><tr><th>函数</th><th>说明</th></tr></thead><tbody><tr><td><code>paddle.device.set_device(spec)</code></td><td>设置默认设备;返回对应 place</td></tr><tr><td><code>paddle.device.get_device()</code></td><td>当前默认设备(字符串,如 <code>&quot;cpu&quot;</code> / <code>&quot;gpu:0&quot;</code>)</td></tr><tr><td><code>paddle.is_compiled_with_cuda()</code></td><td>构建是否含 CUDA(顶层;其余 <code>is_compiled_with_*</code> 未做)</td></tr></tbody></table><h2 id="示例">示例</h2><pre data-lang="lua"><code>local paddle = require &quot;paddle&quot;
 
 local cpu = paddle.CPUPlace()
-local gpu = paddle.device(&quot;gpu:0&quot;)     -- 与 CUDAPlace(0) 等价
+local gpu = paddle.CUDAPlace(0)
 
-paddle.set_device(&quot;cpu&quot;)
-print(paddle.get_device())             -- cpu
+paddle.device.set_device(&quot;cpu&quot;)
+print(paddle.device.get_device())      -- cpu
+print(paddle.is_compiled_with_cuda())  -- false(CPU 构建)
 
 local x = paddle.zeros{ 1, 2, 3 }      -- 建在默认设备上
 </code></pre><blockquote><p>📌 命名用 Paddle 自己的 <code>place</code>,不是 PyTorch 的 <code>device</code>(C12)。
 张量迁移接口(<code>x:to{place=...}</code>)见 <a href="tensor.html">Tensor</a> 的契约面,
-随 P5+ 落地。</p></blockquote><div class="pager"><a href="../api/autograd.html">← paddle.autograd</a><a href="../api/dtype.html">→ paddle.dtype</a></div>
+随 P5+ 落地。</p></blockquote><div class="pager"><a href="../api/autograd.html">← paddle.autograd</a><a href="../api/dtype.html">→ 数据类型(dtype)</a></div>
 </main>
 <aside class="toc"><div class="toc-title">本页目录</div>
 <a href="#place-构造器">Place 构造器</a>

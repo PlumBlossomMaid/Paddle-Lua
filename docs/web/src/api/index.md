@@ -10,7 +10,7 @@ paddle.lua 的公开 API 与 Python PaddlePaddle 一一对应(命名铁律:忠�
 ## 顶层
 
 - [paddle.Tensor](tensor.html) —— 张量类型:方法、属性、元方法
-- [paddle 顶层算子](top/index.html) ⚙ —— 创建 / 逻辑 / 归约 / 排序(28 个)
+- [paddle 顶层算子](top/index.html) ⚙ —— 创建 / 逻辑 / 归约 / 排序(48 个)
 - [paddle.autograd](autograd.html) —— `backward` / `grad` / `no_grad`
 - [paddle.dtype](dtype.html) —— 数据类型常量与数值范围
 - [paddle.device(place)](device.html) —— 设备构造与全局默认
@@ -21,7 +21,7 @@ paddle.lua 的公开 API 与 Python PaddlePaddle 一一对应(命名铁律:忠�
 ## paddle.nn
 
 - [paddle.nn 总览](nn/index.html) —— Layer 基类、容器
-- [paddle.nn.functional](nn/functional/index.html) ⚙ —— 激活 / 池化 / 函数式接口(49 个)
+- [paddle.nn.functional](nn/functional/index.html) ⚙ —— 激活 / 池化 / 函数式接口(51 个)
 - [paddle.nn.initializer](nn/initializer/index.html) ⚙ —— Normal / Uniform / Xavier / Kaiming / Constant / Assign,`calculate_gain`
 - [paddle.nn 层类](nn/layers/index.html) ⚙ —— 激活 28 / 卷积 6 / 池化 12 / 归一化 / 损失 / Linear / 通用层
 

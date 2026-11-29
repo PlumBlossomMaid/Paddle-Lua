@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>paddle.dtype · paddle.lua</title>
+<title>数据类型(dtype) · paddle.lua</title>
 <link rel="stylesheet" href="../assets/style.css">
 </head>
 <body>
@@ -252,9 +252,9 @@
 <a href="../api/tensor.html">paddle.Tensor</a>
 <a href="../api/autograd.html">paddle.autograd</a>
 <a href="../api/device.html">paddle.device(place)</a>
-<a href="../api/dtype.html" class="active">paddle.dtype</a>
 <a href="../api/serialization.html">paddle.save / paddle.load</a>
 <a href="../api/scope.html">paddle.scope</a>
+<a href="../api/dtype.html" class="active">数据类型(dtype)</a>
 </details>
 <details><summary><a href="../tutorials/index.html">tutorials</a></summary>
 <a href="../tutorials/cifar10.html">CIFAR-10 图像分类</a>
@@ -263,8 +263,9 @@
 <a href="../install.html">安装</a></nav>
 <div class="wrap">
 <main class="content">
-<div class="crumbs"><a href="../api/index.html">api</a><span class="sep">/</span>paddle.dtype</div>
-<h1 id="paddle.dtype">paddle.dtype</h1><p>数据类型常量与数值范围查询。</p><h2 id="数据类型常量">数据类型常量</h2><p><code>paddle.&lt;dtype&gt;</code> 的值就是<strong>规范名字符串本身</strong>(<code>paddle.float32 == &quot;float32&quot;</code>),
+<div class="crumbs"><a href="../api/index.html">api</a><span class="sep">/</span>数据类型(dtype)</div>
+<h1 id="数据类型dtype">数据类型(dtype)</h1><p>数据类型常量与数值范围查询(全部挂在 <code>paddle</code> 顶层:<code>paddle.float32</code>、
+<code>paddle.finfo</code> 等;<strong>没有 <code>paddle.dtype</code> 子表</strong>)。</p><h2 id="数据类型常量">数据类型常量</h2><p><code>paddle.&lt;dtype&gt;</code> 的值就是<strong>规范名字符串本身</strong>(<code>paddle.float32 == &quot;float32&quot;</code>),
 所以传常量与传字符串等价:</p><pre data-lang="lua"><code>paddle.cast{ x, paddle.float32 }   -- 与 paddle.cast{ x, &quot;float32&quot; } 相同
 </code></pre><table><thead><tr><th>常量</th><th>说明</th></tr></thead><tbody><tr><td><code>paddle.bool</code></td><td>布尔</td></tr><tr><td><code>paddle.uint8</code> / <code>int8</code></td><td>8 位整数</td></tr><tr><td><code>paddle.uint16</code> / <code>int16</code></td><td>16 位整数</td></tr><tr><td><code>paddle.uint32</code> / <code>int32</code></td><td>32 位整数</td></tr><tr><td><code>paddle.uint64</code> / <code>int64</code></td><td>64 位整数</td></tr><tr><td><code>paddle.float16</code> / <code>bfloat16</code></td><td>半精度</td></tr><tr><td><code>paddle.float32</code> / <code>float64</code></td><td>单/双精度</td></tr><tr><td><code>paddle.complex64</code> / <code>complex128</code></td><td>复数</td></tr><tr><td><code>paddle.pstring</code></td><td>字符串(上游 <code>raw</code>)</td></tr><tr><td><code>paddle.float8_e4m3fn</code> / <code>float8_e5m2</code></td><td>8 位浮点(计算支持随 C++ 侧)</td></tr></tbody></table><p><strong>别名</strong>(与上游 <code>dtype.py</code> 一致,指向同一值):<code>short</code>→int16、<code>int</code>→int32、
 <code>long</code>→int64、<code>float</code>→float32、<code>half</code>→float16、<code>double</code>→float64、

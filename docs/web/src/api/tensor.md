@@ -10,7 +10,7 @@
 |---|---|
 | `x:shape()` | 形状,Lua 表(1-based 尺寸) |
 | `x:ndim()` | 维数 |
-| `x:dtype()` | 数据类型(`paddle_core.PD_DTYPE_*` 枚举值;显示名用 `paddle.dtype.to_name`) |
+| `x:dtype()` | 数据类型(`paddle_core.PD_DTYPE_*` 枚举值;显示名用 `paddle.to_name`——`paddle.dtype` 的成员在 require 时已展平到顶层) |
 | `x:numel()` | 元素总数 |
 | `x:is_contiguous()` | 是否连续 |
 | `x:place_kind_index()` | 所在设备(kind + 0-based 设备号) |

@@ -17,10 +17,9 @@
 
 | 函数 | 说明 |
 |---|---|
-| `paddle.device(spec)` | 按字符串构造:`"cpu"`、`"gpu:0"`、`"xpu:1"`…;传 place 表原样返回 |
-| `paddle.get_device()` | 当前默认设备(字符串,如 `"cpu"` / `"gpu:0"`) |
-| `paddle.set_device(spec)` | 设置默认设备;返回对应 place |
-| `paddle.is_compiled_with_cuda()` | 构建是否含 CUDA |
+| `paddle.device.set_device(spec)` | 设置默认设备;返回对应 place |
+| `paddle.device.get_device()` | 当前默认设备(字符串,如 `"cpu"` / `"gpu:0"`) |
+| `paddle.is_compiled_with_cuda()` | 构建是否含 CUDA(顶层;其余 `is_compiled_with_*` 未做) |
 
 ## 示例
 
@@ -28,10 +27,11 @@
 local paddle = require "paddle"
 
 local cpu = paddle.CPUPlace()
-local gpu = paddle.device("gpu:0")     -- 与 CUDAPlace(0) 等价
+local gpu = paddle.CUDAPlace(0)
 
-paddle.set_device("cpu")
-print(paddle.get_device())             -- cpu
+paddle.device.set_device("cpu")
+print(paddle.device.get_device())      -- cpu
+print(paddle.is_compiled_with_cuda())  -- false(CPU 构建)
 
 local x = paddle.zeros{ 1, 2, 3 }      -- 建在默认设备上
 ```

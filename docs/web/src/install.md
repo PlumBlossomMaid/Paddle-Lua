@@ -12,7 +12,7 @@
 | [Lanes](https://luarocks.org/modules/benoitgerard/lanes) | 必需 | 多 worker DataLoader(D8) |
 | [Penlight](https://luarocks.org/modules/tieske/penlight) | 必需 | 类系统 `pl.class` / `pl.List` 基座(D25/D34) |
 | [argrule](https://github.com/PlumBlossomMaid/argrule) | 必需 | 参数签名层(D31) |
-| Insight7 | 软必需 | numpy 替身;仅 `paddle.np` / `from_insight` / `vision.transforms` 懒加载,缺失时报可操作的错误 |
+| Insight7 | 软必需 | numpy 替身;仅 `paddle.vision.transforms` 在 Insight 层懒加载,缺失时报可操作的错误(`paddle.from_insight` 互转仍是契约面,未落地) |
 
 **不需要 Python**——发布产物里没有任何 `.py`,链接库里没有 `libpython`。
 

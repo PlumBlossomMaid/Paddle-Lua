@@ -72,12 +72,19 @@ M.XPUPinnedPlace = device.XPUPinnedPlace
 M.IPUPlace = device.IPUPlace
 M.CustomPlace = device.CustomPlace
 
+-- 顶层能力查询:上游 `paddle.is_compiled_with_cuda` 在
+-- python/paddle/__init__.py:323 的 from-import 列表里(顶层导出),而
+-- get/set_device 只在 paddle.device 命名空间(dtype-device.md:63-64)。
+-- device 模块已在本文件顶部 eager require,挂这一项不增加加载成本。
+M.is_compiled_with_cuda = device.is_compiled_with_cuda
+
 -- ---- P5 tensor face (layout.md P5 step 3) ---------------------------
 -- tensor.lua ENHANCES the SHARED LuaTensor usertype metatable (__index
 -- dispatch / __tostring / arithmetic). The enhancement must happen before
 -- ANY tensor is used, so this is an eager require with no named export --
 -- the LuaTensor type itself is what users touch, created via
--- paddle_core.tensor{...} (paddle.to_tensor lands later, 2.6).
+-- paddle_core.tensor{...} (paddle.to_tensor / paddle.tensor are on the
+-- top-level op layer, top_ops.lua).
 require "paddle.tensor"
 
 -- ---- P7 serialization (top-level save/load, inventory.md:439-440) ----

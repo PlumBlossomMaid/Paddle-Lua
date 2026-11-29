@@ -252,9 +252,9 @@
 <a href="api/tensor.html">paddle.Tensor</a>
 <a href="api/autograd.html">paddle.autograd</a>
 <a href="api/device.html">paddle.device(place)</a>
-<a href="api/dtype.html">paddle.dtype</a>
 <a href="api/serialization.html">paddle.save / paddle.load</a>
 <a href="api/scope.html">paddle.scope</a>
+<a href="api/dtype.html">数据类型(dtype)</a>
 </details>
 <details><summary><a href="tutorials/index.html">tutorials</a></summary>
 <a href="tutorials/cifar10.html">CIFAR-10 图像分类</a>
@@ -265,7 +265,7 @@
 <main class="content">
 <div class="crumbs">安装</div>
 <h1 id="安装">安装</h1><blockquote><p>⚠️ 项目当前处于<strong>开发阶段</strong>(已过 M0/M1/M2,三仓库生态初成),尚未发布正式
-rock。可从源码构建;正式发布后将支持 <code>luarocks install paddle</code>。</p></blockquote><h2 id="依赖">依赖</h2><table><thead><tr><th>依赖</th><th>必需性</th><th>用途</th></tr></thead><tbody><tr><td>Lua 5.1 / 5.2 / 5.3 / 5.4 / LuaJIT</td><td>必需</td><td>运行时(不支持 Lua 5.5)</td></tr><tr><td>PaddlePaddle C++ 库(libpaddle)</td><td>必需</td><td>由本项目的<strong>无 Python 构建</strong>产出(<code>WITH_PYTHON=OFF</code> + <code>ON_INFER=OFF</code>),不随 rock 打包</td></tr><tr><td><a href="https://luarocks.org/modules/benoitgerard/lanes">Lanes</a></td><td>必需</td><td>多 worker DataLoader(D8)</td></tr><tr><td><a href="https://luarocks.org/modules/tieske/penlight">Penlight</a></td><td>必需</td><td>类系统 <code>pl.class</code> / <code>pl.List</code> 基座(D25/D34)</td></tr><tr><td><a href="https://github.com/PlumBlossomMaid/argrule">argrule</a></td><td>必需</td><td>参数签名层(D31)</td></tr><tr><td>Insight7</td><td>软必需</td><td>numpy 替身;仅 <code>paddle.np</code> / <code>from_insight</code> / <code>vision.transforms</code> 懒加载,缺失时报可操作的错误</td></tr></tbody></table><p><strong>不需要 Python</strong>——发布产物里没有任何 <code>.py</code>,链接库里没有 <code>libpython</code>。</p><h2 id="从源码构建">从源码构建</h2><pre data-lang="bash"><code>git clone https://github.com/PlumBlossomMaid/Paddle-Lua.git
+rock。可从源码构建;正式发布后将支持 <code>luarocks install paddle</code>。</p></blockquote><h2 id="依赖">依赖</h2><table><thead><tr><th>依赖</th><th>必需性</th><th>用途</th></tr></thead><tbody><tr><td>Lua 5.1 / 5.2 / 5.3 / 5.4 / LuaJIT</td><td>必需</td><td>运行时(不支持 Lua 5.5)</td></tr><tr><td>PaddlePaddle C++ 库(libpaddle)</td><td>必需</td><td>由本项目的<strong>无 Python 构建</strong>产出(<code>WITH_PYTHON=OFF</code> + <code>ON_INFER=OFF</code>),不随 rock 打包</td></tr><tr><td><a href="https://luarocks.org/modules/benoitgerard/lanes">Lanes</a></td><td>必需</td><td>多 worker DataLoader(D8)</td></tr><tr><td><a href="https://luarocks.org/modules/tieske/penlight">Penlight</a></td><td>必需</td><td>类系统 <code>pl.class</code> / <code>pl.List</code> 基座(D25/D34)</td></tr><tr><td><a href="https://github.com/PlumBlossomMaid/argrule">argrule</a></td><td>必需</td><td>参数签名层(D31)</td></tr><tr><td>Insight7</td><td>软必需</td><td>numpy 替身;仅 <code>paddle.vision.transforms</code> 在 Insight 层懒加载,缺失时报可操作的错误(<code>paddle.from_insight</code> 互转仍是契约面,未落地)</td></tr></tbody></table><p><strong>不需要 Python</strong>——发布产物里没有任何 <code>.py</code>,链接库里没有 <code>libpython</code>。</p><h2 id="从源码构建">从源码构建</h2><pre data-lang="bash"><code>git clone https://github.com/PlumBlossomMaid/Paddle-Lua.git
 cd Paddle-Lua
 luarocks make rockspecs/paddle-lua-scm-1.rockspec
 </code></pre><p>前置:本机需已有 libpaddle(无 Python 构建产物),构建脚本通过环境变量
