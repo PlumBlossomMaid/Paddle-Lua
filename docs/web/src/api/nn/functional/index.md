@@ -54,4 +54,5 @@
 | [paddle.nn.functional.binary_cross_entropy_with_logits](binary_cross_entropy_with_logits.html) | `binary_cross_entropy_with_logits( logit, label, weight, reduction, pos_weight )` |
 | [paddle.nn.functional.cross_entropy](cross_entropy.html) | `cross_entropy( input, label, weight, ignore_index, reduction, soft_label, axis, use_softmax, label_smoothing )` |
 | [paddle.nn.functional.conv2d](conv2d.html) | `conv2d( x, weight, bias, stride, padding, dilation, groups, data_format )` |
+| [paddle.nn.functional.pad](pad.html) | `pad( x, pad, mode, value, data_format )` |
 

@@ -68,6 +68,7 @@
 <a href="../../../api/nn/functional/maxout.html">paddle.nn.functional.maxout</a>
 <a href="../../../api/nn/functional/mish.html">paddle.nn.functional.mish</a>
 <a href="../../../api/nn/functional/mse_loss.html">paddle.nn.functional.mse_loss</a>
+<a href="../../../api/nn/functional/pad.html">paddle.nn.functional.pad</a>
 <a href="../../../api/nn/functional/prelu.html" class="active">paddle.nn.functional.prelu</a>
 <a href="../../../api/nn/functional/relu.html">paddle.nn.functional.relu</a>
 <a href="../../../api/nn/functional/relu6.html">paddle.nn.functional.relu6</a>
@@ -269,7 +270,7 @@ local x = paddle.full{ {2, 2}, 1.0 }
 local w = paddle.full{ {1}, 0.25 }     -- numel==1: all channels share slope
 local y = F.prelu{ x = x, weight = w }
 print(y:shape())                        -- {2, 2}
-</code></pre><div class="pager"><a href="../../../api/nn/functional/mse_loss.html">← paddle.nn.functional.mse_loss</a><a href="../../../api/nn/functional/relu.html">→ paddle.nn.functional.relu</a></div>
+</code></pre><div class="pager"><a href="../../../api/nn/functional/pad.html">← paddle.nn.functional.pad</a><a href="../../../api/nn/functional/relu.html">→ paddle.nn.functional.relu</a></div>
 </main>
 <aside class="toc"><div class="toc-title">本页目录</div>
 <a href="#代码示例">代码示例</a>

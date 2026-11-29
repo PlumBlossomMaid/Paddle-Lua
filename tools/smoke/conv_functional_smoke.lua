@@ -163,4 +163,21 @@ for i = 1, #vl do
 end
 check(maxd < 1e-6, "nn.Conv2D forward == functional.conv2d")
 
+-- ---- 10: F.pad reflect / constant(SSIM 前置,common.py:2303-2325) -----
+-- reflect 语义(F.pad(mode="reflect")):边界不复制,1..9 的 3x3 左/上各
+-- 补 1 后 out[1,1] = x[2,2] = 5;constant 同位置 = 0。
+local xp = iota(1, 10, { 1, 1, 3, 3 })
+local yr = F.pad{ xp, { 1, 1, 1, 1 }, "reflect" }
+local _, _, hr, wr = shape4(yr)
+check(hr == 5 and wr == 5, "pad reflect output [1,1,5,5]")
+close(elems(yr)[1], 5.0, "reflect corner = x[2,2]")
+close(elems(yr)[2], 4.0, "reflect top row [1,2] = x[2,1]")
+local yc = F.pad{ xp, { 1, 1, 1, 1 } }          -- mode 默认 constant
+close(elems(yc)[1], 0.0, "constant corner = 0")
+close(elems(yc)[7], 1.0, "constant: first original element at [1,2]")
+local ok_pad = pcall(F.pad, { xp, { 1, 2, 3 } })
+check(not ok_pad, "pad with wrong length errors")
+local ok_pad2 = pcall(F.pad, { xp, { 1, 1, 1, 1 }, "BADMODE" })
+check(not ok_pad2, "pad bad mode errors")
+
 print(("CONV_FUNCTIONAL_SMOKE PASS: %d assertions"):format(ntests))

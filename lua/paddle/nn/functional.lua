@@ -1238,4 +1238,94 @@ M.conv2d = rule {
   return out
 end)
 
+-- ---------------------------------------------------------------------
+-- pad(common.py:1967)。SSIM 需要 **reflect** padding(torchmetrics 的
+-- F.pad(mode="reflect")),而 conv2d 的 padding 只做零填充。
+--
+-- 路径与上游一致(common.py:2303-2325):"reflect"/"replicate"/
+-- "circular" 与"只在 D/H/W 轴上的 constant"都走 `pad3d`;3-D/4-D 输入
+-- 先 unsqueeze 成 5-D(NCDHW),pad 补零到 6 个,之后 squeeze 回来。
+-- `pad3d` 的 paddings 顺序是 **W,H,D**(最内层在前),所以 4-D 的
+-- (left,right,top,bottom) 直接后补 {0,0} 即可。
+--
+-- 未支持:`constant` 模式且 pad 覆盖 batch/channel 轴(上游
+-- pad_from_left_axis 反转那段,common.py:2180-2210)—— 用不到且易错,
+-- 明确报错而不是猜。
+-- ---------------------------------------------------------------------
+
+local function pad3d_path(x, pad, mode, value, ndim, format)
+  local unsqueezed, padded = {}, {}
+  if format == "NCDHW" or format == "NCL" or format == "NCHW" then
+    if ndim == 4 then
+      unsqueezed = { 2 }
+      for _, p in ipairs(pad) do padded[#padded + 1] = p end
+      padded[#padded + 1] = 0
+      padded[#padded + 1] = 0
+    else
+      -- 3-D(NCL):W 两轴之外还有 H=1、D=1 两个伪轴
+      unsqueezed = { 3, 4 }
+      padded = { 0, 0, 0, 0 }
+      for _, p in ipairs(pad) do padded[#padded + 1] = p end
+    end
+  else
+    error("paddle.nn.functional.pad: channel-last formats with mode "
+      .. tostring(mode) .. " are not supported yet", 3)
+  end
+  local xs = x
+  if #unsqueezed > 0 then xs = paddle_core.pd_op_unsqueeze(x, unsqueezed) end
+  local out = paddle_core.pd_op_pad3d(xs, padded, mode, value, "NCDHW")
+  if #unsqueezed > 0 then
+    out = paddle_core.pd_op_squeeze(out, unsqueezed)
+  end
+  return out
+end
+
+M.pad = rule {
+  { name = "x", type = Tensor, doc = "input tensor (common.py:1968)" },
+  { name = "pad", type = argrule.List { argrule.number },
+    doc = "(left, right[, top, bottom[, front, back]]), innermost first" },
+  { name = "mode", type = argrule.string, opt = true, default = "constant",
+    doc = "constant / reflect / replicate / circular (common.py:2018)" },
+  { name = "value", type = argrule.number, opt = true, default = 0.0,
+    doc = "fill value for mode='constant'" },
+  { name = "data_format", type = argrule.Optional { argrule.string },
+    opt = true, doc = "NCL/NCHW/NCDHW (default by rank)" },
+}(function(x, pad, mode, value, data_format)
+  local ndim = #x:shape()
+  local format = data_format
+  if format == nil then
+    if ndim == 3 then format = "NCL"
+    elseif ndim == 4 then format = "NCHW"
+    elseif ndim == 5 then format = "NCDHW"
+    else
+      error(("paddle.nn.functional.pad: input rank must be 3/4/5, got %d")
+        :format(ndim), 2)
+    end
+  end
+  format = string.upper(format)
+  local valid = ({ [3] = { "NCL", "NLC" }, [4] = { "NCHW", "NHWC" },
+                   [5] = { "NCDHW", "NDHWC" } })[ndim]
+  local ok_fmt = false
+  for _, f in ipairs(valid or {}) do
+    if f == format then ok_fmt = true end
+  end
+  if not ok_fmt then
+    error(("paddle.nn.functional.pad: input tensor dimension is %d, its "
+      .. "data format should be one of NCL/NCHW/NCDHW (channel-last "
+      .. "pending), got %s"):format(ndim, format), 2)
+  end
+  if #pad ~= 2 * (ndim - 2) then
+    error(("paddle.nn.functional.pad: only the D/H/W form of pad is "
+      .. "supported (want %d values for rank %d, got %d); constant "
+      .. "padding on batch/channel axes is pending"):format(
+      2 * (ndim - 2), ndim, #pad), 2)
+  end
+  if mode ~= "constant" and mode ~= "reflect" and mode ~= "replicate"
+     and mode ~= "circular" then
+    error(("paddle.nn.functional.pad: mode must be 'constant', 'reflect', "
+      .. "'replicate' or 'circular', received %q"):format(tostring(mode)), 2)
+  end
+  return pad3d_path(x, pad, mode, value, ndim, format)
+end)
+
 return M
