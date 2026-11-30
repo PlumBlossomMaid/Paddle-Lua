@@ -43,14 +43,63 @@ local function deepcopy(node)
    return copy
 end
 
--- Compile-time constant evaluation. Only numeric literals for now; a range
--- over an arithmetic expression of constants could be added later.
+-- Compile-time constant folding: evaluate an expression whose value is known
+-- at compile time -- numeric literals, parentheses, unary minus, and arithmetic
+-- on constants. Returns the numeric value, or nil if not statically known.
+-- inf/nan results are NOT folded (the number printer cannot re-emit them
+-- portably), so e.g. `1/0` or `(-1)^0.5` stays unfolded and such a loop needs a
+-- while_loop operator instead.
+-- Extends the expandable set from literal bounds (`for i = 1, 5`) to computed
+-- ones (`for i = 1, 2 + 3`, `for i = 1, 10, 2 * 1`).
 local function eval_const(node)
    if type(node) ~= "table" then
       return nil
    end
-   if node.tag == "Number" then
+   local tag = node.tag
+   if tag == "Number" then
       return tonumber(node[1])
+   elseif tag == "Paren" then
+      return eval_const(node[1])
+   elseif tag == "Op" then
+      local op = node[1]
+      if op == "unm" then
+         local v = eval_const(node[2])
+         if v == nil then
+            return nil
+         end
+         return -v
+      end
+      local a = eval_const(node[2])
+      local b = eval_const(node[3])
+      if a == nil or b == nil then
+         return nil
+      end
+      local v
+      if op == "add" then
+         v = a + b
+      elseif op == "sub" then
+         v = a - b
+      elseif op == "mul" then
+         v = a * b
+      elseif op == "div" then
+         if b == 0 then
+            return nil
+         end
+         v = a / b
+      elseif op == "mod" then
+         if b == 0 then
+            return nil
+         end
+         v = a % b
+      elseif op == "pow" then
+         v = a ^ b
+      else
+         return nil -- comparisons/logic are boolean, not trip counts
+      end
+      if v ~= v or v == math.huge or v == -math.huge then
+         return nil
+      end
+      return v
    end
    return nil
 end

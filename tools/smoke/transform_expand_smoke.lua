@@ -81,6 +81,24 @@ local CASES = {
         end
         return acc
      end },
+   { name = "folded add bound for i=1, 2+3",
+     body = "local acc = 0\nfor i = 1, 2 + 3 do\n  acc = acc + i * x\nend\nreturn acc",
+     f = function(x)
+        local acc = 0
+        for i = 1, 2 + 3 do
+           acc = acc + i * x
+        end
+        return acc
+     end },
+   { name = "folded step for i=1,10,1+1",
+     body = "local acc = 0\nfor i = 1, 10, 1 + 1 do\n  acc = acc + i\nend\nreturn acc",
+     f = function(x)
+        local acc = 0
+        for i = 1, 10, 1 + 1 do
+           acc = acc + i
+        end
+        return acc
+     end },
 }
 
 for i = 1, #CASES do
@@ -105,6 +123,12 @@ local _, report = build("local acc = 0\nfor i = 1, 5 do\n  acc = acc + i * x\nen
 ok("expanded 5 trips", #report.expanded == 1 and report.expanded[1].trips == 5,
    tostring(#report.expanded) .. " expanded, trips="
    .. tostring(report.expanded[1] and report.expanded[1].trips))
+
+-- (2b) constant-folded bound is expandable too: `for i = 1, 2 + 3` -> 5 trips
+local _, rfold = build("local acc = 0\nfor i = 1, 2 + 3 do\n  acc = acc + i\nend\nreturn acc")
+ok("folded bound 2+3 expands 5 trips", #rfold.expanded == 1 and rfold.expanded[1].trips == 5,
+   tostring(#rfold.expanded) .. " expanded, trips="
+   .. tostring(rfold.expanded[1] and rfold.expanded[1].trips))
 
 -- (3) non-constant bound is SKIPPED (reported), left as a for loop
 local _, rep2 = build("local acc = 0\nlocal n = x\nfor i = 1, n do\n  acc = acc + i\nend\nreturn acc")
