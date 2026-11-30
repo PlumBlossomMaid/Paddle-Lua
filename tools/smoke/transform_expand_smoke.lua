@@ -99,6 +99,18 @@ local CASES = {
         end
         return acc
      end },
+   { name = "body break keeps the for loop",
+     body = "local acc = 0\nfor i = 1, 5 do\n  if i > 2 then\n    break\n  end\n  acc = acc + i\nend\nreturn acc",
+     f = function(x)
+        local acc = 0
+        for i = 1, 5 do
+           if i > 2 then
+              break
+           end
+           acc = acc + i
+        end
+        return acc
+     end },
    { name = "constant-true if resolves (1 < 2)",
      body = "if 1 < 2 then\n  return x * 10\nend\nreturn -1",
      f = function(x)
@@ -182,6 +194,12 @@ ok("body-assigns-loopvar skipped", #rep3.skipped >= 1
 local _, relim = build("if 1 < 2 then\n  return x\nend\nreturn -1")
 ok("constant if eliminated", #relim.eliminated >= 1,
    tostring(#relim.eliminated) .. " eliminated")
+
+-- (4c) a `break` in the body prevents unrolling (it would lose its loop)
+local _, rbrk = build("local acc = 0\nfor i = 1, 5 do\n  if i > 2 then\n    break\n  end\n  acc = acc + i\nend\nreturn acc")
+ok("break in body skipped", #rbrk.expanded == 0 and #rbrk.skipped >= 1
+   and rbrk.skipped[1].why:find("break", 1, true) ~= nil,
+   tostring(#rbrk.expanded) .. " expanded, " .. tostring(#rbrk.skipped) .. " skipped")
 
 -- (5) expanded output has no `for` left (it is straight-line)
 local printed = select(3, build("local acc = 0\nfor i = 1, 3 do\n  acc = acc + i\nend\nreturn acc"))

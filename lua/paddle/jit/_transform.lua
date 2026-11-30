@@ -255,6 +255,39 @@ local function trip_count(from, to, step)
    return math.floor(diff / step) + 1
 end
 
+-- Does this block contain a `break` that belongs to the loop being expanded?
+-- A `break` directly in the body (or inside an if/do nested in it, which has
+-- no loop of its own) would lose its enclosing loop once the `for` is unrolled
+-- into straight-line code -- it would then break the WRONG enclosing loop, or
+-- error with "break outside a loop" if there is none. So the transform must
+-- NOT unroll such a loop. A `break` inside a nested while/for/repeat belongs
+-- to THAT loop, so those are not recursed into.
+local function has_own_break(block)
+   for i = 1, #block do
+      local node = block[i]
+      local tag = node.tag
+      if tag == "Break" then
+         return true
+      elseif tag == "If" then
+         local k = 2
+         while node[k] do
+            if has_own_break(node[k]) then
+               return true
+            end
+            k = k + 1
+         end
+      elseif tag == "Do" then
+         -- body statements are the node's own numeric fields
+         if has_own_break(node) then
+            return true
+         end
+      end
+      -- While / Fornum / Forin / Repeat / Function: a break inside belongs to
+      -- that inner loop (and closures are rejected by the subset checker).
+   end
+   return false
+end
+
 -- Try to unroll a Fornum with constant bounds. Returns a list of statements,
 -- or nil if it cannot be expanded (non-constant bound, or the body assigns the
 -- loop variable). `state` accumulates notes about what was skipped.
@@ -302,6 +335,16 @@ local function try_expand(node, state)
       state.skipped[#state.skipped + 1] = {
          line = node.line,
          why = "body assigns the loop variable",
+      }
+      return nil
+   end
+
+   -- Do not expand if the body has a `break` of its own: unrolling removes the
+   -- loop the break targets, so it would break the wrong loop or error.
+   if has_own_break(body) then
+      state.skipped[#state.skipped + 1] = {
+         line = node.line,
+         why = "body contains `break`",
       }
       return nil
    end
