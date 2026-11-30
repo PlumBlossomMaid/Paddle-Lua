@@ -88,6 +88,56 @@ local okg, gmsg = pcall(jit.script, bad_goto)
 ok("goto rejected", not okg and tostring(gmsg):find("goto", 1, true) ~= nil,
    tostring(gmsg))
 
+-- (6) END-TO-END script -> trace: the loop goal is to "produce a traceable
+-- graph". A forward with a constant-trip numeric for is scripted (unrolled),
+-- traced (recorded into a pir::Program), and traced(x2) must equal eager(x2)
+-- on FRESH inputs (not the example used for the recording run).
+local core = require "paddle_core"
+core.init()
+local CPU = core.pd_place_new(core.PD_PLACE_CPU, 0)
+local function tfull(shape, v)
+   return core.pd_op_full(shape, v, core.PD_DTYPE_FLOAT32, CPU)
+end
+
+local function loop_fwd(x)
+   local acc = x
+   for i = 1, 3 do
+      acc = acc * 2 + 1
+   end
+   return acc
+end
+
+-- scripted(fn) must equal fn on Tensors (compare via item(); __eq is
+-- deliberately not bound -- tensor.lua:597-599).
+local scripted_fn = jit.script(loop_fwd)
+local sequal = true
+for i = 1, 4 do
+   local a, b = scripted_fn(tfull({2, 2}, 1.0 * i)), loop_fwd(tfull({2, 2}, 1.0 * i))
+   for k = 1, 4 do
+      if math.abs(a:item(k) - b:item(k)) > 1e-6 then
+         sequal = false
+      end
+   end
+end
+ok("scripted forward equal on tensors", sequal)
+
+-- script -> trace -> traced(x2) == eager(x2) on fresh inputs
+local t = jit.trace(scripted_fn, tfull({2, 2}, 1.0))
+local x2 = tfull({2, 2}, 2.5)
+local eager2 = loop_fwd(x2)
+local got2 = t(x2)
+local tequal = got2 ~= nil and got2:numel() == eager2:numel()
+if tequal then
+   for k = 1, eager2:numel() do
+      if math.abs(got2:item(k) - eager2:item(k)) > 1e-6 then
+         tequal = false
+      end
+   end
+end
+ok("script -> trace produces a correct graph", tequal,
+   "eager2[1]=" .. tostring(eager2:item(1)) .. " got2[1]="
+   .. tostring(got2 and got2:item(1)))
+
 print(("script: %d checks, %d fail"):format(npass + nfail, nfail))
 if nfail == 0 then
    print("SCRIPT_SMOKE PASS")

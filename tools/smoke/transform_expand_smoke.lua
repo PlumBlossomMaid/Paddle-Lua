@@ -111,6 +111,20 @@ local CASES = {
         end
         return acc
      end },
+   { name = "outer expand + inner break preserved",
+     body = "local acc = 0\nfor i = 1, 2 do\n  for j = 1, 5 do\n    if j > 3 then\n      break\n    end\n    acc = acc + i * j\n  end\nend\nreturn acc",
+     f = function(x)
+        local acc = 0
+        for i = 1, 2 do
+           for j = 1, 5 do
+              if j > 3 then
+                 break
+              end
+              acc = acc + i * j
+           end
+        end
+        return acc
+     end },
    { name = "constant-true if resolves (1 < 2)",
      body = "if 1 < 2 then\n  return x * 10\nend\nreturn -1",
      f = function(x)
