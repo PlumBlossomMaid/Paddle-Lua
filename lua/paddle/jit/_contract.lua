@@ -78,23 +78,37 @@ local function extract(func)
    return table.concat(lines, "\n"), linedefined, chunkname
 end
 
--- Reconstruct a loadable chunk from the extracted source, line-aligned.
-local function build_loader(text, linedefined, chunkname)
+-- Build the line-aligned, parseable chunk source for an extracted function.
+-- The wrapper's tokens sit on the same line as `linedefined` so a re-parse
+-- yields the same line numbers as the original (the same alignment the
+-- loader uses). Case A keeps the `local function NAME` statement and appends
+-- `return NAME`; Case B strips back to the `function` keyword and wraps as
+-- `return <expr>`. Returns the chunk source string, or nil if no `function`
+-- keyword is present.
+local function wrap_source(text, linedefined)
    local pad = string.rep("\n", linedefined - 1)
 
    -- Case A: `local function NAME(...)` statement form (self-referencing).
    local fname = text:match("^%s*local%s+function%s+([%w_]+)")
    if fname then
-      return load(pad .. text .. "\nreturn " .. fname, chunkname)
+      return pad .. text .. "\nreturn " .. fname
    end
 
    -- Case B: function EXPRESSION -- strip any `local x = ` / `x =` prefix back
    -- to the `function` keyword and wrap as `return <expr>`.
    local at = text:find("%f[%w_]function")
    if not at then
+      return nil
+   end
+   return pad .. "return " .. text:sub(at)
+end
+
+local function build_loader(text, linedefined, chunkname)
+   local wrapped = wrap_source(text, linedefined)
+   if not wrapped then
       return nil, "no `function` keyword found in the extracted lines"
    end
-   return load(pad .. "return " .. text:sub(at), chunkname)
+   return load(wrapped, chunkname)
 end
 
 -- Verify that the function's on-disk source still produces the same bytecode.
@@ -139,6 +153,22 @@ end
 -- Public helper for the pipeline: extract the function's source text (or nil).
 function contract.extract(func)
    return extract(func)
+end
+
+-- Public helper for the pipeline (script mode): the line-aligned, parseable
+-- chunk source for a function, so the caller can parse it into an AST and get
+-- the SAME line numbers as the original. Returns the chunk source string, or
+-- nil + reason on failure (no file source / no `function` keyword).
+function contract.wrap(func)
+   local text, linedefined = extract(func)
+   if not text then
+      return nil, linedefined
+   end
+   local wrapped = wrap_source(text, linedefined)
+   if not wrapped then
+      return nil, "no `function` keyword found in the extracted lines"
+   end
+   return wrapped
 end
 
 return contract

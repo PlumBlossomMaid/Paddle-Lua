@@ -143,7 +143,11 @@ M.trace = rule {
   end })
 end)
 
--- P18 script lands here later (D20; api/jit.md sec.2.3).
-M.to_static = nil
+-- P18 script mode: paddle.jit.script(fn) -> a function with the control flow
+-- the transform can handle compiled (constant-trip numeric for unrolled).
+-- api/jit.md sec.2.3 + plan/modules/18-script.md (the design doc's error
+-- format names the entry paddle.jit.script). to_static (Python's decorator
+-- name) is left unbound -- the Lua-side script entry is paddle.jit.script.
+M.script = require("paddle.jit.script").script
 
 return M
