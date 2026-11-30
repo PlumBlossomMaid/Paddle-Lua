@@ -180,20 +180,21 @@ paddle.jit.script: my_forward.lua:23: 不支持泛型 for
   编译期常量趟数 → 展开(`60d4227`+折叠 `6605d8f`);运行期不定 → while_loop 算子。
   与 Paddle dy2static 同构(`convert_operators.py:703-736` 的 `convert_range`:
   全 Python int → Python `range`(trace 期展开),含 Tensor → `paddle.arange`(while_loop))。
-- **(待做)operator 半边 C API 设计——已从 Paddle 源码核实(2026-12-01,`paddle/fluid/pir/dialect/operator/ir/control_flow_op.{h,cc}`)**:
-  - `WhileOp`(`pd_op.while`):`Build(builder, argument, cond, inputs, construct_body=true)`
-    (`control_flow_op.cc:403-438`)——cond+inputs 为操作数;**body Block 的 args 与循环变量
-    一一对应**(每个 input 同型加一个 Block arg + 一个 output);语义即
-    `outputs = inputs; while(cond){ cond, outputs = body(outputs) }`(头文件注释)。
-  - `IfOp`(`pd_op.if`):`Build(builder, argument, cond, output_types)`(`:38-46` 两个空
-    region)或 `Build(..., true_block, false_block)`(`:48-125`)。
-  - **块以 `pir::YieldOp` 终止**(`IfOp::VerifyRegion`,`:198-240`):true/false block 的
-    最后一个 op 必须是 YieldOp,其操作数=该算子的全部输出;WhileOp 的 body 同理
-    (yield 新 cond + 新 outputs)。
-  - **需要的 C ABI 面**(paddle_core,Group N):`pd_while_op_new(cond, inputs[])`(空 body,
-    args 自动对齐循环变量)、`pd_if_op_new(cond, out_types[])`(两个空 region)、
-    **block 构建上下文**(`pd_block_build_begin(op, region_idx)` 把现有 op 生成物的追加
-    目标切到嵌套 block,`pd_block_build_end()` 弹回)、`pd_yield(values[])`(块尾)。
-    关键改动点:现有 trace 的"当前 program"指针要可嵌套(push/pop 栈)。
-  - Lua 侧 transform 发出这些调用的编译方案:变量活跃性分析(哪些 local 是循环变量/
-    if 输出)决定 while 的 inputs 与两个块的 yield 集。
+- **(待做)operator 半边——比"C ABI"大得多,需要一个全新的「静态图构建模式」(2026-12-01 深挖 P15 trace 后修正)**:
+  - **上轮的"C ABI 设计"只是表层**(WhileOp/IfOp/YieldOp 的 block 绑定确实如上),
+    **真正的拦路石在执行模型**:P15 trace 是 **eager-record**(`trace_ctx.h`:
+    `pd_trace_builder()` 绑到 program block,`pd_op_add(a,b)` 在**真实 Tensor** 上
+    执行**并**构建 pir op)。而 while/cond 的 body 里"循环变量"是 **block arg
+    (抽象 `pir::Value`)**,不是真实 Tensor ⇒ body 里的 `pd_op_add(x, c)` 无法 eager
+    执行(x 不是真张量)⇒ **eager-record 建不出 loop body**。
+  - 所以要支持运行期控制流,需要一套**「静态图构建模式」**:让 body 内的算子从抽象
+    block-arg 直接构建 pir op(不 eager 执行),再把这套 body 作为 WhileOp/IfOp 的
+    region 挂上。这等价于造一个**小型静态图前端**,不是补 C ABI —— 正是 §4①
+    "6 周、最容易做砸、时间紧砍掉比做半个好" 的真实分量。
+  - **两种可能路线(都大)**:(a) body 抽成子函数、以循环变量为 `pd_op.data` feed 单独
+    trace 成子 program,再 wire 成 while body(需要 trace 支持子 program / block 级联);
+    (b) 直接实现 pir op 构建 DSL,Lua 侧 transform 发 Build 调用。二者都远超"加 C ABI"。
+  - **决策含义**:编译期已知控制流(展开半边)已交付且端到端验证(script→trace 出图);
+    operator 半边(运行期张量依赖 if/while)是一个独立的重大架构项目,需单独立项评估,
+    不应与展开半边混为一谈。默认建议:script 模式先以展开半边为界(已可用),operator
+    半边按 §4① 的判据另行评估投入。
