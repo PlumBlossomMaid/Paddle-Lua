@@ -173,6 +173,27 @@ paddle.jit.script: my_forward.lua:23: 不支持泛型 for
 
 ## 6. 未解问题
 
-- P-04(待人拍板):源码契约走"纯君子之约"还是"约定 + `string.dump` 验证"?
-  倾向后者,但会增加约 200 行与一些边界情况
-- 数值 `for` 是展开还是转 `while`?循环次数已知时展开更快,但会让图变大
+- ~~P-04(待人拍板):源码契约走"纯君子之约"还是"约定 + `string.dump` 验证"?~~
+  **已定(2026-11-29,`c1e5620`)**:采用 `string.dump` 验证(stripped dump 比对语义字节码),
+  `lua/paddle/jit/_contract.lua` 落地,T-M0-20 关闭。
+- ~~数值 `for` 是展开还是转 `while`?~~ **已定(2026-12-01,用户拍板"混合展开")**:
+  编译期常量趟数 → 展开(`60d4227`+折叠 `6605d8f`);运行期不定 → while_loop 算子。
+  与 Paddle dy2static 同构(`convert_operators.py:703-736` 的 `convert_range`:
+  全 Python int → Python `range`(trace 期展开),含 Tensor → `paddle.arange`(while_loop))。
+- **(待做)operator 半边 C API 设计——已从 Paddle 源码核实(2026-12-01,`paddle/fluid/pir/dialect/operator/ir/control_flow_op.{h,cc}`)**:
+  - `WhileOp`(`pd_op.while`):`Build(builder, argument, cond, inputs, construct_body=true)`
+    (`control_flow_op.cc:403-438`)——cond+inputs 为操作数;**body Block 的 args 与循环变量
+    一一对应**(每个 input 同型加一个 Block arg + 一个 output);语义即
+    `outputs = inputs; while(cond){ cond, outputs = body(outputs) }`(头文件注释)。
+  - `IfOp`(`pd_op.if`):`Build(builder, argument, cond, output_types)`(`:38-46` 两个空
+    region)或 `Build(..., true_block, false_block)`(`:48-125`)。
+  - **块以 `pir::YieldOp` 终止**(`IfOp::VerifyRegion`,`:198-240`):true/false block 的
+    最后一个 op 必须是 YieldOp,其操作数=该算子的全部输出;WhileOp 的 body 同理
+    (yield 新 cond + 新 outputs)。
+  - **需要的 C ABI 面**(paddle_core,Group N):`pd_while_op_new(cond, inputs[])`(空 body,
+    args 自动对齐循环变量)、`pd_if_op_new(cond, out_types[])`(两个空 region)、
+    **block 构建上下文**(`pd_block_build_begin(op, region_idx)` 把现有 op 生成物的追加
+    目标切到嵌套 block,`pd_block_build_end()` 弹回)、`pd_yield(values[])`(块尾)。
+    关键改动点:现有 trace 的"当前 program"指针要可嵌套(push/pop 栈)。
+  - Lua 侧 transform 发出这些调用的编译方案:变量活跃性分析(哪些 local 是循环变量/
+    if 输出)决定 while 的 inputs 与两个块的 yield 集。
