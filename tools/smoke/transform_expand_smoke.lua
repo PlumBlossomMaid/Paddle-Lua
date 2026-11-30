@@ -1,0 +1,129 @@
+-- Control-flow transform smoke for script mode (lua/paddle/jit/_transform.lua).
+-- Verifies the EXPAND half: a numeric `for` with constant bounds is unrolled,
+-- and the unrolled function is semantically identical to the original.
+-- Run from E:\code\paddle-lua via luajit.
+
+package.path = "lua/?.lua;lua/paddle/_vendor/?.lua;" .. package.path
+local parser = require "luacheck.parser"
+local decoder = require "luacheck.decoder"
+local printer = require "paddle.jit._printer"
+local transform = require "paddle.jit._transform"
+
+local npass, nfail = 0, 0
+
+local function ok(name, cond, detail)
+   if cond then
+      npass = npass + 1
+   else
+      nfail = nfail + 1
+      print("FAIL " .. name .. (detail and (": " .. tostring(detail)) or ""))
+   end
+end
+
+-- Build a callable from a body: return function(x) BODY end, transformed.
+local function build(body_src)
+   local src = "return function(x)\n" .. body_src .. "\nend"
+   local ast = parser.parse(decoder.decode(src))
+   local func_node = ast[1][1] -- Return's value = the Function node
+   local _, report = transform.transform(func_node)
+   local printed = printer.print(ast)
+   local loader = assert(load(printed, "=transformed"))
+   local f = loader()
+   return f, report, printed
+end
+
+-- (1) constant-trip numeric for expands and stays semantically equal
+local CASES = {
+   { name = "sum i=1,5",
+     body = "local acc = 0\nfor i = 1, 5 do\n  acc = acc + i * x\nend\nreturn acc",
+     f = function(x)
+        local acc = 0
+        for i = 1, 5 do
+           acc = acc + i * x
+        end
+        return acc
+     end },
+   { name = "reverse step for i=5,1,-1",
+     body = "local acc = 0\nfor i = 5, 1, -1 do\n  acc = acc + i\nend\nreturn acc",
+     f = function(x)
+        local acc = 0
+        for i = 5, 1, -1 do
+           acc = acc + i
+        end
+        return acc
+     end },
+   { name = "zero-trip for i=5,1 (no step)",
+     body = "local acc = 0\nfor i = 5, 1 do\n  acc = acc + 1\nend\nreturn acc",
+     f = function(x)
+        local acc = 0
+        for i = 5, 1 do
+           acc = acc + 1
+        end
+        return acc
+     end },
+   { name = "nested constant loops",
+     body = "local acc = 0\nfor i = 1, 3 do\n  for j = 1, 2 do\n    acc = acc + i * j\n  end\nend\nreturn acc",
+     f = function(x)
+        local acc = 0
+        for i = 1, 3 do
+           for j = 1, 2 do
+              acc = acc + i * j
+           end
+        end
+        return acc
+     end },
+   { name = "step 2 for i=1,9,2",
+     body = "local acc = 0\nfor i = 1, 9, 2 do\n  acc = acc + i\nend\nreturn acc",
+     f = function(x)
+        local acc = 0
+        for i = 1, 9, 2 do
+           acc = acc + i
+        end
+        return acc
+     end },
+}
+
+for i = 1, #CASES do
+   local c = CASES[i]
+   local f2, report = build(c.body)
+   local good = true
+   local detail
+   for _, x in ipairs({ 0, 1, 2, -3, 0.5 }) do
+      local a = c.f(x)
+      local b = f2(x)
+      if a ~= b then
+         good = false
+         detail = ("x=%s: orig=%s transformed=%s"):format(tostring(x), tostring(a), tostring(b))
+         break
+      end
+   end
+   ok(c.name .. " semantic", good, detail)
+end
+
+-- (2) report: the sum case expanded 5 trips
+local _, report = build("local acc = 0\nfor i = 1, 5 do\n  acc = acc + i * x\nend\nreturn acc")
+ok("expanded 5 trips", #report.expanded == 1 and report.expanded[1].trips == 5,
+   tostring(#report.expanded) .. " expanded, trips="
+   .. tostring(report.expanded[1] and report.expanded[1].trips))
+
+-- (3) non-constant bound is SKIPPED (reported), left as a for loop
+local _, rep2 = build("local acc = 0\nlocal n = x\nfor i = 1, n do\n  acc = acc + i\nend\nreturn acc")
+ok("non-constant bound skipped", #rep2.skipped >= 1
+   and rep2.skipped[1].why:find("non-constant", 1, true) ~= nil,
+   tostring(#rep2.skipped) .. " skipped")
+
+-- (4) body assigns the loop variable -> skipped
+local _, rep3 = build("local acc = 0\nfor i = 1, 5 do\n  i = i + 1\n  acc = acc + i\nend\nreturn acc")
+ok("body-assigns-loopvar skipped", #rep3.skipped >= 1
+   and rep3.skipped[1].why:find("assigns the loop variable", 1, true) ~= nil,
+   tostring(#rep3.skipped) .. " skipped")
+
+-- (5) expanded output has no `for` left (it is straight-line)
+local printed = select(3, build("local acc = 0\nfor i = 1, 3 do\n  acc = acc + i\nend\nreturn acc"))
+ok("no for remains after expand", not printed:find("for ", 1, true),
+   printed:gsub("\n", "\\n"))
+
+print(("transform_expand: %d checks, %d fail"):format(npass + nfail, nfail))
+if nfail == 0 then
+   print("TRANSFORM_EXPAND SMOKE PASS")
+end
