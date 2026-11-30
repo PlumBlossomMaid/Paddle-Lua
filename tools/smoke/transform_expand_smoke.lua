@@ -99,6 +99,42 @@ local CASES = {
         end
         return acc
      end },
+   { name = "constant-true if resolves (1 < 2)",
+     body = "if 1 < 2 then\n  return x * 10\nend\nreturn -1",
+     f = function(x)
+        if 1 < 2 then
+           return x * 10
+        end
+        return -1
+     end },
+   { name = "constant-false if falls to else (1 > 2)",
+     body = "if 1 > 2 then\n  return x\nelse\n  return x * 7\nend",
+     f = function(x)
+        if 1 > 2 then
+           return x
+        else
+           return x * 7
+        end
+     end },
+   { name = "constant-false if + elseif constant-true",
+     body = "if 1 > 2 then\n  return x\nelseif 3 > 2 then\n  return x + 1\nend\nreturn -1",
+     f = function(x)
+        if 1 > 2 then
+           return x
+        elseif 3 > 2 then
+           return x + 1
+        end
+        return -1
+     end },
+   { name = "dead while false eliminated",
+     body = "local acc = x\nwhile false do\n  acc = acc + 999\nend\nreturn acc",
+     f = function(x)
+        local acc = x
+        while false do
+           acc = acc + 999
+        end
+        return acc
+     end },
 }
 
 for i = 1, #CASES do
@@ -141,6 +177,11 @@ local _, rep3 = build("local acc = 0\nfor i = 1, 5 do\n  i = i + 1\n  acc = acc 
 ok("body-assigns-loopvar skipped", #rep3.skipped >= 1
    and rep3.skipped[1].why:find("assigns the loop variable", 1, true) ~= nil,
    tostring(#rep3.skipped) .. " skipped")
+
+-- (4b) constant-condition if is recorded as eliminated
+local _, relim = build("if 1 < 2 then\n  return x\nend\nreturn -1")
+ok("constant if eliminated", #relim.eliminated >= 1,
+   tostring(#relim.eliminated) .. " eliminated")
 
 -- (5) expanded output has no `for` left (it is straight-line)
 local printed = select(3, build("local acc = 0\nfor i = 1, 3 do\n  acc = acc + i\nend\nreturn acc"))

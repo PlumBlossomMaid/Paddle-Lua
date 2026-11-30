@@ -104,6 +104,74 @@ local function eval_const(node)
    return nil
 end
 
+-- Boolean constant evaluation (Lua truthiness: only nil/false are falsy).
+-- Returns true / false, or nil if the value is not statically known. Folds
+-- numeric comparisons and logic on constants, so a compile-time-known branch
+-- (if 1 < 2 then ... end) can be resolved and its dead arm dropped.
+local function eval_bool(node)
+   if type(node) ~= "table" then
+      return nil
+   end
+   local tag = node.tag
+   if tag == "Number" or tag == "String" or tag == "Table" or tag == "Function" then
+      return true -- Lua truthiness: any non-nil/false value is truthy
+   elseif tag == "Nil" or tag == "False" then
+      return false
+   elseif tag == "True" then
+      return true
+   elseif tag == "Paren" then
+      return eval_bool(node[1])
+   elseif tag == "Op" then
+      local op = node[1]
+      if op == "not" then
+         local v = eval_bool(node[2])
+         if v == nil then
+            return nil
+         end
+         return not v
+      elseif op == "and" then
+         local l = eval_bool(node[2])
+         if l == nil then
+            return nil
+         end
+         if not l then
+            return false
+         end
+         return eval_bool(node[3])
+      elseif op == "or" then
+         local l = eval_bool(node[2])
+         if l == nil then
+            return nil
+         end
+         if l then
+            return true
+         end
+         return eval_bool(node[3])
+      elseif op == "eq" or op == "ne" or op == "lt" or op == "le"
+         or op == "gt" or op == "ge" then
+         local a = eval_const(node[2])
+         local b = eval_const(node[3])
+         if a == nil or b == nil then
+            return nil
+         end
+         if op == "eq" then
+            return a == b
+         elseif op == "ne" then
+            return a ~= b
+         elseif op == "lt" then
+            return a < b
+         elseif op == "le" then
+            return a <= b
+         elseif op == "gt" then
+            return a > b
+         else
+            return a >= b
+         end
+      end
+   end
+   return nil
+end
+
 -- Replace every Id named `name` with a Number literal `value` (deep copy).
 local function substitute(node, name, value)
    if type(node) ~= "table" then
@@ -253,6 +321,64 @@ local function try_expand(node, state)
    return out
 end
 
+-- Try to simplify an `if` whose conditions are compile-time constants: return
+-- the block of the branch that is always taken (the then-block for a true
+-- cond, the elseif body for a false-then-true, the else block for an
+-- all-false), or nil if the first condition is a runtime value (leave the
+-- whole if alone -- that needs a cond operator). The alternating structure is
+-- { cond1, then1, cond2, then2, ..., [else-block] } (18-script.md sec.2 note).
+local function simplify_if(node)
+   local i = 1
+   while node[i] do
+      if node[i + 1] then
+         -- condition node[i] with body block node[i+1]
+         local c = eval_bool(node[i])
+         if c == nil then
+            return nil -- runtime condition: keep the whole if
+         elseif c then
+            return node[i + 1] -- this branch is always taken
+         end
+         i = i + 2 -- condition false: drop it and try the next arm
+      else
+         return node[i] -- a bare else block
+      end
+   end
+   -- every branch false and no else: the whole if is a no-op
+   return {}
+end
+
+-- Try to simplify a `while` with a compile-time-constant condition: a false
+-- condition means the body never runs (dead loop -> empty block); a true or
+-- runtime condition is kept as-is (a `while true` is a real infinite loop and
+-- a runtime condition needs a while_loop operator). Returns true (eliminate),
+-- false (keep), or nil (runtime condition).
+local function while_cond_is_false(node)
+   local c = eval_bool(node[1])
+   if c == nil then
+      return nil
+   end
+   return not c
+end
+
+-- Drop statements after a `return` in a straight-line block: they are
+-- unreachable. Needed after branch elimination -- resolving `if c then
+-- return x end` followed by a trailing `return -1` leaves two returns in a
+-- row, and the top-level of a Lua function body rejects a statement after a
+-- return (luajit: "'end' expected near 'return'"). Returns a (possibly
+-- shorter) block.
+local function trim_after_return(block)
+   for i = 1, #block do
+      if block[i].tag == "Return" then
+         local out = {}
+         for k = 1, i do
+            out[k] = block[k]
+         end
+         return out
+      end
+   end
+   return block
+end
+
 -- forward decl
 local transform_block
 
@@ -283,18 +409,43 @@ transform_block = function(block, state)
          end
 
       elseif tag == "If" then
-         local copy = deepcopy(node)
-         local k = 2
-         while copy[k] do
-            copy[k] = transform_block(copy[k], state)
-            k = k + 1
+         -- A compile-time-constant condition resolves the branch at compile
+         -- time: emit only the branch that is always taken (the dead arm is
+         -- dropped, and no cond operator is needed). A runtime condition keeps
+         -- the whole if (it needs a cond operator -- operator half).
+         local taken = simplify_if(node)
+         if taken then
+            state.eliminated[#state.eliminated + 1] = {
+               line = node.line,
+               what = "constant `if` condition",
+            }
+            local newb = transform_block(taken, state)
+            for k = 1, #newb do
+               out[#out + 1] = newb[k]
+            end
+         else
+            local copy = deepcopy(node)
+            local k = 2
+            while copy[k] do
+               copy[k] = transform_block(copy[k], state)
+               k = k + 1
+            end
+            out[#out + 1] = copy
          end
-         out[#out + 1] = copy
 
       elseif tag == "While" then
-         local copy = deepcopy(node)
-         copy[2] = transform_block(copy[2], state)
-         out[#out + 1] = copy
+         local dead = while_cond_is_false(node)
+         if dead == true then
+            -- constant-false condition: the body never runs -> eliminate
+            state.eliminated[#state.eliminated + 1] = {
+               line = node.line,
+               what = "constant-false `while` (dead loop)",
+            }
+         else
+            local copy = deepcopy(node)
+            copy[2] = transform_block(copy[2], state)
+            out[#out + 1] = copy
+         end
 
       elseif tag == "Do" then
          local copy = deepcopy(node)
@@ -318,14 +469,20 @@ transform_block = function(block, state)
          out[#out + 1] = node
       end
    end
-   return out
+   -- Within a straight-line block, everything after a `return` is unreachable
+   -- (and luajit rejects a statement after a top-level function return), so
+   -- trim the tail. Applies at every nesting level, which is sound: a return
+   -- exits the whole function.
+   return trim_after_return(out)
 end
 
 -- Public: transform a Function node's body in place (returns the same node,
--- with numeric-for loops whose bounds are compile-time constants unrolled).
--- Returns func_node, report where report = { expanded = {...}, skipped = {...} }.
+-- with numeric-for loops whose bounds are compile-time constants unrolled, and
+-- constant-condition if/while constructs resolved / eliminated).
+-- Returns func_node, report where report = { expanded = {...}, skipped = {...},
+-- eliminated = {...} }.
 function transform.transform(func_node)
-   local state = { expanded = {}, skipped = {} }
+   local state = { expanded = {}, skipped = {}, eliminated = {} }
    func_node[2] = transform_block(func_node[2], state)
    return func_node, state
 end
