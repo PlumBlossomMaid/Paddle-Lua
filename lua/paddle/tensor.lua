@@ -460,6 +460,39 @@ local function tensor_index(t, k)
   if type(k) == "number" then
     return index_number(t, k)
   elseif type(k) == "table" then
+    -- A table containing a STRING element is read as a concatenation of
+    -- spec pieces: numbers become their literal text, strings pass
+    -- verbatim, and the pieces joined by "," form ONE Python-style spec
+    -- (the 2026-12-01 max-freedom rule: whatever the user writes, removing
+    -- the quotes must yield a valid Python index). So a{4, "3:5,2"} and
+    -- a["4,3:5,2"] are the same slice, and a string piece holding commas
+    -- simply contributes the dims it covers. A table with NO string
+    -- element keeps the older closed-interval convenience form
+    -- (a{4} squeezes, a{4, {3,5}} is closed) -- those two forms stay
+    -- untouched.
+    local has_string = false
+    for d = 1, #k do
+      if type(k[d]) == "string" then
+        has_string = true
+        break
+      end
+    end
+    if has_string then
+      local pieces = {}
+      for d = 1, #k do
+        local e = k[d]
+        if type(e) == "number" then
+          pieces[d] = tostring(e)
+        elseif type(e) == "string" then
+          pieces[d] = e
+        else
+          error("paddle: in a mixed index table elements must be number or "
+            .. "string (a closed {lo, hi} interval cannot mix with string "
+            .. "ranges; write the equivalent half-open range, e.g. '1:4')", 2)
+        end
+      end
+      return index_string(t, table.concat(pieces, ","))
+    end
     return index_table(t, k)
   end
   -- string key: Lua methods first (may override C++), then sol2 methods,

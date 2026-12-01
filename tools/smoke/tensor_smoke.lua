@@ -81,6 +81,54 @@ local up3 = x[":3, :"]
 assert(#up3:shape() == 2 and up3:shape()[1] == 2 and up3:shape()[2] == 3,
        "x[\":3, :\"] clamps to all rows")
 
+-- --- mixed spec table (2026-12-01 max-freedom rule): a table containing a
+-- STRING element is a concatenation of spec pieces -- numbers become
+-- literal text, strings pass verbatim, joined by ",". Removing the quotes
+-- must give a valid Python index, and a{4, "3:5,2"} == a["4,3:5,2"].
+-- A table with NO string element keeps the older closed-interval form.
+local mixed1 = x[{1, "1:3"}]
+local str1 = x["1,1:3"]
+assert(#mixed1:shape() == #str1:shape()
+   and mixed1:shape()[1] == str1:shape()[1]
+   and mixed1:shape()[2] == str1:shape()[2],
+       "x[{1, '1:3'}] == x['1,1:3'] shape")
+assert(mixed1:item(1) == str1:item(1), "x[{1, '1:3'}] value")
+
+-- two string pieces concatenate in order
+local mixed2 = x[{"1:2", "1:3"}]
+assert(#mixed2:shape() == 2 and mixed2:shape()[1] == 1
+   and mixed2:shape()[2] == 2,
+       "x[{'1:2', '1:3'}] shape {1,2}")
+
+-- 3-D: the comma-holding string piece contributes the dims it covers
+-- (the user's exact example form: a{4, "3:5,2"} == a["4,3:5,2"])
+local x3 = core.pd_op_full({3, 4, 5}, 7.0, core.PD_DTYPE_FLOAT32, cpu)
+local ma = x3[{2, "2:4,3"}]
+local sa = x3["2,2:4,3"]
+assert(#ma:shape() == 3 and ma:shape()[1] == sa:shape()[1]
+   and ma:shape()[2] == sa:shape()[2] and ma:shape()[3] == sa:shape()[3],
+       "x3[{2, '2:4,3'}] == x3['2,2:4,3'] shape")
+assert(ma:shape()[1] == 1 and ma:shape()[2] == 2 and ma:shape()[3] == 1,
+       "x3 mixed bare-int keeps the dim (string-form semantics)")
+assert(ma:item(1) == sa:item(1) and ma:item(2) == sa:item(2),
+       "x3 mixed values equal")
+-- all-string-piece table with commas interleaved: same canonical spec
+local mb = x3[{"2", "2:4", "3"}]
+assert(mb:shape()[1] == ma:shape()[1] and mb:shape()[2] == ma:shape()[2]
+   and mb:shape()[3] == ma:shape()[3],
+       "x3[{'2','2:4','3'}] == x3['2,2:4,3']")
+
+-- a closed {lo,hi} interval CANNOT mix with string pieces (rejected with a
+-- hint: its closed semantics has no sound dimension-agnostic text form for
+-- negative bounds)
+local okm, em = pcall(function() return x[{ {1, 2}, "1:3" }] end)
+assert(not okm and tostring(em):find("mixed index table", 1, true),
+       "closed interval + string rejected with hint")
+
+-- a pure number table is untouched by the new path (still squeezes)
+local pnum = x[{1, 2}]
+assert(#pnum:shape() == 0, "x[{1,2}] pure-number table still 0-d")
+
 -- --- arithmetic operators
 local sum = x + x
 assert(sum:numel() == 6 and sum[1]:item(1) == 4.0, "x+x element 4.0")
