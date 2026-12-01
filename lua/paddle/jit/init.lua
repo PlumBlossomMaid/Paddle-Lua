@@ -143,11 +143,10 @@ M.trace = rule {
   end })
 end)
 
--- P18 script mode: paddle.jit.script(fn) -> a function with the control flow
+-- P18 script mode: paddle.jit.to_static(fn) -> a function with the control flow
 -- the transform can handle compiled (constant-trip numeric for unrolled).
--- api/jit.md sec.2.3 + plan/modules/18-script.md (the design doc's error
--- format names the entry paddle.jit.script). to_static (Python's decorator
--- name) is left unbound -- the Lua-side script entry is paddle.jit.script.
-M.script = require("paddle.jit.script").script
+-- Named to_static after Paddle's own API (python/paddle/jit/api.py:188-217)
+-- per C12 -- PyTorch's script() name is deliberately NOT used.
+M.to_static = require("paddle.jit.to_static").to_static
 
 return M

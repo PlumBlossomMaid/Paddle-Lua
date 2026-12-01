@@ -200,13 +200,13 @@ printer 是简单的部分(遍历 + 拼字符串)。**用现成的难的,自己�
 ## 6. 建议写进文档的用户契约原文
 
 ```
-paddle.jit.script(fn) 需要读取 fn 的 Lua 源码。使用它意味着你同意:
+paddle.jit.to_static(fn) 需要读取 fn 的 Lua 源码。使用它意味着你同意:
 
   1. fn 所在的 .lua 文件在调用时可被 io.open 读取
   2. 该文件未被加密、未被剥离调试信息(luac -s / luajit -b -s)
   3. 该文件自加载后未被修改
 
-不满足时,paddle.jit.script 会报错并指明原因,不会静默产出错误的图。
+不满足时,paddle.jit.to_static 会报错并指明原因,不会静默产出错误的图。
 
 如果你的项目必须加密分发,请使用 paddle.jit.trace(fn, example_inputs)。
 它不读取源码,代价是控制流按追踪时的实际路径固定。

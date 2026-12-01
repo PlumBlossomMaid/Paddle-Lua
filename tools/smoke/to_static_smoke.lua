@@ -1,4 +1,4 @@
--- paddle.jit.script smoke (P18 script mode entry, plan/modules/18-script.md).
+-- paddle.jit.to_static smoke (P18 script mode entry, plan/modules/18-script.md).
 -- Verifies the full pipeline wired together: source contract -> parse ->
 -- subset check -> transform (expand constant loops) -> printer -> load.
 -- Run from repo root, x64 env (same PATH as the other smokes).
@@ -29,7 +29,7 @@ local function const_loop(x)
 end
 
 -- (1) script(const_loop) returns a function equal to the original.
-local f = jit.script(const_loop)
+local f = jit.to_static(const_loop)
 ok("returns a function", type(f) == "function", type(f))
 local good = true
 for _, x in ipairs({ 0, 1, 3, -2, 0.5 }) do
@@ -43,7 +43,7 @@ ok("constant-loop script is semantically equal", good)
 local function plain(x)
    return x * 3 + 1
 end
-local f2 = jit.script(plain)
+local f2 = jit.to_static(plain)
 ok("loop-free script equal", f2(4) == plain(4) and f2(-1) == plain(-1))
 
 -- (3) runtime-dependent control flow PASSES THROUGH (script doesn't reject it;
@@ -56,11 +56,11 @@ local function dyn_branch(x)
    end
    return -1
 end
-local f3 = jit.script(dyn_branch)
+local f3 = jit.to_static(dyn_branch)
 ok("dyn if passthrough equal", f3(5) == 1 and f3(-5) == -1, tostring(f3(5)))
 
 -- (4) out-of-subset construct -> error with the design-doc format
---     paddle.jit.script: <file>:<line>: <message>
+--     paddle.jit.to_static: <file>:<line>: <message>
 local function bad_generic_for(x)
    local acc = 0
    for k, v in pairs(x) do
@@ -68,9 +68,9 @@ local function bad_generic_for(x)
    end
    return acc
 end
-local okerr, emsg = pcall(jit.script, bad_generic_for)
+local okerr, emsg = pcall(jit.to_static, bad_generic_for)
 ok("generic-for rejected", not okerr, tostring(emsg))
-ok("error names paddle.jit.script", okerr or tostring(emsg):find("paddle.jit.script", 1, true) ~= nil,
+ok("error names paddle.jit.to_static", okerr or tostring(emsg):find("paddle.jit.to_static", 1, true) ~= nil,
    tostring(emsg))
 ok("error has a line number", okerr or tostring(emsg):find(":%d+:") ~= nil, tostring(emsg))
 ok("error mentions 泛型 for", okerr or tostring(emsg):find("泛型 for", 1, true) ~= nil,
@@ -84,7 +84,7 @@ local function bad_goto(x)
    ::done::
    return x
 end
-local okg, gmsg = pcall(jit.script, bad_goto)
+local okg, gmsg = pcall(jit.to_static, bad_goto)
 ok("goto rejected", not okg and tostring(gmsg):find("goto", 1, true) ~= nil,
    tostring(gmsg))
 
@@ -109,7 +109,7 @@ end
 
 -- scripted(fn) must equal fn on Tensors (compare via item(); __eq is
 -- deliberately not bound -- tensor.lua:597-599).
-local scripted_fn = jit.script(loop_fwd)
+local scripted_fn = jit.to_static(loop_fwd)
 local sequal = true
 for i = 1, 4 do
    local a, b = scripted_fn(tfull({2, 2}, 1.0 * i)), loop_fwd(tfull({2, 2}, 1.0 * i))
@@ -138,7 +138,7 @@ ok("script -> trace produces a correct graph", tequal,
    "eager2[1]=" .. tostring(eager2:item(1)) .. " got2[1]="
    .. tostring(got2 and got2:item(1)))
 
-print(("script: %d checks, %d fail"):format(npass + nfail, nfail))
+print(("to_static: %d checks, %d fail"):format(npass + nfail, nfail))
 if nfail == 0 then
-   print("SCRIPT_SMOKE PASS")
+   print("TO_STATIC_SMOKE PASS")
 end

@@ -48,7 +48,7 @@ local function err(node, kind, what)
    return {
       line = node.line,
       kind = kind,
-      msg = ("paddle.jit.script: 不支持%s"):format(what),
+      msg = ("paddle.jit.to_static: 不支持%s"):format(what),
       hint = HINTS[kind] or "",
    }
 end
@@ -324,7 +324,7 @@ walk_block = function(block, scope, state)
          state.errors[#state.errors + 1] = {
             line = node.line,
             kind = "Unknown",
-            msg = ("paddle.jit.script: 未知的语句类型 '%s'"):format(tostring(tag)),
+            msg = ("paddle.jit.to_static: 未知的语句类型 '%s'"):format(tostring(tag)),
             hint = "这是 script 模式子集检查器的覆盖缺口，请反馈",
          }
       end

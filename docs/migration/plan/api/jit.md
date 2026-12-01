@@ -2,16 +2,18 @@
 
 | | |
 |---|---|
-| 阶段 | **P8 `load`**(Python 训练 / Lua 推理互通)/ **P15 `trace`**(动转静 trace 模式,D20)/ **P18 `script`**(script 模式,延后) |
+| 阶段 | **P8 `load`**(Python 训练 / Lua 推理互通)/ **P15 `trace`**(动转静 trace 模式,D20)/ **P18 `to_static`**(script 模式;已交付"编译期已知控制流"展开半边) |
 | 依赖模块 | `paddle`、`paddle.Tensor`、`paddle.static`(InterpreterCore,D16) |
-| 稳定性 | **稳定**(`load`——T-M0-17 已验证 C++ 侧)/ 实验(trace)/ 延后(script) |
-| 实现文档 | `plan/modules/08-jit.md`(待写)、`research/to-static.md`(动转静) |
+| 稳定性 | **稳定**(`load`——T-M0-17 已验证 C++ 侧)/ 实验(trace)/ 实验(to_static:常量趟数 for 展开 + 常量条件消除;运行期不定 if/while 未支持) |
+| 实现文档 | `plan/modules/08-jit.md`(待写)、`plan/modules/18-script.md`(script 模式)、`research/to-static.md`(动转静) |
 | 上游来源 | `python/paddle/jit/__init__.py`(导出);`api.py:188-217`(to_static @overload)、`:889`(save)、`:1462`(load);`layer.py:20`(Layer);`translated_layer.py`(TranslatedLayer) |
 | M0 实证 | **T-M0-17**(`tools/smoke/smoke_jit_load.cc`):`jit::Load` 在 `WITH_PYTHON=OFF` 下可链接可加载(`fluid/jit/serializer.h:78`),`.pdmodel/.pdiparams/.meta` 全读入 |
 
 > 📌 本模块是 **P8「Python 训练 + Lua 推理」互通的桥头堡**(research/reuse.md §3,
 > D18:`jit::Layer` 是 M1 可选项)。**`load` 的 C++ 侧已由 T-M0-17 验证**;
-> `trace` 是 M3(M4 之前仅 trace,script 延后,D20)。
+> `trace`(P15,显式录制)与 `to_static`(P18,AST 变换)均已落地。
+> **命名(C12)**:Paddle 只有一个动转静入口 `to_static`(`api.py:188-217`),
+> **没有 `script`** —— 那是 PyTorch 的名字,用户可见 API 不用它。
 
 ---
 
@@ -68,15 +70,30 @@ local out = layer(x)
 - ⚠️ **Q-24**:forward 撞上游 fc+oneDNN bug(`onednn_context.cc:347`)——非无 Python 特有,
   P8 落地时用不含 fc 的新导出产物验证
 
-### 2.3 `paddle.jit.to_static`(P15,trace 模式)
+### 2.3 `paddle.jit.to_static`(P18,script 模式)+ `paddle.jit.trace`(P15,录制)
+
+**命名(C12)**:Paddle 唯一的动转静入口叫 `to_static`,**没有 `script`**
+(`script` 是 PyTorch 的名字)。Lua 侧分两个互补的入口:
 
 ```lua
-paddle.jit.to_static(fn)   -- 装饰器:fn 的调用被 trace 成静态程序
+-- P18 script 模式:AST 变换,编译"编译期已知控制流"
+local f = paddle.jit.to_static(fn)   -- 返回语义等价、常量趟数 for 已展开的函数
+
+-- P15 显式录制:跑一遍 fn、记录算子序列成 pir::Program,可 replay
+local traced = paddle.jit.trace(fn, example_inputs)
+local y = traced(x2)
 ```
 
-**Lua 侧形态待定**:trace 是「执行 Python/Lua 函数并记录算子序列」——
-Lua 侧等价物是把 Lua 写的 forward 跑一遍、记录 `_ops` 调用序列生成程序。
-⚠️ **D20:trace 先于 script**(零 AST);SOT/静态图编译/script 推迟到生态有需求。
+| 入口 | 阶段 | 做什么 |
+|---|---|---|
+| `paddle.jit.to_static(fn)` | P18 | luacheck 解析 → 子集检查 → 控制流变换(常量趟数 `for` 展开、边界常量折叠、常量条件 `if`/`while` 消除)→ printer → load,返回**语义等价**的函数 |
+| `paddle.jit.trace(fn, example_inputs)` | P15 | 显式跑一遍 `fn` **eager-record** 成 pir::Program,返回 replay 的 callable(+`save()` 出 PIR 推理产物) |
+
+`to_static` 的**边界**(§4① 判据):只编译"编译期已知控制流";运行期张量依赖的
+`if` / `while` / 变量趟数 `for` 目前**透传**(不展开、不报错,但它们不会进图),
+需要一套"静态图构建模式"才能编译 —— 独立的重大架构项目(见 `18-script.md` §6)。
+
+典型用法 = `to_static` 先展开常量循环,再 `trace` 录制:`trace(to_static(fwd), x)`。
 
 ---
 
@@ -95,7 +112,7 @@ load 返回的 `TranslatedLayer` 的输入输出按各自算子的语义(见 `to
 | 1 | `paddle.jit.load(path)` | **`paddle.jit.load{ path }`** | 一张参数表 |
 | 2 | `save` 是 Python 端工具 | **Lua 不实现 save**(消费产物) | 「Python 训练 / Lua 推理」分工(D18) |
 | 3 | `TranslatedLayer` 是类 | load 返回 TranslatedLayer 实例 | 同形态,方法调用 |
-| 4 | `to_static` 装饰器语法 | **Lua 侧 trace 形态 P15 再定** | D20:trace 先于 script |
+| 4 | `to_static` 装饰器语法 | **Lua 侧 `paddle.jit.to_static(fn)` 返回变换后函数**(常量循环展开) | C12:Paddle 名 `to_static`,不用 PyTorch 的 `script` |
 | 5 | `enable_to_static` 全局开关 | 延后 | 默认开/关 P15 定 |
 
 ---
@@ -144,8 +161,8 @@ local out = layer(input_tensor)                          -- 推理
 
 | 项 | 状态 |
 |---|---|
-| `trace`(动转静) | **P15**(D20:trace 先于 script;零 AST,记录算子序列) |
-| `script` 模式 | **P18 或延后**(D20:SOT/静态图编译/script 推迟到生态有需求) |
+| `trace`(动转静) | **P15 已交付**(eager-record 成 pir::Program,可 replay + `save()`) |
+| `to_static`(script 模式) | **P18 已交付展开半边**(常量趟数 for 展开 + 常量条件 `if`/`while` 消除);运行期不定控制流需"静态图构建模式",独立评估 |
 | `enable_to_static` / `not_to_static` / `set_code_level` | P15 |
 | `save`(Lua 侧导出) | **不实现**(Python 端工具;Lua 导出走 SaveTensor) |
 | 多输出 TranslatedLayer | P8 实测后定(§6 ③) |

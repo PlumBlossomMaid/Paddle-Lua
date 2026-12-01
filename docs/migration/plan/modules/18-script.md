@@ -20,6 +20,11 @@ Paddle 的控制流算子,生成不依赖运行时分支的静态图。
 script 把控制流真正编进图里。PyTorch 的 `torch.jit.trace` 与 `torch.jit.script`
 是同一组关系。
 
+> **命名(C12,2026-12-01 用户指正)**:Lua 侧的用户可见入口叫
+> **`paddle.jit.to_static`**(Paddle 自己的名,`python/paddle/jit/api.py:188-217`),
+> **不叫 `script`** —— `script` 是 PyTorch 的名字,用户可见 API 不用它。
+> 本文档内"script 模式"仅作设计概念沿用。
+
 ---
 
 ## 2. 有什么可以用
@@ -117,8 +122,8 @@ M0 第 20 项验证这条路可行(可跳过项,不阻塞 M0)。
 **子集外的写法必须报错并给出行号与建议**,例如:
 
 ```
-paddle.jit.script: my_forward.lua:23: 不支持泛型 for
-  提示:改用数值 for,或把这段逻辑移到 script 函数外
+paddle.jit.to_static: my_forward.lua:23: 不支持泛型 for
+  提示:改用数值 for,或把这段逻辑移到 to_static 函数外
 ```
 
 ### 3.2 流水线

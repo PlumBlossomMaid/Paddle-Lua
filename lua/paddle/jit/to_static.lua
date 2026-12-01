@@ -1,10 +1,10 @@
--- paddle.jit.script (P18 script mode) -- the user-facing entry point that
+-- paddle.jit.to_static (P18 script mode) -- the user-facing entry point that
 -- wires the five pipeline stages together (plan/modules/18-script.md sec.3.2):
 --
 --   source contract -> parse -> subset check -> control-flow transform
---                   -> printer -> load -> the scripted function
+--                   -> printer -> load -> the transformed function
 --
--- paddle.jit.script(fn) returns a NEW function that is semantically identical
+-- paddle.jit.to_static(fn) returns a NEW function that is semantically identical
 -- to fn but with the control flow the transform can handle compiled: a numeric
 -- `for` with compile-time-constant bounds is unrolled (see _transform.lua for
 -- why that needs no control-flow operators -- P15's trace records the
@@ -13,8 +13,8 @@
 -- operators not yet exposed in paddle-lua) pass through unchanged.
 --
 -- Errors carry a line number and an actionable hint, in the format
---   paddle.jit.script: <file>:<line>: <message>
--- (design doc sec.4 example: "paddle.jit.script: my_forward.lua:23: 不支持泛
+--   paddle.jit.to_static: <file>:<line>: <message>
+-- (design doc sec.4 example: "paddle.jit.to_static: my_forward.lua:23: 不支持泛
 -- 型 for"), because a user's forward function has a ~95% chance of grazing the
 -- subset boundary and an opaque "unsupported node type 17" would make the
 -- feature unusable.
@@ -34,8 +34,8 @@ local function ensure_vendor_path()
    local info = debug.getinfo(2, "S")
    local src = info and info.source or ""
    src = src:sub(1, 1) == "@" and src:sub(2) or src
-   -- This file is <...>/paddle/jit/script.lua -> vendor is <...>/paddle/_vendor
-   local dir = src:match("^(.*)[/\\]jit[/\\]script%.lua$")
+   -- This file is <...>/paddle/jit/to_static.lua -> vendor is <...>/paddle/_vendor
+   local dir = src:match("^(.*)[/\\]jit[/\\]to_static%.lua$")
    if dir then
       package.path = dir .. "/_vendor/?.lua;" .. package.path
    end
@@ -66,11 +66,11 @@ local function parse_source(wrapped, chunkname)
       return result
    end
    if type(result) == "table" then
-      error(("paddle.jit.script: %s:%s: %s"):format(
+      error(("paddle.jit.to_static: %s:%s: %s"):format(
          source_basename(chunkname), tostring(result.line),
          tostring(result.msg)), 0)
    end
-   error("paddle.jit.script: " .. tostring(result), 0)
+   error("paddle.jit.to_static: " .. tostring(result), 0)
 end
 
 -- Pull the scripted Function node out of the parsed wrapped chunk. The wrapper
@@ -87,13 +87,13 @@ local function find_function_node(ast)
    return nil
 end
 
--- paddle.jit.script(fn) -> scripted function (semantically equal to fn).
+-- paddle.jit.to_static(fn) -> to_static'd function (semantically equal to fn).
 -- Returns the new function. The second return value is the transform report
 -- ({ expanded = {...}, skipped = {...} }) for callers that want to inspect
 -- what was compiled.
-function M.script(fn)
+function M.to_static(fn)
    if type(fn) ~= "function" then
-      error("paddle.jit.script: expected a function", 2)
+      error("paddle.jit.to_static: expected a function", 2)
    end
 
    -- (1) source contract: the function must have file source that still
@@ -101,28 +101,28 @@ function M.script(fn)
    -- string.dump compare).
    local okc, why = contract.verify(fn)
    if not okc then
-      error("paddle.jit.script: " .. tostring(why), 2)
+      error("paddle.jit.to_static: " .. tostring(why), 2)
    end
 
    -- (2) parse the (line-aligned) source into an AST.
    local chunkname = debug.getinfo(fn, "S").source
    local wrapped = contract.wrap(fn)
    if not wrapped then
-      error("paddle.jit.script: could not reconstruct the source of fn", 2)
+      error("paddle.jit.to_static: could not reconstruct the source of fn", 2)
    end
    local ast = parse_source(wrapped, chunkname)
 
    -- (3) the scripted function node.
    local fnode = find_function_node(ast)
    if not fnode or fnode.tag ~= "Function" then
-      error("paddle.jit.script: could not locate the function body", 0)
+      error("paddle.jit.to_static: could not locate the function body", 0)
    end
 
    -- (4) subset check -- reject out-of-subset constructs with a line + hint.
    local oksub, errs = subset.check(fnode)
    if not oksub then
       local e = errs[1]
-      error(("paddle.jit.script: %s:%s: %s"):format(
+      error(("paddle.jit.to_static: %s:%s: %s"):format(
          source_basename(chunkname), tostring(e.line), tostring(e.msg)), 0)
    end
 
@@ -135,12 +135,12 @@ function M.script(fn)
    -- (7) load and call to obtain the scripted function.
    local loader, lerr = load(src2, chunkname)
    if not loader then
-      error("paddle.jit.script: re-load of the compiled source failed: "
+      error("paddle.jit.to_static: re-load of the compiled source failed: "
          .. tostring(lerr), 0)
    end
    local okr, result = pcall(loader)
    if not okr or type(result) ~= "function" then
-      error("paddle.jit.script: re-load did not yield a function: "
+      error("paddle.jit.to_static: re-load did not yield a function: "
          .. tostring(result), 0)
    end
    return result, report
