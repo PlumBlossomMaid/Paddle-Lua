@@ -499,9 +499,30 @@ transform_block = function(block, state)
          end
 
       elseif tag == "Repeat" then
-         local copy = deepcopy(node)
-         copy[1] = transform_block(copy[1], state)
-         out[#out + 1] = copy
+         -- `repeat body until cond` is a POST-test loop: the body always runs
+         -- once, THEN cond is tested. A constant-true cond therefore means
+         -- the body runs exactly once -> fold to the body -- unless the body
+         -- has a `break` of its own (folding would strip its loop, so the
+         -- break would escape the WRONG enclosing loop or error). A
+         -- constant-false cond is a real infinite loop and a runtime cond
+         -- needs a while_loop operator: both are kept, with the body still
+         -- recursed into so nested constant loops inside expand.
+         local c = eval_bool(node[2])
+         local body = node[1]
+         if c == true and not has_own_break(body) then
+            state.eliminated[#state.eliminated + 1] = {
+               line = node.line,
+               what = "constant-true `repeat` (runs once)",
+            }
+            local newb = transform_block(body, state)
+            for k = 1, #newb do
+               out[#out + 1] = newb[k]
+            end
+         else
+            local copy = deepcopy(node)
+            copy[1] = transform_block(copy[1], state)
+            out[#out + 1] = copy
+         end
 
       elseif tag == "Function" then
          local copy = deepcopy(node)

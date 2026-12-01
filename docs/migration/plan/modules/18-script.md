@@ -110,6 +110,7 @@ M0 第 20 项验证这条路可行(可跳过项,不阻塞 M0)。
 | `local` 声明与赋值 | ✅ | |
 | `if / elseif / else` | ✅ | -> `cond` 算子 |
 | `while` | ✅ | -> `while_loop` 算子 |
+| `repeat ... until` | ✅ | 后测试循环;`until` 常量真 → 体执行一次折叠(含归属 break 时保留);常量假/运行期 → 保留 |
 | 数值 `for` | ✅ | 展开或转 `while` |
 | 函数调用(算子、其它 scripted 函数) | ✅ | |
 | 泛型 `for`(`pairs` / `ipairs`) | ❌ | 迭代次数不确定 |
@@ -183,6 +184,10 @@ paddle.jit.to_static: my_forward.lua:23: 不支持泛型 for
   `lua/paddle/jit/_contract.lua` 落地,T-M0-20 关闭。
 - ~~数值 `for` 是展开还是转 `while`?~~ **已定(2026-12-01,用户拍板"混合展开")**:
   编译期常量趟数 → 展开(`60d4227`+折叠 `6605d8f`);运行期不定 → while_loop 算子。
+- ~~`repeat ... until` 怎么处理?~~ **已定(2026-12-01)**:`until` 常量真 → 折叠成体
+  执行一次(含归属 `break` 时保留,防裸 break 跳错循环);常量假 = 真无限循环保留;
+  运行期条件 → 保留(需 while_loop)。与常量条件 `if`/`while` 消除同属"编译期已知控制流"
+  (`_transform.lua` Repeat 分支,transform smoke 29 断言)。
   与 Paddle dy2static 同构(`convert_operators.py:703-736` 的 `convert_range`:
   全 Python int → Python `range`(trace 期展开),含 Tensor → `paddle.arange`(while_loop))。
 - **(待做)operator 半边——比"C ABI"大得多,需要一个全新的「静态图构建模式」(2026-12-01 深挖 P15 trace 后修正)**:

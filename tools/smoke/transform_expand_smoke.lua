@@ -161,6 +161,56 @@ local CASES = {
         end
         return acc
      end },
+   { name = "repeat until true runs once",
+     body = "local acc = 0\nrepeat\n  acc = acc + 1\nuntil true\nreturn acc",
+     f = function(x)
+        local acc = 0
+        repeat
+           acc = acc + 1
+        until true
+        return acc
+     end },
+   { name = "repeat until constant-true expr (1 == 1)",
+     body = "local acc = 0\nrepeat\n  acc = acc + x\nuntil 1 == 1\nreturn acc",
+     f = function(x)
+        local acc = 0
+        repeat
+           acc = acc + x
+        until 1 == 1
+        return acc
+     end },
+   { name = "repeat until runtime cond kept",
+     body = "local acc = 0\nrepeat\n  acc = acc + 1\nuntil acc >= 3\nreturn acc",
+     f = function(x)
+        local acc = 0
+        repeat
+           acc = acc + 1
+        until acc >= 3
+        return acc
+     end },
+   { name = "repeat until true with own break kept",
+     body = "local acc = 0\nrepeat\n  acc = acc + 1\n  if acc >= 2 then\n    break\n  end\nuntil true\nreturn acc",
+     f = function(x)
+        local acc = 0
+        repeat
+           acc = acc + 1
+           if acc >= 2 then
+              break
+           end
+        until true
+        return acc
+     end },
+   { name = "repeat until true folds body with nested constant for",
+     body = "local acc = 0\nrepeat\n  for i = 1, 3 do\n    acc = acc + i\n  end\nuntil true\nreturn acc",
+     f = function(x)
+        local acc = 0
+        repeat
+           for i = 1, 3 do
+              acc = acc + i
+           end
+        until true
+        return acc
+     end },
 }
 
 for i = 1, #CASES do
@@ -214,6 +264,26 @@ local _, rbrk = build("local acc = 0\nfor i = 1, 5 do\n  if i > 2 then\n    brea
 ok("break in body skipped", #rbrk.expanded == 0 and #rbrk.skipped >= 1
    and rbrk.skipped[1].why:find("break", 1, true) ~= nil,
    tostring(#rbrk.expanded) .. " expanded, " .. tostring(#rbrk.skipped) .. " skipped")
+
+-- (4d) constant-true repeat is eliminated and leaves no `repeat` behind
+local _, rrep, prep = build("local acc = 0\nrepeat\n  acc = acc + 1\nuntil true\nreturn acc")
+ok("constant-true repeat eliminated", #rrep.eliminated >= 1
+   and rrep.eliminated[1].what:find("repeat", 1, true) ~= nil,
+   tostring(#rrep.eliminated) .. " eliminated")
+ok("no repeat remains after fold", not prep:find("repeat", 1, true),
+   prep:gsub("\n", "\\n"))
+
+-- (4e) constant-false repeat (a REAL infinite loop) is kept, not folded
+local _, rrep2, prep2 = build("local acc = 0\nrepeat\n  acc = acc + 1\nuntil 1 > 2\nreturn acc")
+ok("constant-false repeat kept", #rrep2.eliminated == 0
+   and prep2:find("repeat", 1, true) ~= nil,
+   tostring(#rrep2.eliminated) .. " eliminated")
+
+-- (4f) runtime-cond repeat is kept (it needs a while_loop operator)
+local _, rrep3, prep3 = build("local acc = 0\nrepeat\n  acc = acc + 1\nuntil acc >= 3\nreturn acc")
+ok("runtime-cond repeat kept", #rrep3.eliminated == 0
+   and prep3:find("repeat", 1, true) ~= nil,
+   tostring(#rrep3.eliminated) .. " eliminated")
 
 -- (5) expanded output has no `for` left (it is straight-line)
 local printed = select(3, build("local acc = 0\nfor i = 1, 3 do\n  acc = acc + i\nend\nreturn acc"))
