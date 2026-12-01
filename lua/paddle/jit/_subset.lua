@@ -48,7 +48,10 @@ local function err(node, kind, what)
    return {
       line = node.line,
       kind = kind,
-      msg = ("paddle.jit.to_static: 不支持%s"):format(what),
+      -- No "paddle.jit.to_static:" prefix here: the caller (to_static.lua)
+      -- prepends "paddle.jit.to_static: <file>:<line>:" and appends the hint,
+      -- so keeping a prefix here would double it.
+      msg = ("不支持%s"):format(what),
       hint = HINTS[kind] or "",
    }
 end
@@ -324,7 +327,7 @@ walk_block = function(block, scope, state)
          state.errors[#state.errors + 1] = {
             line = node.line,
             kind = "Unknown",
-            msg = ("paddle.jit.to_static: 未知的语句类型 '%s'"):format(tostring(tag)),
+            msg = ("未知的语句类型 '%s'"):format(tostring(tag)),
             hint = "这是 script 模式子集检查器的覆盖缺口，请反馈",
          }
       end

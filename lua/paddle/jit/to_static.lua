@@ -122,8 +122,15 @@ function M.to_static(fn)
    local oksub, errs = subset.check(fnode)
    if not oksub then
       local e = errs[1]
-      error(("paddle.jit.to_static: %s:%s: %s"):format(
-         source_basename(chunkname), tostring(e.line), tostring(e.msg)), 0)
+      -- Design-doc sec.3.1 format: the message, then the hint on its own
+      -- "提示:" line (the hint is the actionable part; dropping it was the
+      -- sec.4(2) error-quality gap).
+      local msg = ("paddle.jit.to_static: %s:%s: %s"):format(
+         source_basename(chunkname), tostring(e.line), tostring(e.msg))
+      if e.hint and e.hint ~= "" then
+         msg = msg .. "\n  提示:" .. e.hint
+      end
+      error(msg, 0)
    end
 
    -- (5) control-flow transform (expand constant-trip numeric for loops).
