@@ -211,6 +211,114 @@ local CASES = {
         until true
         return acc
      end },
+   -- ---- systematic semantic-equivalence matrix (loop task #2): nested
+   -- constant for/if/repeat combinations, every kind against every other
+   -- kind, all compared on {0, 1, 2, -3, 0.5} like the cases above.
+   { name = "matrix: for + constant-if inside",
+     body = "local acc = 0\nfor i = 1, 4 do\n  if 1 < 2 then\n    acc = acc + i\n  end\nend\nreturn acc",
+     f = function(x)
+        local acc = 0
+        for i = 1, 4 do
+           if 1 < 2 then
+              acc = acc + i
+           end
+        end
+        return acc
+     end },
+   { name = "matrix: constant-if guarding a for",
+     body = "local acc = 0\nif 2 > 1 then\n  for i = 1, 3 do\n    acc = acc + i\n  end\nend\nreturn acc",
+     f = function(x)
+        local acc = 0
+        if 2 > 1 then
+           for i = 1, 3 do
+              acc = acc + i
+           end
+        end
+        return acc
+     end },
+   { name = "matrix: dead constant-if branch dropped",
+     body = "local acc = 0\nif 1 > 2 then\n  for i = 1, 3 do\n    acc = acc + 999\n  end\nend\nreturn acc",
+     f = function(x)
+        local acc = 0
+        if 1 > 2 then
+           for i = 1, 3 do
+              acc = acc + 999
+           end
+        end
+        return acc
+     end },
+   { name = "matrix: three-level nested for",
+     body = "local acc = 0\nfor i = 1, 2 do\n  for j = 1, 2 do\n    for k = 1, 2 do\n      acc = acc + 1\n    end\n  end\nend\nreturn acc",
+     f = function(x)
+        local acc = 0
+        for i = 1, 2 do
+           for j = 1, 2 do
+              for k = 1, 2 do
+                 acc = acc + 1
+              end
+           end
+        end
+        return acc
+     end },
+   { name = "matrix: repeat inside for",
+     body = "local acc = 0\nfor i = 1, 3 do\n  repeat\n    acc = acc + i\n  until true\nend\nreturn acc",
+     f = function(x)
+        local acc = 0
+        for i = 1, 3 do
+           repeat
+              acc = acc + i
+           until true
+        end
+        return acc
+     end },
+   { name = "matrix: while-false containing for (dead)",
+     body = "local acc = 0\nwhile false do\n  for i = 1, 3 do\n    acc = acc + 1\n  end\nend\nreturn acc",
+     f = function(x)
+        local acc = 0
+        while false do
+           for i = 1, 3 do
+              acc = acc + 1
+           end
+        end
+        return acc
+     end },
+   { name = "matrix: constant elseif chain",
+     body = "local acc = 0\nif 1 > 2 then\n  acc = acc + 1\nelseif 2 > 1 then\n  acc = acc + 2\nelse\n  acc = acc + 3\nend\nreturn acc",
+     f = function(x)
+        local acc = 0
+        if 1 > 2 then
+           acc = acc + 1
+        elseif 2 > 1 then
+           acc = acc + 2
+        else
+           acc = acc + 3
+        end
+        return acc
+     end },
+   { name = "matrix: not/and/or constant conds",
+     body = "local acc = 0\nif not (1 > 2) then\n  acc = acc + 5\nend\nif 1 < 2 and 2 < 3 then\n  acc = acc + 7\nend\nif false or (3 > 2) then\n  acc = acc + 11\nend\nreturn acc",
+     f = function(x)
+        local acc = 0
+        if not (1 > 2) then
+           acc = acc + 5
+        end
+        if 1 < 2 and 2 < 3 then
+           acc = acc + 7
+        end
+        if false or (3 > 2) then
+           acc = acc + 11
+        end
+        return acc
+     end },
+   { name = "matrix: folded bounds + step (2-1, 2*3, 4/2)",
+     body = "local acc = 0\nfor i = 2 - 1, 2 * 3, 4 / 2 do\n  acc = acc + i\nend\nreturn acc",
+     f = function(x)
+        local acc = 0
+        for i = 2 - 1, 2 * 3, 4 / 2 do
+           acc = acc + i
+        end
+        return acc
+     end },
 }
 
 for i = 1, #CASES do

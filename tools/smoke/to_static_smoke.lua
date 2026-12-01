@@ -138,6 +138,104 @@ ok("script -> trace produces a correct graph", tequal,
    "eager2[1]=" .. tostring(eager2:item(1)) .. " got2[1]="
    .. tostring(got2 and got2:item(1)))
 
+-- (7) systematic semantic matrix on Tensors (loop task #2): nested constant
+-- for / if / repeat combinations, each to_static'd and compared element-wise
+-- against the eager original on FRESH tensors. Each case also asserts the
+-- transform actually COMPILED something (report non-empty) -- a silent
+-- passthrough must not pass. The eager fns are defined in THIS file so the
+-- source contract (file-based, contract.verify) can read them.
+local function m_for_if(x)
+   local acc = x
+   for i = 1, 3 do
+      if 1 < 2 then
+         acc = acc + i
+      end
+   end
+   return acc
+end
+local function m_if_guard_for(x)
+   local acc = x
+   if 2 > 1 then
+      for i = 1, 2 do
+         acc = acc * 2
+      end
+   end
+   return acc
+end
+local function m_repeat_in_for(x)
+   local acc = x
+   for i = 1, 3 do
+      repeat
+         acc = acc + i
+      until true
+   end
+   return acc
+end
+local function m_dead_while_const_if(x)
+   local acc = x
+   while false do
+      acc = acc + 999
+   end
+   if 3 > 2 then
+      acc = acc + 7
+   end
+   return acc
+end
+local function m_nested_for(x)
+   local acc = x
+   for i = 1, 2 do
+      for j = 1, 2 do
+         acc = acc + i * j
+      end
+   end
+   return acc
+end
+
+local MATRIX = {
+   { name = "T for + const-if",        fn = m_for_if },
+   { name = "T const-if guard + for",  fn = m_if_guard_for },
+   { name = "T repeat inside for",     fn = m_repeat_in_for },
+   { name = "T dead-while + const-if", fn = m_dead_while_const_if },
+   { name = "T two-level nested for",  fn = m_nested_for },
+}
+for mi = 1, #MATRIX do
+   local m = MATRIX[mi]
+   local compiled, report = jit.to_static(m.fn)
+   ok(m.name .. " compiled something",
+      #report.expanded + #report.eliminated > 0,
+      "expanded=" .. #report.expanded .. " eliminated=" .. #report.eliminated)
+   local eq = true
+   for v = 1, 3 do
+      local a = compiled(tfull({2, 2}, 1.0 * v))
+      local b = m.fn(tfull({2, 2}, 1.0 * v))
+      if a == nil or a:numel() ~= b:numel() then
+         eq = false
+      else
+         for k = 1, b:numel() do
+            if math.abs(a:item(k) - b:item(k)) > 1e-6 then
+               eq = false
+            end
+         end
+      end
+   end
+   ok(m.name .. " equal on fresh tensors", eq)
+end
+
+-- one mixed matrix case traced on a fresh input (the loop goal again)
+local mixed_traced = jit.trace(jit.to_static(m_for_if), tfull({2, 2}, 1.0))
+local mx2 = tfull({2, 2}, 4.0)
+local meager = m_for_if(mx2)
+local mgot = mixed_traced(mx2)
+local meq = mgot ~= nil and mgot:numel() == meager:numel()
+if meq then
+   for k = 1, meager:numel() do
+      if math.abs(mgot:item(k) - meager:item(k)) > 1e-6 then
+         meq = false
+      end
+   end
+end
+ok("matrix case -> trace replays on fresh input", meq)
+
 print(("to_static: %d checks, %d fail"):format(npass + nfail, nfail))
 if nfail == 0 then
    print("TO_STATIC_SMOKE PASS")
