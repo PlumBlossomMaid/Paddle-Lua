@@ -698,16 +698,7 @@ local function flatten(data)
   return flat, dims
 end
 
-M.to_tensor = rule {
-  { name = "data", type = argrule.any,
-    doc = "number / nested table of numbers / Tensor (creation.py:1689)" },
-  { name = "dtype", type = argrule.Optional { argrule.string }, opt = true,
-    doc = "float32 / int32 / int64; nil infers from the values" },
-  { name = "place", type = argrule.any, opt = true,
-    doc = "core place handle; nil = current default device" },
-  { name = "stop_gradient", type = argrule.boolean, opt = true,
-    default = true, doc = "default true (creation.py:1690)" },
-}(function(data, dt, place, stop_gradient)
+local function to_tensor_impl(data, dt, place, stop_gradient)
   if is_tensor(data) then
     local out = data
     if dt ~= nil and out:dtype() ~= dtype.to_pd_dtype(dt) then
@@ -746,6 +737,76 @@ M.to_tensor = rule {
                                         core_place)
   t:set_stop_gradient(stop_gradient)
   return t
-end)
+end
+
+local to_tensor_rule = rule {
+  { name = "data", type = argrule.any,
+    doc = "number / nested table of numbers / Tensor (creation.py:1689)" },
+  { name = "dtype", type = argrule.Optional { argrule.string }, opt = true,
+    doc = "float32 / int32 / int64; nil infers from the values" },
+  { name = "place", type = argrule.any, opt = true,
+    doc = "core place handle; nil = current default device" },
+  { name = "stop_gradient", type = argrule.boolean, opt = true,
+    default = true, doc = "default true (creation.py:1690)" },
+}(to_tensor_impl)
+
+-- Is this table a PURE data array -- every key a positive integer, every
+-- element a number or a nested table (recursively: numbers/tables only)?
+-- A boolean/string option anywhere (or a named key) disqualifies it.
+local function is_pure_array(t)
+  for k, v in pairs(t) do
+    if type(k) ~= "number" or k < 1 or k ~= math.floor(k) then
+      return false
+    end
+    if type(v) ~= "number" and type(v) ~= "table" then
+      return false
+    end
+    if type(v) == "table" and not is_pure_array(v) then
+      return false
+    end
+  end
+  return true
+end
+
+-- Brace depth == tensor rank (2026-12-01 rule, user): the outer braces ARE
+-- part of the tensor as long as the table is a pure data array --
+--   to_tensor{1,1}        -> {1,1}      (1-D)
+--   to_tensor{{1,1}}     -> {{1,1}}    (2-D, == Python [[1,1]])
+--   to_tensor{{1,2},{3,4}}-> {{1,2},{3,4}} (2-D)
+-- The moment an option shows up (a named key, a boolean, a dtype string)
+-- the outer table is the ARGUMENT wrapper instead, and data is its first
+-- positional element:
+--   to_tensor{{1,1}, stop_gradient=false} -> {1,1} 1-D, differentiable
+-- argrule's own table-call parse unwraps one level (data = t[1]), so the
+-- pure-array form must bypass it and hand the WHOLE table to the impl.
+-- (A positional boolean stays an error -- Python to_tensor(data, False)
+-- is a TypeError too; pass stop_gradient by name.)
+function M.to_tensor(...)
+  if select("#", ...) == 1 then
+    local t = ...
+    if type(t) == "table" and getmetatable(t) == nil then
+      if is_pure_array(t) then
+        -- bypasses argrule, so its defaults must be filled by hand
+        -- (stop_gradient=true, creation.py:1690)
+        return to_tensor_impl(t, nil, nil, true)
+      end
+      -- Not a pure array. A POSITIONAL (array-slot) boolean is the common
+      -- attempt at stop_gradient / requires_grad; without this it falls
+      -- through to the whole-table data path and dies with an opaque
+      -- "nested value must be a number, got boolean". A named-key option
+      -- (stop_gradient = false) is legit and left to argrule's named parse.
+      for i = 1, math.huge do
+        local v = t[i]
+        if v == nil then break end
+        if type(v) == "boolean" then
+          error("paddle.to_tensor: a positional boolean looks like an "
+            .. "attempt to set stop_gradient, but options are passed by "
+            .. "name: to_tensor{data, stop_gradient = false}", 2)
+        end
+      end
+    end
+  end
+  return to_tensor_rule(...)
+end
 
 return M
