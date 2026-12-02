@@ -1,19 +1,19 @@
 -- lua/paddle/nn/functional.lua -- paddle.nn.functional
--- Stage: P9 / M1 (WORKPLAN 2.9.3). Functional API: 参数整理 + 调一个算子
--- (09-nn.md sec.1.4 关键观察). 用户 2026-10-25: 几乎所有正式 API 用
--- argrule 包装,不手写解析器;API 完成必须补 CI 测试,镜像 Python 同逻辑。
+-- Stage: P9 / M1 (WORKPLAN 2.9.3). Functional API: normalise args + call one op
+-- (09-nn.md sec.1.4 key observation). User 2026-10-25: nearly all formal APIs use
+-- argrule wrappers, no hand-written parsers; a finished API must get CI tests mirroring Python.
 --
 -- Blueprint: python/paddle/nn/functional/{activation,common}.py.
--- Index semantics (C4): axis 等全部 1-based,负数不变(见 index_semantics)。
+-- Index semantics (C4): axis et al. are all 1-based, negative unchanged (see index_semantics).
 --
--- ★ 为什么 functional 层要显式传默认值(而不是依赖 _ops 生成物):
---   生成物的默认值来自 yaml,与 Python 契约不一致,实测三例:
+-- * Why the functional layer must pass defaults explicitly (not rely on _ops output):
+--   the generated defaults come from yaml and disagree with the Python contract; three measured cases:
 --     leaky_relu  yaml 0.02 (ops.yaml:3185) / Python 0.01 (activation.py:475)
---                / _ops 生成物默认 0 (_ops/leaky_relu.lua)
---     softplus   yaml 20.0 (ops.yaml:5238) / _ops 生成物默认 2.0
---                (_ops/softplus.lua) -- 生成物默认值错误
---   argrule 规则表的 default 显式传值,生成物永远收不到 nil,不会触发
---   生成物默认。规则表是唯一契约来源。
+--                / _ops output defaults to 0 (_ops/leaky_relu.lua)
+--     softplus   yaml 20.0 (ops.yaml:5238) / _ops output defaults to 2.0
+--                (_ops/softplus.lua) -- the generated default is wrong
+--   the argrule rule table passes defaults explicitly, so the output never sees nil and never
+--   triggers the generated default. The rule table is the single contract source.
 
 local argrule = require "argrule"
 local rule = require "argrule.rule"
@@ -42,8 +42,8 @@ local Tensor = argrule.alias { function(v) return is_tensor(v) end }
 
 local M = {}
 
--- in-place 变体随生成器(M2,skip_rules.lua trailing `_`),不手写(C8)。
--- 规则表仍带 inplace 参数保持与 Python 签名一致,true 时报清晰错误。
+-- in-place variants come with the generator (M2, skip_rules.lua trailing '_'), not hand-written (C8).
+-- the rule table still carries an inplace param to match the Python signature; true raises a clear error.
 local function no_inplace_yet(fname)
   return function()
     error("paddle.nn.functional." .. fname
@@ -53,10 +53,10 @@ local function no_inplace_yet(fname)
 end
 
 -- ---------------------------------------------------------------------
--- 激活函数(第一批:签名与 Python 契约逐字核对过的核心激活)
+-- activations (first batch: core activations whose signatures were checked verbatim against the Python contract)
 -- ---------------------------------------------------------------------
 
--- relu{x, inplace} -- activation.py:803-836 (_C_ops.relu/relu_ 双路)
+-- relu{x, inplace} -- activation.py:803-836 (_C_ops.relu/relu_ two paths)
 M.relu = rule {
   { name = "x", type = Tensor, doc = "input tensor" },
   { name = "inplace", type = argrule.boolean, opt = true, default = false,
@@ -113,10 +113,10 @@ M.gelu = rule {
 end)
 
 -- softmax{x, axis, dtype} -- activation.py:1191-1378;axis 1-based(C4),
--- 负数不变;dtype 首批不支持(需 cast 算子链,见 nn-functional.md §7)。
--- ★ index 语义参数转发 `_ops` 生成物(它做 1-based->0-based 转换,
---   见 emit_lua 的 index_semantics;直调 pd_op 会漏转换,实测报
---   "axis only supported 1, -1 or 3" 类错误)。
+-- negative unchanged; dtype unsupported in the first batch (needs a cast op chain, see nn-functional.md sec.7).
+-- * index-semantics params are forwarded to the _ops output (it does the 1-based->0-based conversion,
+--   see emit_lua's index_semantics; calling pd_op directly skips the conversion -- measured
+--   "axis only supported 1, -1 or 3"-style errors).
 M.softmax = rule {
   { name = "x", type = Tensor, doc = "input tensor" },
   { name = "axis", type = argrule.number, opt = true, default = -1,
@@ -132,14 +132,14 @@ M.log_softmax = rule {
   { name = "axis", type = argrule.number, opt = true, default = -1,
     doc = "log-softmax axis, 1-based, negative from the end (C4)" },
 }(function(x, axis)
-  -- index 语义参数一律走生成物(1-based->0-based 转换在 _ops 层)
+  -- index-semantics params always go through the output (1-based->0-based conversion lives in the _ops layer)
   local wrap = require("paddle._ops.log_softmax")
   return wrap.log_softmax(x, axis)
 end)
 
 -- softplus{x, beta, threshold} -- yaml (ops.yaml:5238): beta=1.0,
--- threshold=20.0。Python 从 _C_ops re-export(activation.py:41),默认即
--- yaml 默认。★ 生成物默认 threshold=2.0 是错的,规则表显式给 20.0。
+-- threshold=20.0. Python re-exports from _C_ops (activation.py:41); the default is the
+-- yaml default. * the generated default threshold=2.0 is wrong; the rule table passes 20.0 explicitly.
 M.softplus = rule {
   { name = "x", type = Tensor, doc = "input tensor" },
   { name = "beta", type = argrule.number, opt = true, default = 1.0,
@@ -248,8 +248,8 @@ M.selu = rule {
 end)
 
 -- ---------------------------------------------------------------------
--- 第二批(2026-10-25):纯转发/单算子,Python 契约核对过的剩余激活。
--- glu/swiglu(y=nil 分支)是组合算子(chunk 未生成,v1 延后,见 tasks)。
+-- second batch (2026-10-25): pure-forward / single-op activations remaining after the Python contract check.
+-- glu/swiglu (y=nil branch) are composite (chunk not generated, v1 deferred, see tasks).
 -- ---------------------------------------------------------------------
 
 -- softsign{x} -- activation.py:1459 (_C_ops.softsign)
@@ -259,15 +259,15 @@ M.softsign = rule {
   return paddle_core.pd_op_softsign(x)  -- ops_gen.h:463
 end)
 
--- tanhshrink{x} -- activation.py:1610 (_C_ops.tanh_shrink,算子名带下划线
--- 但 API 名是 tanhshrink -- 命名铁律:照搬 Python 函数名)
+-- tanhshrink{x} -- activation.py:1610 (_C_ops.tanh_shrink, op name has an underscore
+-- but the API name is tanhshrink -- naming rule: copy the Python function name)
 M.tanhshrink = rule {
   { name = "x", type = Tensor, doc = "input tensor" },
 }(function(x)
   return paddle_core.pd_op_tanh_shrink(x)  -- ops_gen.h:489
 end)
 
--- swish{x, inplace} -- activation.py:1498 (silu 的另一种缩放;独立算子 swish)
+-- swish{x, inplace} -- activation.py:1498 (silu with another scaling; separate op swish)
 M.swish = rule {
   { name = "x", type = Tensor, doc = "input tensor" },
   { name = "inplace", type = argrule.boolean, opt = true, default = false,
@@ -277,16 +277,16 @@ M.swish = rule {
   return paddle_core.pd_op_swish(x)  -- ops_gen.h:483
 end)
 
--- log_sigmoid{x} -- activation.py:858 (_C_ops.logsigmoid,算子名无下划线)
+-- log_sigmoid{x} -- activation.py:858 (_C_ops.logsigmoid, op name has no underscore)
 M.log_sigmoid = rule {
   { name = "x", type = Tensor, doc = "input tensor" },
 }(function(x)
   return paddle_core.pd_op_logsigmoid(x)  -- gen_ops_l.cc:249
 end)
 
--- mish{x, inplace} -- activation.py:1554;内部固定 lambda=20
--- (activation.py:1599 `_C_ops.mish(x, 20)`);yaml lambda 无默认
--- (ops.yaml:3852)→ functional 显式传 20,不暴露给用户。
+-- mish{x, inplace} -- activation.py:1554; internally fixes lambda=20
+-- (activation.py:1599 _C_ops.mish(x, 20)); yaml lambda has no default
+-- (ops.yaml:3852) -> functional passes 20 explicitly, not exposed to the user.
 M.mish = rule {
   { name = "x", type = Tensor, doc = "input tensor" },
   { name = "inplace", type = argrule.boolean, opt = true, default = false,
@@ -297,7 +297,7 @@ M.mish = rule {
 end)
 
 -- softshrink{x, threshold} -- activation.py:1398 (threshold=0.5);
--- ★ 生成物默认 threshold=0 是错的(yaml 0.5 ops.yaml:5253)→ 显式 0.5
+-- * the generated default threshold=0 is wrong (yaml 0.5 ops.yaml:5253) -> pass 0.5 explicitly
 M.softshrink = rule {
   { name = "x", type = Tensor, doc = "input tensor" },
   { name = "threshold", type = argrule.number, opt = true, default = 0.5,
@@ -315,25 +315,25 @@ M.hardshrink = rule {
   return paddle_core.pd_op_hardshrink(x, threshold)  -- gen_ops_h.cc:17
 end)
 
--- maxout{x, groups, axis} -- activation.py:904 (groups 必选, axis 默认 1);
--- yaml axis 默认 1(ops.yaml:3721,0-based)→ Lua 1-based 默认 2;
--- index 语义(C4),生成物负责 1-based->0-based(显式传 2)。
+-- maxout{x, groups, axis} -- activation.py:904 (groups required, axis defaults 1);
+-- yaml axis defaults 1 (ops.yaml:3721, 0-based) -> Lua 1-based default 2;
+-- index semantics (C4), the output does 1-based->0-based (pass 2 explicitly).
 M.maxout = rule {
   { name = "x", type = Tensor, doc = "input 4-D tensor [N,C,H,W]" },
   { name = "groups", type = argrule.number, doc = "channel groups (required)" },
   { name = "axis", type = argrule.number, opt = true, default = 2,
     doc = "channel axis, 1-based; Python default 1 (activation.py:905)" },
 }(function(x, groups, axis)
-  -- axis 是 index 语义:必须走生成物做 1-based->0-based(maxout 只
-  -- 接受 1/-1/3,实测直调 pd_op 传 2 报错 unary.cc:2825)
+  -- axis is index semantics: must go through the output for 1-based->0-based (maxout only
+  -- accepts 1/-1/3, measured: calling pd_op directly with 2 errors at unary.cc:2825)
   local wrap = require("paddle._ops.maxout")
   return wrap.maxout(x, groups, axis)
 end)
 
--- prelu{x, weight, data_format} -- activation.py:548;Python 由 weight
--- numel 推导 mode:numel==1 → "all",否则 "channel"(activation.py:608-637);
--- data_format 默认 "NCHW"。★ 生成物默认 data_format/mode 带引号
--- ("\"NCHW\"" 生成器 bug)→ functional 显式传,绝不经过生成物默认。
+-- prelu{x, weight, data_format} -- activation.py:548; Python derives mode from
+-- weight numel: numel==1 -> "all", else "channel" (activation.py:608-637);
+-- data_format defaults "NCHW". * the generated default data_format/mode has embedded quotes
+-- ("\"NCHW\"" generator bug) -> functional passes explicitly, never the generated default.
 M.prelu = rule {
   { name = "x", type = Tensor, doc = "input tensor" },
   { name = "weight", type = Tensor,
@@ -349,14 +349,14 @@ M.prelu = rule {
       data_format = "NCHW"
     elseif fmt == "NLC" or fmt == "NHWC" or fmt == "NDHWC" then
       data_format = "NHWC"
-    end  -- activation.py:627 的归一化
+    end  -- normalisation at activation.py:627
   end
   return paddle_core.pd_op_prelu(x, weight, data_format, mode)
   -- ops_gen.h:391
 end)
 
 -- rrelu{x, lower, upper, training, inplace} -- activation.py:671;
--- Python is_test = not training(activation.py:777),算子收 is_test。
+-- Python is_test = not training (activation.py:777), the op takes is_test.
 M.rrelu = rule {
   { name = "x", type = Tensor, doc = "input tensor" },
   { name = "lower", type = argrule.number, opt = true, default = 1 / 8,
@@ -375,7 +375,7 @@ M.rrelu = rule {
 end)
 
 -- gumbel_softmax{x, temperature, hard, axis} -- activation.py:1925;
--- D35:装饰器(别名层)不移植,绑定被装饰函数 = 此签名。axis 1-based。
+-- D35: decorators (alias layer) are not ported; we bind the decorated function = this signature. axis 1-based.
 M.gumbel_softmax = rule {
   { name = "x", type = Tensor, doc = "logits tensor" },
   { name = "temperature", type = argrule.number, opt = true, default = 1.0,
@@ -385,18 +385,18 @@ M.gumbel_softmax = rule {
   { name = "axis", type = argrule.number, opt = true, default = -1,
     doc = "softmax axis, 1-based, negative from the end (C4)" },
 }(function(x, temperature, hard, axis)
-  -- axis 是 index 语义:走生成物做 1-based->0-based(同 softmax 教训)
+  -- axis is index semantics: go through the output for 1-based->0-based (same lesson as softmax)
   local wrap = require("paddle._ops.gumbel_softmax")
   return wrap.gumbel_softmax(x, temperature, hard, axis)
 end)
 
 -- ---------------------------------------------------------------------
--- 池化(pooling.py):avg/max 1d/2d/3d + adaptive_avg/max 1d/2d/3d
--- 直接绑定 pool2d/pool3d/max_pool2d_with_index/max_pool3d_with_index;
--- padding 三态解析 Lua 重写(pooling.py:135-193 的 _update_padding_nd 等价)。
+-- pooling (pooling.py): avg/max 1d/2d/3d + adaptive_avg/max 1d/2d/3d
+-- directly bind pool2d/pool3d/max_pool2d_with_index/max_pool3d_with_index;
+-- padding three-state parsing is a Lua rewrite (equivalent to pooling.py:135-193 _update_padding_nd).
 -- ---------------------------------------------------------------------
 
--- 标量 → {v}*n(convert_to_list 等价,layers_utils.py:51)
+-- scalar -> {v}*n (convert_to_list equivalent, layers_utils.py:51)
 local function pool_to_list(v, n)
   if type(v) == "number" then
     local t = {}
@@ -406,8 +406,8 @@ local function pool_to_list(v, n)
   return v
 end
 
--- 对称 padding 检测:len==2n 且成对相等(layers_utils.py:361,
--- 0-based 比较 (0,1),(2,3)... → 1-based (1,2),(3,4)...)
+-- symmetric-padding check: len==2n and pairwise equal (layers_utils.py:361,
+-- 0-based compare (0,1),(2,3)... -> 1-based (1,2),(3,4)...)
 local function pool_is_symmetric(padding, num_dims)
   if #padding ~= num_dims * 2 then return true end
   for i = 1, num_dims do
@@ -416,7 +416,7 @@ local function pool_is_symmetric(padding, num_dims)
   return true
 end
 
--- 对偶列表 [[b,a],...]:batch/channel 维必须全 0(pooling.py:95)
+-- dual list [[b,a],...]: batch/channel dims must be all 0 (pooling.py:95)
 local function pool_zero_bandc(padding, channel_last)
   if channel_last then
     return padding[1][1] == 0 and padding[1][2] == 0
@@ -426,7 +426,7 @@ local function pool_zero_bandc(padding, channel_last)
      and padding[2][1] == 0 and padding[2][2] == 0
 end
 
--- 从对偶列表剔除 batch/channel 维并摊平(pooling.py:102)
+-- strip batch/channel dims from the dual list and flatten (pooling.py:102)
 local function pool_exclude_bandc(padding, channel_last)
   local out = {}
   local from = channel_last and 2 or 3
@@ -438,15 +438,15 @@ local function pool_exclude_bandc(padding, channel_last)
   return out
 end
 
--- 取 [0],[2],... 下标(对偶 → 单值)
+-- take the [0],[2],... subscripts (dual -> single value)
 local function pool_even(t)
   local out = {}
   for i = 1, #t, 2 do out[#out + 1] = t[i] end
   return out
 end
 
--- pool_update_padding:padding 三态 → (paddings, padding_algorithm)
--- 字符串 SAME/VALID / 数字 / 列表(一对、2n、n)(pooling.py:135)
+-- pool_update_padding: padding three-state -> (paddings, padding_algorithm)
+-- string SAME/VALID / number / list (a pair, 2n, n) (pooling.py:135)
 local function pool_update_padding(padding, num_dims, channel_last, ceil_mode)
   if type(padding) == "string" then
     local up = string.upper(padding)
@@ -463,7 +463,7 @@ local function pool_update_padding(padding, num_dims, channel_last, ceil_mode)
     return zero, up
   end
   if type(padding) == "table" then
-    -- 对偶列表 [[b,a],[b,a],...],含 batch/channel 维
+    -- dual list [[b,a],[b,a],...], including batch/channel dims
     if #padding == 2 + num_dims and type(padding[1]) == "table" then
       if not pool_zero_bandc(padding, channel_last) then
         error("Non-zero padding in the batch or channel dimensions is "
@@ -475,7 +475,7 @@ local function pool_update_padding(padding, num_dims, channel_last, ceil_mode)
       end
       return flat, "EXPLICIT"
     end
-    -- [a,b,a,b,...] 2n 或 [d1,d2,...] n
+    -- [a,b,a,b,...] 2n or [d1,d2,...] n
     if #padding == 2 * num_dims and type(padding[1]) == "number" then
       if pool_is_symmetric(padding, num_dims) then
         return pool_even(padding), "EXPLICIT"
@@ -487,11 +487,11 @@ local function pool_update_padding(padding, num_dims, channel_last, ceil_mode)
     end
     error("Invalid padding: " .. tostring(padding), 2)
   end
-  -- 数字
+  -- number
   return pool_to_list(padding, num_dims), "EXPLICIT"
 end
 
--- 1d 池化 padding 展开:2 值 → [0,0,*p],1 值 → [0,*p](pooling.py:196)
+-- 1d pooling padding expansion: 2 values -> [0,0,*p], 1 value -> [0,*p] (pooling.py:196)
 local function pool_expand_low(padding)
   if #padding == 2 then
     return { 0, 0, padding[1], padding[2] }
@@ -502,7 +502,7 @@ local function pool_expand_low(padding)
     .. tostring(padding), 2)
 end
 
--- 校验 data_format 合法 + 是否 channel-last(pooling.py:108)
+-- validate data_format is legal + whether channel-last (pooling.py:108)
 local function pool_channel_last(data_format, n)
   local map = {
     [1] = { "NCL", "NLC" },
@@ -517,13 +517,13 @@ local function pool_channel_last(data_format, n)
   return data_format == pair[2]
 end
 
--- 池化参数类型:kernel_size/stride = number 或 number 表
+-- pooling param types: kernel_size/stride = number or a table of numbers
 local PoolLen = argrule.Union { argrule.number, argrule.table }
--- padding = number / string / 表
+-- padding = number / string / table
 local PoolPad = argrule.Union { argrule.number, argrule.string, argrule.table }
 
 -- avg_pool1d{x, kernel_size, stride, padding, exclusive, ceil_mode}
--- pooling.py:246-293:NCL→NCHW 升维,pool2d 再 squeeze
+-- pooling.py:246-293: NCL->NCHW unsqueeze, pool2d then squeeze
 M.avg_pool1d = rule {
   { name = "x", type = Tensor, doc = "3-D [N,C,L] tensor (NCL)" },
   { name = "kernel_size", type = PoolLen, doc = "pool window (int or {L})" },
@@ -536,7 +536,7 @@ M.avg_pool1d = rule {
   { name = "ceil_mode", type = argrule.boolean, opt = true, default = false,
     doc = "ceil output shape (pooling.py:259)" },
 }(function(x, kernel_size, stride, padding, exclusive, ceil_mode)
-  local x2 = paddle_core.pd_op_unsqueeze(x, { 2 })  -- NCL→NCHW(0-based 轴2)
+  local x2 = paddle_core.pd_op_unsqueeze(x, { 2 })  -- NCL->NCHW (0-based axis 2)
   local ks = { 1, pool_to_list(kernel_size, 1)[1] }
   local st
   if stride == nil then st = ks else st = { 1, pool_to_list(stride, 1)[1] } end
@@ -575,7 +575,7 @@ M.max_pool1d = rule {
   local has_dilation = d1[1] ~= 1
   local out
   if return_mask or has_dilation then
-    -- max_pool2d_with_index 双输出,out/mask(python:return (o,m) 或 o[0])
+    -- max_pool2d_with_index has two outputs, out/mask (python: return (o,m) or o[0])
     local o, m = paddle_core.pd_op_max_pool2d_with_index(
       x2, ks, st, pad, dl, 0, 0, (ceil_mode and 1 or 0))
     if return_mask then
@@ -841,15 +841,15 @@ M.adaptive_max_pool3d = rule {
 end)
 
 -- ---------------------------------------------------------------------
--- 正则化(common.py):dropout。axis=nil 主路径直调 pd_op_dropout;
--- mode 语义转换 'downscale_in_infer'→'downgrade_in_infer'(common.py:1419)。
+-- regularisation (common.py): dropout. axis=nil main path calls pd_op_dropout directly;
+-- mode semantics 'downscale_in_infer'->'downgrade_in_infer' (common.py:1419).
 -- ---------------------------------------------------------------------
 
 -- dropout{x, p, axis, training, inplace, mode}
--- common.py:1234-1431。F.dropout 主路径(axis=nil):
+-- common.py:1234-1431. F.dropout main path (axis=nil):
 --   _C_ops.dropout(x, None, p, not training, mode, seed, fix_seed)
---   (common.py:1426-1428)。p==0 快速返回 x;p 校验 [0,1](1400-1407);
--- axis 非 nil 走 dropout_nd 组合(common.py:1477+),v2 随批。
+--   (common.py:1426-1428). p==0 returns x early; p validated in [0,1] (1400-1407);
+-- axis non-nil takes the dropout_nd composite (common.py:1477+), v2 with the batch.
 M.dropout = rule {
   { name = "x", type = Tensor, doc = "input (fp16/fp32/fp64)" },
   { name = "p", type = argrule.number, opt = true, default = 0.5,
@@ -875,11 +875,11 @@ M.dropout = rule {
       .. "'downscale_in_infer' or 'upscale_in_train'", 2)
   end
   if axis ~= nil then
-    -- dropout_nd 组合(common.py:1473-1520):
-    --   training: scale_input = x/(1-p)(upscale)或 x;mask 在 axis 维
-    --   保持原尺寸、其余维为 1;uniform(mask_shape) >= p → keep_mask;
+    -- dropout_nd composite (common.py:1473-1520):
+    --   training: scale_input = x/(1-p) (upscale) or x; the mask over the axis dim
+    --   keeps the original size, other dims are 1; uniform(mask_shape) >= p -> keep_mask;
     --   scale_input * keep_mask
-    --   test: downscale → x*(1-p),否则 x
+    --   test: downscale -> x*(1-p), else x
     local keep_prob = 1.0 - p
     if not training then
       if mode == "downscale_in_infer" then
@@ -897,7 +897,7 @@ M.dropout = rule {
     local input_shape = x:shape()
     local drop_axes = axis
     if type(axis) == "number" then drop_axes = { axis } end
-    -- axis 1-based(C4)→ 0-based mask 索引;负数从尾数
+    -- axis 1-based (C4) -> 0-based mask index; negative from the end
     local mask_shape = {}
     for i = 1, #input_shape do mask_shape[i] = 1 end
     for _, a in ipairs(drop_axes) do
@@ -925,13 +925,13 @@ M.dropout = rule {
 end)
 
 -- ---------------------------------------------------------------------
--- 归一化(norm.py):batch_norm、layer_norm。直调 pd_op_batch_norm(6 输出
--- 取第 1)/pd_op_layer_norm(单出);scale/bias 均可空(sol optional)。
--- normalized_shape 是 1-based 轴范围(C4,nn-functional.md sec.3),转成
--- C++ 的 begin_norm_axis(norm.py:419-421 的等价:起点轴 - 1)。
+-- normalisation (norm.py): batch_norm, layer_norm. Calls pd_op_batch_norm (6 outputs,
+-- take the 1st)/pd_op_layer_norm (single out) directly; scale/bias may be nil (sol optional).
+-- normalized_shape is a 1-based axis range (C4, nn-functional.md sec.3), converted to
+-- C++ begin_norm_axis (norm.py:419-421 equivalent: start axis - 1).
 -- ---------------------------------------------------------------------
 
--- 归一化/损失共用 reduction helper(sum/mean_all/原样)
+-- normalisation/loss share the reduction helper (sum/mean_all/as-is)
 local function reduce_out(out, reduction, fname)
   if reduction == "sum" then
     return paddle_core.pd_op_sum(out, {}, paddle_core.PD_DTYPE_UNDEFINED, 0)
@@ -946,9 +946,9 @@ end
 
 -- batch_norm{x, running_mean, running_var, weight, bias, training,
 --            momentum, epsilon, data_format, use_global_stats}
--- norm.py:162-285。is_test = not training;use_global_stats=None →
--- use_global_stats = not training + trainable_statistics=False,否则
--- trainable_statistics = not use_global_stats(norm.py:246-252)。
+-- norm.py:162-285. is_test = not training; use_global_stats=None ->
+-- use_global_stats = not training + trainable_statistics=False, else
+-- trainable_statistics = not use_global_stats (norm.py:246-252).
 M.batch_norm = rule {
   { name = "x", type = Tensor, doc = "input [N,C,...] (float32/64)" },
   { name = "running_mean", type = Tensor, doc = "running mean (1-D, C)" },
@@ -969,7 +969,7 @@ M.batch_norm = rule {
     doc = "nil: is_test by training (norm.py:246)" },
 }(function(x, running_mean, running_var, weight, bias, training, momentum,
           epsilon, data_format, use_global_stats)
-  -- norm.py:241:按第 2 个字符 C → NCHW,否则 NHWC
+  -- norm.py:241: 2nd char C -> NCHW, else NHWC
   local norm_format = "NHWC"
   if string.sub(data_format, 2, 2) == "C" then norm_format = "NCHW" end
   local ugs, trainable
@@ -983,19 +983,19 @@ M.batch_norm = rule {
   local out = paddle_core.pd_op_batch_norm(
     x, running_mean, running_var, weight, bias, (training and 0 or 1),
     momentum, epsilon, norm_format, (ugs and 1 or 0), (trainable and 1 or 0))
-  return out  -- 6 输出取第 1(python 同样只取 batch_norm_out,norm.py:262)
+  return out  -- take the 1st of 6 outputs (python also takes only batch_norm_out, norm.py:262)
 end)
 
 -- layer_norm{x, normalized_shape, weight, bias, epsilon}
--- norm.py:346-436。normalized_shape = 1-based 轴范围闭区间(C4,
--- nn-functional.md sec.3:{1,2} 归一化前两维);begin_norm_axis = 起点-1,
--- 即 C++ 的 0-based 起点(与 norm.py:421 input_ndim - normalized_ndim
--- 对"从尾部数"等价,这里按轴范围算起点)。
+-- norm.py:346-436. normalized_shape = 1-based axis range closed interval (C4,
+-- nn-functional.md sec.3: {1,2} normalises the first two dims); begin_norm_axis = start-1,
+-- i.e. C++ 0-based start (equivalent to norm.py:421 input_ndim - normalized_ndim
+-- counting from the tail; here we compute start from the axis range).
 M.layer_norm = rule {
   { name = "x", type = Tensor, doc = "input tensor (bf16/f16/f32/f64)" },
   { name = "normalized_shape", type = argrule.Union { argrule.number,
     argrule.table },
-    doc = "1-based 轴范围闭区间 {start,end} 或单轴 int(归一化到末尾)" },
+    doc = "1-based axis range closed interval {start,end} or a single-axis int (normalise to the tail)" },
   { name = "weight", type = Tensor, opt = true,
     doc = "per-element gain (norm.py:356); nil = identity" },
   { name = "bias", type = Tensor, opt = true,
@@ -1005,26 +1005,26 @@ M.layer_norm = rule {
 }(function(x, normalized_shape, weight, bias, epsilon)
   local begin_axis
   if type(normalized_shape) == "number" then
-    -- 单轴 int 镜像 Python (n,):normalized_ndim=1 → begin = input_ndim - 1
-    -- (norm.py:421 begin_norm_axis = input_ndim - normalized_ndim)。
-    -- 不能用 n-1:n 是末维 size 不是轴号(x={2,4} n=4 → 4-1=3 ≥ ndim=2
-    -- 报 begin_norm_axis must be less than dimensions,实测 2026-11-26)。
+    -- single-axis int mirrors Python (n,): normalized_ndim=1 -> begin = input_ndim - 1
+    -- (norm.py:421 begin_norm_axis = input_ndim - normalized_ndim).
+    -- cannot use n-1: n is the last-dim size not the axis number (x={2,4} n=4 -> 4-1=3 >= ndim=2
+    -- errors begin_norm_axis must be less than dimensions, measured 2026-11-26).
     begin_axis = #x:shape() - 1
   else
-    begin_axis = normalized_shape[1] - 1   -- 闭区间起点(1-based → 0-based)
+    begin_axis = normalized_shape[1] - 1   -- closed-interval start (1-based -> 0-based)
   end
   return paddle_core.pd_op_layer_norm(x, weight, bias, epsilon, begin_axis)
   -- ops_gen.h:281
 end)
 
 -- ---------------------------------------------------------------------
--- 损失(loss.py,首批):mse/l1/smooth_l1/bce/bce_with_logits + 辅助。
--- 组合损失用基础算子链;singleton 算子直绑。label 非 index 语义(连续
--- target)除外 —— 本批均无 index label。reduction 三态共用 reduce_out。
+-- loss (loss.py, first batch): mse/l1/smooth_l1/bce/bce_with_logits + helpers.
+-- composite losses use basic-op chains; singleton ops are bound directly. Non-index labels
+-- (continuous target) excepted -- none in this batch has index labels. Reduction three-state shares reduce_out.
 -- ---------------------------------------------------------------------
 
 -- mse_loss{input, label, reduction} -- loss.py:1988-2061
--- square(subtract(input,label));mean → mean_all,sum → sum,none → 原样
+-- square(subtract(input,label)); mean -> mean_all, sum -> sum, none -> as-is
 M.mse_loss = rule {
   { name = "input", type = Tensor, doc = "prediction (float32/64)" },
   { name = "label", type = Tensor, doc = "target, same shape" },
@@ -1037,7 +1037,7 @@ M.mse_loss = rule {
 end)
 
 -- l1_loss{input, label, reduction} -- loss.py:1436-1514
--- abs(subtract(input,label));mean → mean_all,sum → sum,none → 原样
+-- abs(subtract(input,label)); mean -> mean_all, sum -> sum, none -> as-is
 M.l1_loss = rule {
   { name = "input", type = Tensor, doc = "prediction (float32/64/int)" },
   { name = "label", type = Tensor, doc = "target, same shape" },
@@ -1050,8 +1050,8 @@ M.l1_loss = rule {
 end)
 
 -- smooth_l1_loss{input, label, reduction, delta, is_huber}
--- loss.py:1175-1263:huber_loss(input,label,delta);is_huber=False 时
--- out/delta(loss.py:1248),再 reduction。
+-- loss.py:1175-1263: huber_loss(input,label,delta); when is_huber=False
+-- out/delta (loss.py:1248), then reduction.
 M.smooth_l1_loss = rule {
   { name = "input", type = Tensor, doc = "prediction (float32/64)" },
   { name = "label", type = Tensor, doc = "target, same shape" },
@@ -1089,7 +1089,7 @@ M.binary_cross_entropy = rule {
 end)
 
 -- binary_cross_entropy_with_logits{logit, label, weight, reduction,
---   pos_weight} -- loss.py:773-960,sigmoid_cross_entropy_with_logits 单出
+--   pos_weight} -- loss.py:773-960, sigmoid_cross_entropy_with_logits single out
 M.binary_cross_entropy_with_logits = rule {
   { name = "logit", type = Tensor, doc = "raw logits (pre-sigmoid)" },
   { name = "label", type = Tensor, doc = "target, same shape, in [0,1]" },
@@ -1110,37 +1110,37 @@ M.binary_cross_entropy_with_logits = rule {
 end)
 
 -- ---------------------------------------------------------------------
--- 损失续(loss.py):cross_entropy(hard-label 主路径)。直调
--- pd_op_cross_entropy_with_softmax(2 输出取 loss,sol gen_ops_c.cc:392;
--- C ABI 层对 label 内容做 pd_idx_minus1,ops_c.cc:433)。INDEX 语义:
---   label 内容 1-based→0-based 由 C ABI 完成;
---   ignore_index 是 label 值(1-based,C4),C ABI 原样透传 → 正数 -1;
---   axis 正数 -1(C4),负数不变。
--- soft_label / weight / label_smoothing 后续批(tasks.md 剩余清单)。
+-- loss continued (loss.py): cross_entropy (hard-label main path). Calls
+-- pd_op_cross_entropy_with_softmax directly (2 outputs take loss, sol gen_ops_c.cc:392;
+-- the C ABI does pd_idx_minus1 on the label content, ops_c.cc:433). INDEX semantics:
+--   the label content 1-based->0-based is done by the C ABI;
+--   ignore_index is a label value (1-based, C4), the C ABI passes it through -> positive -1;
+--   axis positive -1 (C4), negative unchanged.
+-- soft_label / weight / label_smoothing in a later batch (tasks.md remaining list).
 -- ---------------------------------------------------------------------
 
 -- cross_entropy{input, label, weight, ignore_index, reduction,
 --               soft_label, axis, use_softmax, label_smoothing}
--- loss.py:2902-3453 主路径(hard label,use_softmax=true):
+-- loss.py:2902-3453 main path (hard label, use_softmax=true):
 --   _, out = _C_ops.cross_entropy_with_softmax(input, label, soft_label,
 --     use_softmax, True, ignore_index, axis)(loss.py:3218)
 M.cross_entropy = rule {
   { name = "input", type = Tensor, doc = "logits [N..., C] (fp32/64)" },
   { name = "label", type = Tensor, doc = "class ids, 1-based (C4)" },
   { name = "weight", type = Tensor, opt = true,
-    doc = "class weights (v2, tasks 剩余)" },
+    doc = "class weights (v2, tasks remaining)" },
   { name = "ignore_index", type = argrule.number, opt = true, default = -100,
     doc = "class id to ignore, 1-based (C4, nn.md sec.3)" },
   { name = "reduction", type = argrule.string, opt = true, default = "mean",
     doc = "'none' | 'mean' | 'sum' (loss.py:2965)" },
   { name = "soft_label", type = argrule.boolean, opt = true, default = false,
-    doc = "one-hot target (v2, tasks 剩余)" },
+    doc = "one-hot target (v2, tasks remaining)" },
   { name = "axis", type = argrule.number, opt = true, default = -1,
     doc = "class axis, 1-based (C4)" },
   { name = "use_softmax", type = argrule.boolean, opt = true, default = true,
     doc = "softmax inside op (loss.py:2910)" },
   { name = "label_smoothing", type = argrule.number, opt = true, default = 0.0,
-    doc = "smoothing epsilon (v2, tasks 剩余)" },
+    doc = "smoothing epsilon (v2, tasks remaining)" },
 }(function(input, label, weight, ignore_index, reduction, soft_label,
           axis, use_softmax, label_smoothing)
   if soft_label or weight ~= nil or label_smoothing > 0 then
@@ -1159,10 +1159,10 @@ M.cross_entropy = rule {
     label = paddle_core.pd_op_unsqueeze(label, { ax })
   end
   local ig = ignore_index
-  if ig > 0 then ig = ig - 1 end  -- 1-based → 0-based,负数不变(C4)
+  if ig > 0 then ig = ig - 1 end  -- 1-based -> 0-based, negative unchanged (C4)
   local _, out = paddle_core.pd_op_cross_entropy_with_softmax(
     input, label, 0, (use_softmax and 1 or 0), 1, ig, ax)
-  -- gen_ops_c.cc:392(2 输出取 loss);label 内容 C ABI 已 -1
+  -- gen_ops_c.cc:392 (2 outputs take loss); label content already -1 by the C ABI
   if reduction == "none" then
     if idim - 1 == ldim then
       out = paddle_core.pd_op_squeeze(out, { ax })  -- loss.py:3477
@@ -1171,7 +1171,7 @@ M.cross_entropy = rule {
   elseif reduction == "sum" then
     return paddle_core.pd_op_sum(out, {}, paddle_core.PD_DTYPE_UNDEFINED, 0)
   end
-  -- mean:ignore_index<0(默认)→ mean_all;>=0 的 mask 计数后续批
+  -- mean: ignore_index<0 (default) -> mean_all; mask counting for >=0 in a later batch
   if ignore_index >= 0 then
     error("paddle.nn.functional.cross_entropy: mean reduction with "
       .. "ignore_index >= 0 needs the mask-count path -- tracked in "
@@ -1181,11 +1181,11 @@ M.cross_entropy = rule {
 end)
 
 -- ---------------------------------------------------------------------
--- conv2d(conv.py:716)。层类 nn.Conv2D 之外的函数式入口;metrics SSIM
--- 的高斯核卷积就靠它(2026-11-29,GPU·生态线)。
--- 生成物 `_ops/conv2d.lua` 的两个默认值是错的(padding_algorithm/
--- data_format 带内嵌引号 `"EXPLICIT"`),所以这里显式传全部参数,
--- 生成物永远收不到 nil(functional.lua 头部三例坑的同款纪律)。
+-- conv2d (conv.py:716). The functional entry besides the nn.Conv2D layer class; metrics SSIM
+-- relies on it for the Gaussian-kernel convolution (2026-11-29, GPU/ecosystem line).
+-- the output _ops/conv2d.lua has two wrong defaults (padding_algorithm/
+-- data_format with embedded quotes "EXPLICIT"), so pass all params explicitly here;
+-- the output never sees nil (same discipline as the three header cases in functional.lua).
 -- ---------------------------------------------------------------------
 
 local conv_utils = require "paddle.nn._conv_utils"
@@ -1216,7 +1216,7 @@ M.conv2d = rule {
   local pad, alg = conv_utils.update_padding_nd(padding, channel_last, 2)
   local st = conv_utils.to_list(stride, 2)
   local dl = conv_utils.to_list(dilation, 2)
-  -- groups 整除校验(conv.py:856-871)
+  -- groups divisibility check (conv.py:856-871)
   local xs, ws = x:shape(), weight:shape()
   local in_ch = channel_last and xs[4] or xs[2]
   if in_ch % groups ~= 0 then
@@ -1229,7 +1229,7 @@ M.conv2d = rule {
       .. "divisible by groups, received: the number of filters is %d, "
       .. "the groups is %d"):format(ws[1], groups), 2)
   end
-  -- eager 路径(conv.py:903-908):先卷积,bias 走 reshape+add
+  -- eager path (conv.py:903-908): convolve first, bias via reshape+add
   local out = paddle_core.pd_op_conv2d(x, weight, st, pad, alg, dl,
                                         groups, data_format)
   if bias ~= nil then
@@ -1239,18 +1239,18 @@ M.conv2d = rule {
 end)
 
 -- ---------------------------------------------------------------------
--- pad(common.py:1967)。SSIM 需要 **reflect** padding(torchmetrics 的
--- F.pad(mode="reflect")),而 conv2d 的 padding 只做零填充。
+-- pad (common.py:1967). SSIM needs reflect padding (torchmetrics
+-- F.pad(mode="reflect")), while conv2d padding only does zero-fill.
 --
--- 路径与上游一致(common.py:2303-2325):"reflect"/"replicate"/
--- "circular" 与"只在 D/H/W 轴上的 constant"都走 `pad3d`;3-D/4-D 输入
--- 先 unsqueeze 成 5-D(NCDHW),pad 补零到 6 个,之后 squeeze 回来。
--- `pad3d` 的 paddings 顺序是 **W,H,D**(最内层在前),所以 4-D 的
--- (left,right,top,bottom) 直接后补 {0,0} 即可。
+-- path matches upstream (common.py:2303-2325): "reflect"/"replicate"/
+-- "circular" and constant "only on D/H/W axes" all go through pad3d; 3-D/4-D inputs
+-- are unsqueezed to 5-D (NCDHW) first, padded to 6, then squeezed back.
+-- pad3d paddings order is W,H,D (innermost first), so for 4-D
+-- (left,right,top,bottom) just append {0,0}.
 --
--- 未支持:`constant` 模式且 pad 覆盖 batch/channel 轴(上游
--- pad_from_left_axis 反转那段,common.py:2180-2210)—— 用不到且易错,
--- 明确报错而不是猜。
+-- unsupported: constant mode where the pad covers the batch/channel axis (upstream
+-- pad_from_left_axis reversal, common.py:2180-2210) -- unused and error-prone,
+-- raise a clear error rather than guess.
 -- ---------------------------------------------------------------------
 
 local function pad3d_path(x, pad, mode, value, ndim, format)
@@ -1262,7 +1262,7 @@ local function pad3d_path(x, pad, mode, value, ndim, format)
       padded[#padded + 1] = 0
       padded[#padded + 1] = 0
     else
-      -- 3-D(NCL):W 两轴之外还有 H=1、D=1 两个伪轴
+      -- 3-D (NCL): besides the W axes there are two pseudo axes H=1, D=1
       unsqueezed = { 3, 4 }
       padded = { 0, 0, 0, 0 }
       for _, p in ipairs(pad) do padded[#padded + 1] = p end
