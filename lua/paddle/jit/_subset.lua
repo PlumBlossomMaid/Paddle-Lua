@@ -22,8 +22,8 @@ local checker = {}
 
 -- Calls that pull in constructs the static graph cannot express.
 local BANNED_CALLS = {
-   coroutine = true, -- coroutines (sec.3.1: 协程 ❌)
-   setmetatable = true, -- metatable access (元表操作 ❌)
+      coroutine = true, -- coroutines (sec.3.1: coroutines not supported)
+      setmetatable = true, -- metatable access (not supported)
    getmetatable = true,
    rawget = true,
    rawset = true,
@@ -213,7 +213,7 @@ end
 local function walk_assign_target(target, scope, state)
    if target.tag == "Id" and not scope:has(target[1]) then
       state.errors[#state.errors + 1]
-         = err(target, "GlobalWrite", ("给非 local 变量 '%s' 赋值"):format(target[1]))
+                  = err(target, "GlobalWrite", ("assignment to non-local variable '%s'"):format(target[1]))
    end
    -- Index targets (t.k = v) are supported as long as t is local.
    if target.tag == "Index" then
@@ -327,8 +327,8 @@ walk_block = function(block, scope, state)
          state.errors[#state.errors + 1] = {
             line = node.line,
             kind = "Unknown",
-            msg = ("未知的语句类型 '%s'"):format(tostring(tag)),
-            hint = "这是 script 模式子集检查器的覆盖缺口，请反馈",
+                        msg = ("unknown statement type '%s'"):format(tostring(tag)),
+                        hint = "this is a coverage gap in the script-mode subset checker, please report it",
          }
       end
    end

@@ -91,7 +91,7 @@ end
 
 -- Locate nvcc for .cu sources (CUDA_PATH\bin -> where nvcc). Returns nil
 -- when no CUDA toolkit is on the machine; compile() only errors when a
--- .cu source actually needs it (16-cpp-extension: CUDA 路径).
+-- .cu source actually needs it (16-cpp-extension: CUDA path).
 local _nvcc
 local function find_nvcc()
   if _nvcc ~= nil then return _nvcc end

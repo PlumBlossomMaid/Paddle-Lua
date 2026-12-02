@@ -157,7 +157,7 @@ local FINFO = {
 
 -- float8 finfo deferred: upstream supports them (float8_e4m3fn.h:403 /
 -- float8_e5m2.h custom numeric_limits) but the doc defers float8
--- compute support to P3 (dtype-device.md sec.7, "跟随 C++ 侧算子支持度"); a
+-- compute support to P3 (dtype-device.md sec.7, "follows C++ operator support"); a
 -- clear error here beats a wrong number.
 
 function M.finfo(dtype)

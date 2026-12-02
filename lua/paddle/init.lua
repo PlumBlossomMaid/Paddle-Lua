@@ -54,11 +54,11 @@ M.iinfo = dtype.iinfo
 M.get_default_dtype = dtype.get_default_dtype
 M.set_default_dtype = dtype.set_default_dtype
 
--- ---- 顶层算子层(top.md §2,4.4 metrics-lua 前置) ---------------
--- paddle.zeros/cast/sum/... 是公开 API —— metrics-lua 只能调公开 API
--- (overview.md §1),但生成物在 _ops/ 子包从未接线到顶层(实测顶层 nil)。
--- top_ops.lua 把生成物包装成契约(dtype 字符串→枚举、IntArray 标量→表、
--- argrule 表调用),第一批 15 个(创建/逻辑/归约/基础);其余随消费者补齐。
+-- ---- top-level operator layer (top.md sec.2, 4.4 metrics-lua prerequisite) ---------------
+-- paddle.zeros/cast/sum/... are public APIs -- metrics-lua can only call public APIs
+-- (overview.md sec.1), but the generated code lives in the _ops/ subpackage and was never
+-- wired to the top level (top-level was nil in testing). top_ops.lua wraps the generated
+-- code into contracts (dtype string -> enum, IntArray scalar -> table, argrule table
 local top_ops = require "paddle.top_ops"
 for name, fn in pairs(top_ops) do
   M[name] = fn
@@ -73,10 +73,10 @@ M.XPUPinnedPlace = device.XPUPinnedPlace
 M.IPUPlace = device.IPUPlace
 M.CustomPlace = device.CustomPlace
 
--- 顶层能力查询:上游 `paddle.is_compiled_with_cuda` 在
--- python/paddle/__init__.py:323 的 from-import 列表里(顶层导出),而
--- get/set_device 只在 paddle.device 命名空间(dtype-device.md:63-64)。
--- device 模块已在本文件顶部 eager require,挂这一项不增加加载成本。
+-- call); first batch 15 (creation/logic/reduction/basic); the rest follow consumers.
+-- top-level capability query: upstream `paddle.is_compiled_with_cuda` is in the
+-- from-import list at python/paddle/__init__.py:323 (top-level export), while
+-- get/set_device are only in the paddle.device namespace (dtype-device.md:63-64).
 M.is_compiled_with_cuda = device.is_compiled_with_cuda
 
 -- ---- P5 tensor face (layout.md P5 step 3) ---------------------------
@@ -97,7 +97,7 @@ local serialization = require "paddle.serialization"
 M.save = serialization.save
 M.load = serialization.load
 
--- ---- 3.3 GC heap tracking (top-level switch, 14-gc.md 坑④/D6) -------
+-- the device module is eagerly required at the top of this file, so this adds no load cost.
 -- Default ON (D6); paddle.set_heap_tracking{on=false} turns it off. The
 -- nine-layer scheme drives pressure from the C-side ledger (pd_gc_account,
 -- gc.cc); this is the only user-facing switch, plus diagnostics for smoke

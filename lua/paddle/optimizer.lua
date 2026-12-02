@@ -274,12 +274,12 @@ end
 
 -- ---------------------------------------------------------------------
 -- Momentum (momentum.py:40; per-param velocity state)
--- 非 nesterov 主路径(momentum.py:73-79 + momentum_kernel_impl.h:47-51):
---   velocity = mu*velocity + grad'(grad' 已含 coupled wd)
+-- non-nesterov main path (momentum.py:73-79 + momentum_kernel_impl.h:47-51):
+--   velocity = mu*velocity + grad' (grad' already includes coupled wd)
 --   param   -= lr*velocity
 -- nesterov(use_nesterov=true):param -= lr*(grad' + mu*velocity)(momentum.py:77)
--- 状态在 _init 建(zeros_like,api/optimizer.md §6①);weight_decay 走
--- 基类 _grad_with_wd(耦合 L2,与上游 l2_decay 并入 grad 一致)。
+-- state is built in _init (zeros_like, api/optimizer.md sec.6 (1)); weight_decay goes
+-- through the base _grad_with_wd (coupled L2, matches upstream folding l2_decay into grad).
 -- ---------------------------------------------------------------------
 
 local Momentum = class(Optimizer)
@@ -311,7 +311,7 @@ Momentum._init = rule {
   end
 end)
 
--- velocity = mu*velocity + grad'; param -= lr*velocity (非 nesterov)
+-- velocity = mu*velocity + grad'; param -= lr*velocity (non-nesterov)
 --   momentum.py:75-78 + cpu/momentum_kernel.cc → momentum_kernel_impl.h:47-51
 -- nesterov: param -= lr*(grad' + mu*velocity)   momentum_kernel_impl.h:48-49
 function Momentum:_update_param(p, g, i)

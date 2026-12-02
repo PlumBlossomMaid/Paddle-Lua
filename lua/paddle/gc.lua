@@ -1,9 +1,9 @@
--- lua/paddle/gc.lua -- 3.3 GC 九层机制:层1-3 堆追踪开关 + 诊断
+-- lua/paddle/gc.lua -- 3.3 GC nine-layer mechanism: layers 1-3 heap-tracking switch + diagnostics
 -- Stage: M2 / 3.3 (WORKPLAN 3.3, plan/modules/14-gc.md sec.3.1).
 -- Layer 1-3 (account / 1MB batch / x1.4 softmax) live in the C ABI
 -- (pd_gc_account, gc.cc -- a faithful port of Torch7 THGeneral.c). This
 -- module is the user-facing switch + diagnostics. Default ON per D6
--- (14-gc.md 坑④). The per-thread lua_State bridge (calls collectgarbage
+-- (14-gc.md pitfall 4). The per-thread lua_State bridge (calls collectgarbage
 -- when the C-side softmax is exceeded) is registered in luaopen_paddle_core
 -- (module.cc), not here -- only there do we have the C linkage + the Lua
 -- state at load time.

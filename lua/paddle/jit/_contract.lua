@@ -7,7 +7,7 @@
 -- verification by re-loading the extracted source with the same chunkname and
 -- checking string.dump byte-for-byte equality.
 --
--- This is the mechanism behind P-04 ("约定 + string.dump 验证") and T-M0-20.
+-- This is the mechanism behind P-04 ("convention + string.dump verification") and T-M0-20.
 -- Feasibility was confirmed on this machine (multi-line, one-line and vararg
 -- functions all dump-MATCH; a function defined from a string chunk is
 -- correctly rejected because it has no file source).

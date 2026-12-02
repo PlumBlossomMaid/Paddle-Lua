@@ -14,8 +14,8 @@
 --
 -- Errors carry a line number and an actionable hint, in the format
 --   paddle.jit.to_static: <file>:<line>: <message>
--- (design doc sec.4 example: "paddle.jit.to_static: my_forward.lua:23: 不支持泛
--- 型 for"), because a user's forward function has a ~95% chance of grazing the
+-- (design doc sec.4 example: "paddle.jit.to_static: my_forward.lua:23: unsupported generic
+-- for"), because a user's forward function has a ~95% chance of grazing the
 -- subset boundary and an opaque "unsupported node type 17" would make the
 -- feature unusable.
 --

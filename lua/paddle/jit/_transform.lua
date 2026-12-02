@@ -7,10 +7,10 @@
 -- compile-time constants is UNROLLED into a straight-line block (the body
 -- repeated once per trip, with the loop variable replaced by its value).
 --
--- Why expand (the user's directive, 2026-12-01: "数量确定时展开有助于某些执行
--- 器或运行时优化算子"): P15's trace records the op sequence executed on one
+-- Why expand (the user's directive, 2026-12-01: "expanding when the count is fixed helps
+-- some executors or runtime op optimisation"): P15's trace records the op sequence executed on one
 -- forward pass and assembles a pir::Program (plan/modules/15-to-static.md
--- sec.1: "跑一遍前向,录下算子序列"). Unrolled code has no control flow, so the
+-- sec.1: "run one forward pass, record the op sequence"). Unrolled code has no control flow, so the
 -- existing trace records it perfectly and the runtime sees each trip's ops
 -- separately (which executors can fuse/optimize). This mirrors Paddle's own
 -- dy2static: convert_range (python/paddle/jit/dy2static/convert_operators.py:

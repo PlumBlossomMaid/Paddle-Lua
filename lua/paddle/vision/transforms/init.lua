@@ -6,7 +6,7 @@
 --   * a transform is a callable object t(x); Compose applies a list in
 --     order (vision.md sec 2.2);
 --   * transforms operate on insight.Array (D26), NOT on paddle.Tensor
---     (12-dataset-vision.md sec 3.2 "transform 内部用 Insight7, 不用
+--     (12-dataset-vision.md sec 3.2 "transform internally uses Insight7, not
 --     Tensor"). ToTensor is the ONLY Insight->Tensor boundary, so it
 --     lands last in a pipeline (vision.md sec 6.3);
 --   * transforms are pure functions (12-dataset-vision.md sec 3.2 --
@@ -40,7 +40,7 @@ local function insight()
   return ins
 end
 
--- ---- Compose: 依序应用 transform 列表 -------------------------------
+-- ---- Compose: apply the transform list in order -------------------------------
 
 local Compose = class()
 Compose._name = "Compose"
@@ -255,11 +255,11 @@ end
 -- probability prob. Upstream _dynamic_apply_image (transforms.py:797-799):
 --   if random.random() < self.prob: return F.hflip(img)
 --     F.hflip = cv2.flip(img, 1)  (functional_cv2.py:262, W axis)
--- Random source: Insight RNG (io.lua shuffle 同源;12-dataset-vision.md
--- §4 ④ 不许 math.random —— 多 worker 下每 lane 随机流必须受控)。
--- Insight hflip = ins.flip(x, 2)  (HWC W 轴;lua_axis_to_cpp 2 -> 1)。
--- 输入为 HWC Array(与 Cifar10/transforms 管线一致,12-dataset-vision
--- §3.2);prob 更像上游默认 0.5。
+-- Random source: Insight RNG (same source as io.lua shuffle; 12-dataset-vision.md
+-- sec.4 (4) forbids math.random -- under multiple workers each lane's random stream must be controlled).
+-- Insight hflip = ins.flip(x, 2)  (HWC W axis; lua_axis_to_cpp 2 -> 1).
+-- input is an HWC Array (same pipeline as Cifar10/transforms, 12-dataset-vision
+-- sec.3.2); prob matches the upstream default 0.5.
 -- ---------------------------------------------------------------------
 
 local RandomHorizontalFlip = class()
@@ -278,7 +278,7 @@ end)
 
 RandomHorizontalFlip.__call = function(self, x)
   local ins = insight()
-  -- 上游 random.random() < prob;Insight rand{1} 得 0-based [0,1) 标量
+    -- upstream random.random() < prob; Insight rand{1} gives a 0-based [0,1) scalar
   local u = ins.rand{ 1 }
   if u:get(0) < self.prob then
     return ins.flip(x, 2)     -- HWC: W = axis 2(1-based),= cv2.flip(img,1)
@@ -292,15 +292,15 @@ end
 --   _apply_image (transforms.py:1419-1443): F.pad(padding) then
 --     _get_param -> (i,j,th,tw);F.crop(img, i, j, th, tw)
 --   _get_param (transforms.py:1393-1418): random.randint(0, h-th) /
---     random.randint(0, w-tw) —— 闭区间;Insight randint 是 numpy 语义
---     [low, high) 开区间,故传 high = h-th+1 / w-tw+1 还原。
+--     random.randint(0, w-tw) -- closed interval; Insight randint is numpy semantics
+--     [low, high) half-open, so pass high = h-th+1 / w-tw+1 to recover it.
 --   F.crop = row-major slice HWC (functional_cv2.py:211-212)
--- v1 只支持 padding_mode='constant'(Insight pad 仅 constant,
---   manipulation.cpp:376-401;edge/reflect/symmetric 显式报错不静默)。
---   输入 HWC Array;size 归一(transforms.py:1384-1387)int -> {s,s};
---   padding int -> 四边一致 / {left,top,right,bottom} (transforms.py:1320)。
--- Insight pad_width 是 2*ndim {before_d0,after_d0,before_d1,...}
---   (manipulation.cpp:380-386),HWC 三个轴 = {top,bottom,left,right,0,0}。
+-- v1 only supports padding_mode='constant' (Insight pad is constant only,
+--   manipulation.cpp:376-401; edge/reflect/symmetric raise an explicit error, never silent).
+--   input is an HWC Array; size normalised (transforms.py:1384-1387) int -> {s,s};
+--   padding int -> same on all four sides / {left,top,right,bottom} (transforms.py:1320).
+-- Insight pad_width is 2*ndim {before_d0,after_d0,before_d1,...}
+--   (manipulation.cpp:380-386); the three HWC axes = {top,bottom,left,right,0,0}.
 -- ---------------------------------------------------------------------
 
 local RandomCrop = class()
@@ -324,13 +324,13 @@ RandomCrop._init = rule {
     error("RandomCrop: padding_mode '" .. tostring(padding_mode)
           .. "' not implemented in v1 (Insight pad is constant-only)", 3)
   end
-  -- size 归一: int -> (th, tw)（transforms.py:1384-1387）
+    -- size normalised: int -> (th, tw) (transforms.py:1384-1387)
   if type(size) == "table" then
     self._th, self._tw = size[1], size[2]
   else
     self._th, self._tw = size, size
   end
-  -- padding 归一: int -> 四边一致;{4} = {l,t,r,b}
+    -- padding normalised: int -> same on all four sides; {4} = {l,t,r,b}
   if padding == nil then
     self._pad = nil
   elseif type(padding) == "number" then
@@ -350,7 +350,7 @@ RandomCrop.__call = function(self, x)
 
   -- pad first (transforms.py:1424-1425)
   if self._pad ~= nil then
-    -- Insight pad_width: {top,bottom,left,right,0,0}（HWC 三轴）
+        -- Insight pad_width: {top,bottom,left,right,0,0} (three HWC axes)
     x = ins.pad(x, { self._pad[2], self._pad[4],
                      self._pad[1], self._pad[3], 0, 0 }, self._fill)
     h = h + self._pad[2] + self._pad[4]
@@ -366,8 +366,8 @@ RandomCrop.__call = function(self, x)
     j = ins.randint(0, w - tw + 1, { 1 }):get(0)
   end
 
-  -- crop: rows [i, i+th), cols [j, j+tw)。ins.slice 1-based 含头不含尾
-  -- (insight_lua.cpp:3074,start-1/stop-1 -> 0-based [i, i+th))。
+    -- crop: rows [i, i+th), cols [j, j+tw). ins.slice is 1-based, excludes the stop
+  -- (insight_lua.cpp:3074, start-1/stop-1 -> 0-based [i, i+th)).
   x = ins.slice(x, 1, i + 1, i + th + 1)
   x = ins.slice(x, 2, j + 1, j + tw + 1)
   return x
