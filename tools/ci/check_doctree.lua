@@ -1,15 +1,15 @@
 -- check_doctree.lua
--- 校验 docs/migration/WORKPLAN.md 工程树的链接完整性(plan/ci.md §5)
--- 用法: lua tools/ci/check_doctree.lua [workplan 路径]
--- 规则:
---   ✅/🔵 节点:指针目标文件必须存在(相对 docs/migration/,含花括号展开)
---   ⬜ /⛔ 节点:不校验存在性(目标是"待创建的产出")
---   指针支持 `+` 多目标与 {a,b}.md 花括号展开;`->` 后是动作描述的行跳过
--- 退出码: 0=通过, 1=有断链
+-- validates the link integrity of the docs/migration/WORKPLAN.md engineering tree (plan/ci.md sec.5)
+-- usage: lua tools/ci/check_doctree.lua [workplan path]
+-- rules:
+--   done/in-progress nodes: the pointer target file must exist (relative to docs/migration/, with brace expansion)
+--   todo/blocked nodes: existence not checked (the target is "output to be created")
+--   pointers support `+` multi-target and {a,b}.md brace expansion; lines after `->` describing actions are skipped
+-- exit code: 0 = pass, 1 = broken link
 --
--- ⚠️ 已知边界:ci.md §5 的「叶节点必须有 完工判据/前置 小节」检查未实现 ——
--- 模块文档(plan/modules/*.md)骨架是六节(modules/README.md),无这两个字段名,
--- 一刀切检查会从第一天全红。等模块文档骨架统一后再补。
+-- known boundary: ci.md sec.5's "leaf node must have completion-criteria/prereq sections" check is not implemented --
+-- module docs (plan/modules/*.md) use the six-section skeleton (modules/README.md) and lack these two field names,
+-- a blanket check would be red from day one. Revisit after the module-doc skeleton is unified.
 
 local path = arg[1] or "docs/migration/WORKPLAN.md"
 local f, err = io.open(path, "r")
@@ -37,7 +37,7 @@ if not fence_close then
 end
 local block = content:sub(fence_open + 3, fence_close - 1)
 
--- 展开 {a,b}.md 花括号 -> a.md b.md
+-- expand {a,b}.md braces -> a.md b.md
 local function expand_braces_all(s)
   local results = { s }
   while true do
@@ -68,10 +68,10 @@ local function expand_braces_all(s)
   return results
 end
 
--- 从指针文本提取目标路径。指针 = `->` 之后、`★` 之前的部分:
--- 多个目标用 `+` 分隔,每个目标取第一个空白分隔的 token 并做花括号展开。
--- ★ 之后的描述散文里出现的裸 .md 文件名(如 "nn.md 基类/容器")不是链接,
--- 不当目标 —— 早期版本从整行抽取,把这些散文词误判成断链(2026-11-28 修)。
+-- extract the target paths from the pointer text. pointer = after `->`, before `★`:
+-- multiple targets separated by `+`; each target takes the first whitespace-separated token and brace-expands it.
+-- bare .md file names in the prose after ★ (like "nn.md base class/containers") are not links,
+-- not treated as targets -- early versions extracted from the whole line and misflagged these prose words as broken (2026-11-28 fix).
 local function target_paths(ptr)
   local spec = ptr
   local star = spec:find("★", 1, true)
@@ -109,7 +109,7 @@ for line in block:gmatch("[^\n]+") do
     local ptr = line:sub(arrow + 2)
     local paths = target_paths(ptr)
     if #paths == 0 then
-      skipped = skipped + 1 -- 指针指向动作描述(如 1.7.0 的"去 luarocks 占位"),跳过
+            skipped = skipped + 1 -- pointer targets an action description (like 1.7.0's "go to luarocks placeholder"), skip
     else
       for _, p in ipairs(paths) do
         if st == "✅" or st == "🔵" then
@@ -119,7 +119,7 @@ for line in block:gmatch("[^\n]+") do
           if p:sub(1, #prefix) ~= prefix then full = prefix .. p end
           local fp = io.open(full, "r")
           if not fp then
-            errors[#errors + 1] = string.format("行 %d [%s] 断链 -> %s", lineno, st, full)
+                        errors[#errors + 1] = string.format("line %d [%s] broken link -> %s", lineno, st, full)
           else
             fp:close()
           end
@@ -133,7 +133,7 @@ end
 
 if #errors > 0 then
   for _, e in ipairs(errors) do io.stderr:write(e, "\n") end
-  io.stderr:write(string.format("doctree FAIL: %d 处断链 (✅/🔵 checked=%d)\n", #errors, checked))
+    io.stderr:write(string.format("doctree FAIL: %d broken links (done/in-progress checked=%d)\n", #errors, checked))
   os.exit(1)
 end
-io.write(string.format("doctree OK: %d 个 ✅/🔵 指针全部存在, %d 个 ⬜/跳过\n", checked, skipped))
+io.write(string.format("doctree OK: %d done/in-progress pointers all exist, %d todo/skipped\n", checked, skipped))

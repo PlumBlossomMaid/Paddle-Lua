@@ -10,7 +10,7 @@
 --     bug, never generated (R36).
 --   - parameter parsing is argrule's job (R27/D31, foundations sec.5.4.4)
 --     but generated wrappers do NOT require it at runtime (api/README
---     sec.2.1: "构建期展开,运行时不调 argrule"). Each wrapper therefore
+--     sec.2.1: "expand at build time, call argrule never at runtime"). Each wrapper therefore
 --     carries its OWN expanded argument mapping -- generated from the
 --     argrule-style rule schema -- and calls the C ABI op directly.
 --   - 1-based conversion (C4/D13): Tensor index semantics are converted

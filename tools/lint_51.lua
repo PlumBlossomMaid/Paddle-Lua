@@ -7,8 +7,8 @@
 -- introduced after 5.1 fails to parse on 5.1 and is reported here.
 --
 -- Stage: P1 / M1 (WORKPLAN T-M1-01). Design: process/conventions.md sec.1.4
---   "用 Lua 5.1 自身的 loadstring 去 load 每个源文件 —— 5.1 编译器本身就
---    是最权威的 5.1 语法检查器。"
+--   "use Lua 5.1's own loadstring to load every source file -- the 5.1 compiler
+--    itself is the most authoritative 5.1 syntax checker."
 --
 -- Usage:
 --   lua tools/lint_51.lua file1.lua file2.lua ...   (explicit file list)
