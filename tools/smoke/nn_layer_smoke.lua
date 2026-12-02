@@ -2,13 +2,13 @@
 -- Covers 09-nn.md sec.5 acceptance subset that belongs to the Layer base:
 --   - auto-registration on a THREE-LEVEL class chain (Layer -> MyBlock ->
 --     MyNet), proving _class_init rewires __index/__newindex on every
---     subclass (foundations.md sec.1.4 "必须走这里")
+--     subclass (foundations.md sec.1.4 "must go through here")
 --   - order book: insertion order, replace keeps position, nil removes
 --   - state_dict key format matches Python byte-for-byte (09-nn.md sec.3.5)
 --   - train/eval recursion + training flag consistency across sublayers
 --   - print(layer) does not crash on any of the five Lua versions
---     (Penlight's default __tostring reads obj._class -- 坑④)
---   - 200-layer state_dict does not overflow (explicit stack, 坑③)
+--     (Penlight's default __tostring reads obj._class -- pitfall 4)
+--   - 200-layer state_dict does not overflow (explicit stack, pitfall 3)
 --   - class.cast forbidden (broken instance without FIELDS)
 --
 -- Build first:  cmake -S . -B build-test
@@ -185,14 +185,14 @@ for _, sub in net:named_sublayers() do
          "sublayer training == false after eval()")
 end
 
--- --- 7: print(layer) does not crash (坑④: default __tostring reads
+-- --- 7: print(layer) does not crash (pitfall 4: default __tostring reads
 -- obj._class, must resolve through layer_index to the class table) ------
 local okp, serr = pcall(function() return tostring(net) end)
 assert(okp, "print(layer) must not crash: " .. tostring(serr))
 local okp2 = pcall(function() print(net) end)
 assert(okp2, "print(net) no crash")
 
--- --- 8: 200-layer chain, state_dict with explicit stack (坑③) ---------
+-- --- 8: 200-layer chain, state_dict with explicit stack (pitfall 3) ---------
 local Deep = class(Layer)
 Deep._name = "Deep"
 function Deep:_init(depth)

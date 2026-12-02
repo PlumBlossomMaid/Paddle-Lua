@@ -1,13 +1,13 @@
--- tools/smoke/resnet18_trace_smoke.lua -- P15 验收(15-to-static.md §5)
--- trace 一个真实 ResNet18(CIFAR 结构),验证:
---   1. traced(x) == eager(x) 逐位一致(eval 模式,推理语义)
---   2. trace 耗时 < 前向 10x
---   3. save() 产物 + Python paddle.jit.load 读回一致
---      (py_resnet_readback.py 复用 py_jit_readback 思路)
+-- tools/smoke/resnet18_trace_smoke.lua -- P15 acceptance (15-to-static.md sec.5)
+-- trace a real ResNet18 (CIFAR structure), verifying:
+--   1. traced(x) == eager(x) bit for bit (eval mode, inference semantics)
+--   2. trace time < 10x forward
+--   3. save() output + Python paddle.jit.load reads back identically
+--      (py_resnet_readback.py reuses the py_jit_readback approach)
 --
--- Invariant (P15-A 推理先行):net 必须 eval 模式下 trace —— bn 的
--- is_test attr 在录制时被固化,eval 录 = 推理语义,与 run 的
--- is_test=true 一致;train 模式录制会让 run 时的 bn 走训练语义。
+-- Invariant (P15-A inference first): the net must be traced in eval mode -- the bn
+-- is_test attr is frozen at record time; recording in eval = inference semantics, consistent with
+-- run's is_test=true; recording in train mode would make run's bn use training semantics.
 --
 -- Run (repo root, x64 env):
 --   set PATH=E:\code\Paddle\build-nopy\paddle\common;E:\code\Paddle\build-nopy\paddle\phi;%PATH%
@@ -33,7 +33,7 @@ local function check(cond, msg)
   end
 end
 
--- ---- model: CIFAR ResNet18 + 显式 fc 初始化(与 cifar10.lua 同款) ----
+-- ---- model: CIFAR ResNet18 + explicit fc init (same as cifar10.lua) ----
 local nn = paddle.nn
 local net = paddle.vision.models.resnet18{ num_classes = 10 }
 local old_g = core.has_grad()
@@ -46,12 +46,12 @@ for _, p in ipairs(net:parameters()) do
   end
 end
 core.set_has_grad(old_g)
-net:eval()  -- bn 推理语义(bn 的 is_test 在录制时固化)
+net:eval()  -- bn inference semantics (bn's is_test frozen at record time)
 
--- stub 输入:B=2, 常量 0.5(确定性,不依赖 CIFAR 数据)
+-- stub input: B=2, constant 0.5 (deterministic, independent of CIFAR data)
 local x = full({ 2, 3, 32, 32 }, 0.5)
 
--- eager 参考在 TRACE 之前全部算好(net 内部状态必须零污染)
+-- eager references are all computed BEFORE the TRACE (net internal state must be unpolluted)
 local t0 = os.clock()
 local e_ref
 for i = 1, 10 do
@@ -59,20 +59,20 @@ for i = 1, 10 do
 end
 local fwd_avg = (os.clock() - t0) / 10
 local x2 = full({ 2, 3, 32, 32 }, 0.25)
-local e2 = net(x2)  -- 与 x2 同批次的预 trace 参考
+local e2 = net(x2)  -- the pre-trace reference for the same batch as x2
 local x2b = x2:to_host_bytes()
 local b0, b1, b2, b3 = string.byte(x2b, 1, 4)
 print(("DIAG: x2 first float bytes = %02x %02x %02x %02x (0.25=0x3e800000)"
    ):format(b0, b1, b2, b3))
 
--- trace(eval 下录制)
+-- trace (recorded under eval)
 local t1 = os.clock()
 local traced = paddle.jit.trace(net, x)
 local trace_time = os.clock() - t1
 check(trace_time < 10 * fwd_avg,
       ("trace %.3fs >= 10x forward %.3fs"):format(trace_time, fwd_avg))
 
--- 逐位一致
+-- bit-for-bit identical
 local r = traced(x)
 local function head4(t)
   local s = t:to_host_bytes()
@@ -94,12 +94,12 @@ check(bytes_t == bytes_e, "ResNet18 traced(x) != eager(x) bitwise")
 local v1 = r:item(1)
 check(type(v1) == "number", "traced output not a number")
 
--- 再跑一次新输入:输入替换仍一致(x2/e2 已在 trace 前就绪)
+-- run once more with new input: input replacement still matches (x2/e2 were ready before trace)
 print(("DIAG: eager(x)  = %s"):format(head4(e_ref)))
 print(("DIAG: eager(x2) = %s"):format(head4(e2)))
 local r2 = traced(x2)
 print(("DIAG: traced(x2) = %s"):format(head4(r2)))
--- 诊断:替换是否根本没生效(r2 == routed == 用旧输入的 traced(x))
+-- diagnosis: did the replacement not take effect at all (r2 == routed == traced(x) using the old input)
 local rout = traced(x)
 print(("DIAG: traced(x2)==traced(x)? %s"):format(
   r2:to_host_bytes() == rout:to_host_bytes() and "YES (substitution broke)"
@@ -133,7 +133,7 @@ end
 check(r2:to_host_bytes() == e2:to_host_bytes(),
       "ResNet18 traced(x2) != eager(x2) input substitution broken")
 
--- save + 落盘供 Python 读回
+-- save + write to disk for Python read-back
 traced.save("build-test/resnet18_trace")
 
 local fjson = io.open("build-test/resnet18_trace.json", "rb")

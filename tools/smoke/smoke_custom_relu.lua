@@ -1,12 +1,12 @@
--- tools/smoke/smoke_custom_relu.lua -- P16 custom-op 核心探针
--- 目标:验证自定义算子 DLL 能被(pd_load_op_meta_info)加载、注册到
--- custom_op. 前缀的 PIR 方言,并能经 C ABI 执行函数
--- (pd_custom_op_run, paddle_c.h Group 14)跑 forward。
+-- tools/smoke/smoke_custom_relu.lua -- P16 custom-op core probe
+-- goal: verify a custom op DLL can be loaded (pd_load_op_meta_info), registered into the
+-- custom_op. prefixed PIR dialect, and executed forward through the C ABI
+-- (pd_custom_op_run, paddle_c.h Group 14).
 --
--- 先由外部编译 custom_relu_op.cc 成 custom_relu.dll
--- (见 build_test.cmd),再:
+-- first compile custom_relu_op.cc externally into custom_relu.dll
+-- (see build_test.cmd), then:
 --   1. core.load_custom_op(dso)   -> {op_name -> true}
---   2. core.custom_op_run("custom_relu", {x}) -> {y},对拍 relu
+--   2. core.custom_op_run("custom_relu", {x}) -> {y}, compare with relu
 package.path = "./lua/?.lua;./lua/?/init.lua;" .. package.path
 package.cpath = "./build-test/?.dll;" .. package.cpath
 
@@ -26,7 +26,7 @@ if not f then
 end
 f:close()
 
--- 1. 加载(注册到 custom_op. 方言 + legacy OpInfo)
+-- 1. load (registered into the custom_op. dialect + legacy OpInfo)
 local ops = core.load_custom_op(DSO)
 local opnames = {}
 for k in pairs(ops) do opnames[#opnames + 1] = k end
@@ -37,7 +37,7 @@ if not ops.custom_relu then
   os.exit(1)
 end
 
--- 2. relu 数值对拍:core.custom_op_run(op, {x}) -> {y}
+-- 2. relu numeric comparison: core.custom_op_run(op, {x}) -> {y}
 local x = full({ 2, 3 }, -1.0)
 local x2 = full({ 2, 3 }, 0.5)
 local out = core.custom_op_run("custom_relu", { x })
@@ -49,11 +49,11 @@ local y = out[1]
 local out2 = core.custom_op_run("custom_relu", { x2 })
 local y2 = out2[1]
 
--- 期望:relu(-1) = 0,relu(0.5) = 0.5 (0x3f000000, 小端 00 00 00 3f)
+-- expected: relu(-1) = 0, relu(0.5) = 0.5 (0x3f000000, little-endian 00 00 00 3f)
 local fb = y:to_host_bytes():sub(1, 4)
 local fb2 = y2:to_host_bytes():sub(1, 4)
 local zero = string.char(0, 0, 0, 0)
-local half = string.char(0, 0, 0, 0x3f) -- 0.5 = 0x3f000000, 小端 00 00 00 3f
+local half = string.char(0, 0, 0, 0x3f) -- 0.5 = 0x3f000000, little-endian 00 00 00 3f
 local ok1 = fb == zero
 local ok2 = fb2 == half
 print(("relu(-1)=0: %s  relu(0.5)=0.5: %s"):format(

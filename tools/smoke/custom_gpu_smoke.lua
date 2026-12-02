@@ -1,12 +1,12 @@
--- tools/smoke/custom_gpu_smoke.lua -- P16 CUDA 验收(16-cpp-extension.md
--- 验收第 3 条 "CUDA 版本同上")。
--- 官方 demo_ci 的 custom_relu **.cc + .cu 零改动**经 nvcc 编译加载,
--- 跑在 GPU tensor 上:
---   1. forward 派发 x.is_gpu() -> relu_cuda_forward(GPU kernel)
---   2. eager backward -> PD_BUILD_GRAD_OP 反向 kernel
--- 需要 GPU 宿主:build-test-cuda/luajit.exe(device 层报 gpu:0)+
--- CUDA toolkit 在 PATH + PADDLE_BUILD_DIR=Paddle build-cuda +
--- PADDLE_LUA_BUILD=build-test-cuda(见 .qwen/tmp/run_custom_gpu_smoke.bat)。
+-- tools/smoke/custom_gpu_smoke.lua -- P16 CUDA acceptance (16-cpp-extension.md
+-- acceptance item 3 "CUDA version as above").
+-- The official demo_ci custom_relu **.cc + .cu, zero changes**, compiled and loaded by nvcc,
+-- running on a GPU tensor:
+--   1. forward dispatches x.is_gpu() -> relu_cuda_forward (GPU kernel)
+--   2. eager backward -> PD_BUILD_GRAD_OP backward kernel
+-- needs a GPU-hosted build: build-test-cuda/luajit.exe (the device layer reports gpu:0) +
+-- the CUDA toolkit on PATH + PADDLE_BUILD_DIR=Paddle build-cuda +
+-- PADDLE_LUA_BUILD=build-test-cuda (see .qwen/tmp/run_custom_gpu_smoke.bat).
 package.path = "./lua/?.lua;./lua/?/init.lua;" .. package.path
 package.cpath = "./build-test-cuda/?.dll;" .. package.cpath
 
@@ -47,13 +47,13 @@ assert(type(ops.custom_relu) == "function", "custom_relu not registered")
 
 local CUDA = core.pd_place_new(core.PD_PLACE_CUDA, 0)
 local ZERO = string.char(0, 0, 0, 0)
-local HALF = string.char(0, 0, 0, 0x3f) -- 0.5 = 0x3f000000 小端
+local HALF = string.char(0, 0, 0, 0x3f) -- 0.5 = 0x3f000000 little-endian
 local ONE = string.char(0, 0, 0x80, 0x3f)
 
--- ---- 1. forward 派发到 GPU kernel ----
+-- ---- 1. forward dispatches to the GPU kernel ----
 -- setgrad first: paddle.full products default stop_gradient=true (Q-28),
 -- no autograd graph -> grad() dies in unsafe_autograd_meta (utils.cc:119)
-local x1 = setgrad(paddle.full{ {2, 3}, -1.0 }) -- 默认设备 = gpu(全 -1)
+local x1 = setgrad(paddle.full{ {2, 3}, -1.0 }) -- default device = gpu (all -1)
 local y1 = ops.custom_relu(x1)
 assert(type(y1) == "userdata", "forward returns a Tensor")
 assert(tostring(y1):find("gpu:0", 1, true),
@@ -61,18 +61,18 @@ assert(tostring(y1):find("gpu:0", 1, true),
          .. tostring(y1))
 assert(y1:to_host_bytes():sub(1, 4) == ZERO, "relu_gpu(-1) == 0")
 
-local x2 = setgrad(paddle.full{ {2, 3}, 0.5 }) -- 全 0.5
+local x2 = setgrad(paddle.full{ {2, 3}, 0.5 }) -- all 0.5
 local y2 = ops.custom_relu(x2)
 assert(y2:to_host_bytes():sub(1, 4) == HALF, "relu_gpu(0.5) == 0.5")
 assert(tostring(y2):find("gpu:0", 1, true), "y2 on gpu:0")
 
--- ---- 2. eager backward -> GPU 反向 kernel ----
+-- ---- 2. eager backward -> GPU backward kernel ----
 local seed = core.pd_op_full({ 2, 3 }, 1.0, core.PD_DTYPE_FLOAT32, CUDA)
 local g1 = paddle.autograd.grad{ outputs = y1, inputs = { x1 },
                                  grad_outputs = seed }
 assert(type(g1) == "table" and #g1 == 1, "grad returns 1 grad")
 local g1b = g1[1]:to_host_bytes()
--- relu(-1)=0 -> mask 0 -> gX 全 0(前 6 个 f32 共 24B)
+-- relu(-1)=0 -> mask 0 -> gX all 0 (first 6 f32 = 24B)
 for i = 1, 6 do
   local v = f32_at(g1b, (i - 1) * 4 + 1)
   assert(v == 0, ("gX_relu(-1)[%d] == 0 (got %g)"):format(i, v))

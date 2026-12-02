@@ -1,4 +1,4 @@
--- tools/smoke/initializer_smoke.lua -- paddle.nn.initializer (P9 遗留补齐)
+-- tools/smoke/initializer_smoke.lua -- paddle.nn.initializer (P9 leftover fill)
 -- Validates lua/paddle/nn/initializer.lua against the Python contracts:
 --   initializer.py:154 calculate_gain  (gain table + leaky_relu param)
 --   initializer.py:173 _compute_fans   (0/1/2-d + conv kernel)

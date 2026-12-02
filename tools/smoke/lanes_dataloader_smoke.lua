@@ -1,14 +1,14 @@
 -- tools/smoke/lanes_dataloader_smoke.lua -- M2 3.2: DataLoader multi-worker
--- (Lanes, 13-lanes.md §6 acceptance + api/io.md §4/§6 契约)
+-- (Lanes, 13-lanes.md sec.6 acceptance + api/io.md sec.4/sec.6 contract)
 --
--- 覆盖:
---   1. num_workers=2/4 与单 worker 的 batch 逐位一致
---   2. 固定种子下多 worker 与单 worker 数据顺序一致(seed=42)
---   3. drop_last 尾批行为与单 worker 一致
---   4. worker 里 error() -> 主 lane 收到完整错误信息(含 batch_no)
---   5. 迭代中途 break,worker 正确退出;重新 iter() 无残留
---   6. 工厂函数 + dataset_len 形态;实例 + num_workers>0 报错
---   7. IterableDataset + num_workers>0 报错
+-- covers:
+--   1. num_workers=2/4 matches single-worker batches bit for bit
+--   2. with a fixed seed multi-worker and single-worker data order match (seed=42)
+--   3. drop_last tail-batch behaviour matches single worker
+--   4. error() inside a worker -> the main lane receives the full error (including batch_no)
+--   5. break mid-iteration, workers exit cleanly; re-iter() leaves no residue
+--   6. factory-function + dataset_len form; instance + num_workers>0 raises
+--   7. IterableDataset + num_workers>0 raises
 --
 -- Run (from repo root, same env as io_smoke):
 --   PATH=<paddle runtime dll dirs>;$PATH luajit tools/smoke/lanes_dataloader_smoke.lua
@@ -18,7 +18,7 @@ package.cpath = "./build-test/dl-deps/luajit-lib/?.dll;" .. package.cpath
 package.cpath = "./build-test/dl-deps/luajit-lib/?/core.dll;" .. package.cpath
 package.path = "./lua/?.lua;./lua/?/init.lua;" .. package.path
 package.path = "./build-test/dl-deps/luajit-lib/?.lua;" .. package.path
--- smoke 专用的 dataset 模块(worker 需通过 package.path 找到它)
+-- smoke-only dataset module (workers find it through package.path)
 package.path = "./tools/smoke/?.lua;" .. package.path
 -- Insight7 (shuffle RNG, soft dep)
 package.path = "E:/code/Insight7/bindings/lua/?.lua;E:/code/Insight7/bindings/lua/?/init.lua;" .. package.path
@@ -39,7 +39,7 @@ if not LANES_OK then
   os.exit(0)
 end
 
--- 工厂函数形态的 data source:worker 内 require(无 upvalue,可 dump)
+-- factory-function data source: require inside workers (no upvalues, dumpable)
 local function factory(cfg)
   local mod = require "lanes_smoke_ds"
   return mod.NumDS(cfg.n)
@@ -74,13 +74,13 @@ local function eq_list(a, b, msg)
 end
 
 -- ---------------------------------------------------------------------
--- 1. num_workers=2/4 与单 worker 逐位一致(不 shuffle)
+-- 1. num_workers=2/4 match single worker bit for bit (no shuffle)
 -- ---------------------------------------------------------------------
 local function collect_all(nw)
   local dl
   if nw == 0 then
-    -- 单 worker:Dataset 实例形态(factory 在无 upvalue 且仅依赖可 require 模块,
-    -- 主 lane 直接调它构造实例;多 worker 才把 factory 本身传进 lane)
+        -- single worker: Dataset instance form (the factory has no upvalues and only depends on requireable modules,
+        -- so the main lane constructs the instance directly; only with multiple workers is the factory itself sent into a lane)
     dl = io.DataLoader{ dataset = factory{ n = 10 },
                         num_workers = 0, batch_size = 4 }
   else
@@ -107,9 +107,9 @@ eq_list(four[2], single[2], "nw=4 batch[2] == single")
 eq_list(four[3], single[3], "nw=4 batch[3] == single")
 
 -- ---------------------------------------------------------------------
--- 2. 固定种子下多 worker 与单 worker 顺序一致(shuffle seed=42)
---    shuffle 采样在主 lane 的 batch_sampler,worker 只按索引取数,
---    所以顺序天然一致(api/io.md §6 坑②)。
+-- 2. with a fixed seed multi-worker and single-worker order match (shuffle seed=42)
+--    shuffle sampling lives in the main lane's batch_sampler; workers only fetch by index,
+--    so the order matches naturally (api/io.md sec.6 pitfall 2).
 -- ---------------------------------------------------------------------
 local function collect_shuffle(nw)
   local dl
@@ -138,7 +138,7 @@ for i = 1, #s_single do
 end
 
 -- ---------------------------------------------------------------------
--- 3. worker 错误传播:BadDS 在某索引 error -> 主 lane 完整信息
+-- 3. worker error propagation: BadDS errors at some index -> the main lane gets the full message
 -- ---------------------------------------------------------------------
 local ok_err, err_msg = pcall(function()
   local dl = io.DataLoader{
@@ -149,7 +149,7 @@ local ok_err, err_msg = pcall(function()
     config = { n = 10, bad_at = 5 },
     dataset_len = 10, num_workers = 2, batch_size = 4,
   }
-  for _ in dl:iter() do end   -- 某一批触发坏的索引
+    for _ in dl:iter() do end   -- some batch triggers the bad index
 end)
 check(not ok_err, "bad index in worker must raise")
 check(tostring(err_msg):find("injected dataset error") ~= nil,
@@ -158,7 +158,7 @@ check(tostring(err_msg):find("batch") ~= nil,
   "worker error carries batch context")
 
 -- ---------------------------------------------------------------------
--- 4. break 后重新 iter():旧 worker 池被清理,新轮次正常
+-- 4. re-iter() after break: the old worker pool is cleaned up, new rounds work normally
 -- ---------------------------------------------------------------------
 local dlb = io.DataLoader{
   dataset = factory, config = { n = 10 },
@@ -173,9 +173,9 @@ check(n2 == 1, "reopen: batch no restarts at 1")
 check(b2 ~= nil and b2:numel() == 4, "reopen: valid size-4 batch")
 
 -- ---------------------------------------------------------------------
--- 5. 工厂形态契约
+-- 5. factory-form contract
 -- ---------------------------------------------------------------------
--- 实例 + num_workers>0 -> 报错
+-- instance + num_workers>0 -> error
 local ok1 = pcall(function()
   local RealDS = require("pl.class")(io.Dataset)
   function RealDS:len() return 10 end
@@ -185,14 +185,14 @@ end)
 check(not ok1,
   "Dataset instance + num_workers>0 must raise (factory required)")
 
--- 工厂 + 缺 dataset_len -> 报错
+-- factory + missing dataset_len -> error
 local ok2 = pcall(function()
   io.DataLoader{ dataset = factory, config = { n = 10 },
                  num_workers = 2, batch_size = 4 }
 end)
 check(not ok2, "factory without dataset_len must raise")
 
--- IterableDataset + num_workers>0 -> 报错
+-- IterableDataset + num_workers>0 -> error
 local ok3 = pcall(function()
   local IterDS = require("pl.class")(io.IterableDataset)
   function IterDS:iter() return function() return nil end end

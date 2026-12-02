@@ -1,21 +1,21 @@
--- tools/smoke/nn_containers_smoke.lua -- M1 2.9.5: paddle.nn 容器
--- (Sequential / LayerList / LayerDict)。镜像 Python 容器测试的行为
--- 断言:
---   test/legacy_test/test_layerlist.py        (空表 insert 边界)
+-- tools/smoke/nn_containers_smoke.lua -- M1 2.9.5: paddle.nn containers
+-- (Sequential / LayerList / LayerDict). Mirrors the behaviour the Python container tests
+-- assert:
+--   test/legacy_test/test_layerlist.py        (empty-list insert boundaries)
 --   test/legacy_test/test_imperative_container_layerlist.py
---       (append/insert/extend/负数下标/len/forward 依序 shape)
---   nn.md §2.2                                (构造、len、iter 形态)
---   container.py LayerDict(构造/update/keys/values/len/iter)
+--       (append/insert/extend/negative index/len/forward in order by shape)
+--   nn.md sec.2.2                            (construction, len, iter forms)
+--   container.py LayerDict (construction/update/keys/values/len/iter)
 --
--- 覆盖:
---   LayerList:变长构造、len、iter(1-based)、数字下标(正/负)、
---     append/insert(边界与搬移序)/extend、state_dict 键名 0-based
---     (D-R15,与 Python 逐字符一致)、is_a(nn.Layer)
---   Sequential:纯构造 + 命名对构造、forward 依序执行(probe 层)、
---     append/insert/extend、数字/字符串下标、state_dict 键名前缀
---   LayerDict:构造、update(新键/覆盖键)、keys/values/iter 顺序、len
---   5.1 行为:#ml == 0(ipairs 跑空的镜像,见 nn.md §4 diff 4)
---   argrule 门禁:坏构造(非 Layer 元素 / 命名对缺 name)报错
+-- covers:
+--   LayerList: variadic construction, len, iter (1-based), numeric index (positive/negative),
+--     append/insert (boundaries and shift order)/extend, state_dict key names 0-based
+--     (D-R15, character-for-character identical to Python), is_a(nn.Layer)
+--   Sequential: plain construction + named-pair construction, forward runs in order (probe layer),
+--     append/insert/extend, numeric/string index, state_dict key prefix
+--   LayerDict: construction, update (new key/overwrite key), keys/values/iter order, len
+--   5.1 behaviour: #ml == 0 (the mirror of ipairs running empty, see nn.md sec.4 diff 4)
+--   argrule gates: bad construction (non-Layer element / named pair missing name) raises
 --
 -- Run (from the repo root, same env as nn_layers_smoke):
 --   PATH=<paddle runtime dll dirs>;$PATH luajit tools/smoke/nn_containers_smoke.lua
@@ -63,10 +63,10 @@ local function shape_of(t)
   return t:shape()
 end
 
--- 层探针:forward 把 tag 追加到输入表,返回同一个表 —— 验证容器
--- 「依序执行 + 传参」,不依赖任何 tensor 数值(纯 Lua 层)。
--- 构造必须用位置调用 SeqProbe("a"):pl.class 的表调用 SeqProbe{ "a" }
--- 会把 { "a" } 整表当唯一参数传给 _init(tag),tag 变成表而非字符串。
+-- layer probe: forward appends tag to the input table and returns the same table -- verifies containers
+-- "run in order + pass arguments", independent of any tensor values (pure Lua layer).
+-- construction must use the positional call SeqProbe("a"): pl.class's table call SeqProbe{ "a" }
+-- would pass the whole { "a" } table as the single argument to _init(tag), making tag a table, not a string.
 local class = require "pl.class"
 local SeqProbe = class(nn.Layer)
 SeqProbe._name = "SeqProbe"
@@ -80,7 +80,7 @@ function SeqProbe:forward(x)
 end
 
 -- ---------------------------------------------------------------------
--- 1. LayerList:构造 / len / iter / 下标
+-- 1. LayerList: construction / len / iter / index
 -- ---------------------------------------------------------------------
 local l1, l2, l3 = nn.Linear{2, 4}, nn.Linear{4, 8}, nn.Linear{8, 2}
 local ml = nn.LayerList{ l1, l2, l3 }
@@ -99,7 +99,7 @@ check(#seen == 3 and seen[1][1] == 1 and seen[3][2] == l3,
   "LayerList iter is 1-based in order")
 
 -- ---------------------------------------------------------------------
--- 2. LayerList:append / insert / extend(镜像 container.py 语义)
+-- 2. LayerList: append / insert / extend (mirroring container.py semantics)
 -- ---------------------------------------------------------------------
 local ml2 = nn.LayerList{}
 ml2:append(l1)
@@ -115,7 +115,7 @@ ml2:insert(-1, ly)
 -- (0-based);Lua 1-based:ml2[3]==ly, ml2[4]==l2(container.py:689-695)
 check(ml2:len() == 4 and ml2[3] == ly and ml2[4] == l2,
   "LayerList insert(-1) == before last (container.py:689-695)")
--- 空表 insert(0) 成功、insert(1) 报错(test_layerlist.py 镜像)
+-- empty-list insert(0) succeeds, insert(1) raises (test_layerlist.py mirror)
 local mt0 = nn.LayerList{}
 mt0:insert(0, l1)
 check(mt0:len() == 1 and mt0[1] == l1, "LayerList empty insert(0) ok")
@@ -125,7 +125,7 @@ check(not okk, "LayerList empty insert(1) must raise (test_layerlist.py)")
 local ml3 = nn.LayerList{}
 ml3:extend({ l1, l2 })
 check(ml3:len() == 2 and ml3[1] == l1 and ml3[2] == l2, "LayerList extend")
--- state_dict 键名 0-based(D-R15,与 Python 逐字符一致)
+-- state_dict key names 0-based (D-R15, character-for-character identical to Python)
 local mlsd = nn.LayerList{ nn.Linear{2, 3} }
 local sd = mlsd:state_dict()
 check(sd["0.weight"] ~= nil and sd["0.bias"] ~= nil,
@@ -133,18 +133,18 @@ check(sd["0.weight"] ~= nil and sd["0.bias"] ~= nil,
 check(sd["1.weight"] == nil, "LayerList state_dict has no phantom key")
 
 -- ---------------------------------------------------------------------
--- 3. Sequential:构造 + forward 依序(探针层)+ 命名对
+-- 3. Sequential: construction + forward in order (probe layer) + named pairs
 -- ---------------------------------------------------------------------
--- SeqProbe 是普通 pl.class 类(无 argrule):必须用位置调用 SeqProbe("a")
--- ——表调用 SeqProbe{ "a" } = SeqProbe({ "a" }),pl.class 会把整表当
--- 唯一参数传进 _init(tag),tag 变成表而非字符串。
+-- SeqProbe is a plain pl.class class (no argrule): must use the positional call SeqProbe("a")
+-- -- the table call SeqProbe{ "a" } = SeqProbe({ "a" }), and pl.class passes the whole table
+-- as the single argument to _init(tag), making tag a table, not a string.
 local seq = nn.Sequential{ SeqProbe("a"), SeqProbe("b"), SeqProbe("c") }
 local acc = seq({})
 check(acc[1] == "a" and acc[2] == "b" and acc[3] == "c",
   "Sequential forward runs layers in order")
 check(seq:len() == 3, "Sequential len")
 check(seq[1] ~= nil and seq[3] ~= nil, "Sequential int index works")
--- 命名对构造(容器.py:808-816 的 (name, layer) pair 列表形态)
+-- named-pair construction (the (name, layer) pair list form of container.py:808-816)
 local seq2 = nn.Sequential{ { "fc1", SeqProbe("a") },
                              { "fc2", SeqProbe("b") } }
 check(seq2:len() == 2, "Sequential named pairs len")
@@ -156,23 +156,23 @@ local acc2 = seq2({})
 check(acc2[1] == "a" and acc2[2] == "b",
   "Sequential named forward runs in order")
 check(seq2:iter() ~= nil, "Sequential iter exists")
--- append 命名对容器也可用(键名 str(len),与 Python container.py:848 一致)
+-- append works on named-pair containers too (key name str(len), same as Python container.py:848)
 seq2:append(l3)
 check(seq2:len() == 3 and seq2[3] == l3, "Sequential append on named pairs")
--- insert / extend 只在纯层构造上测:命名对容器键名不是连续数字
--- (container.py:679-695 用 str(i) 搬移,Python 对命名对容器 insert 同样
--- 无效/报错)——镜像上游语义,不在命名对上跑 insert。
+-- insert / extend are only tested on plain construction: named-pair container keys are not consecutive numbers
+-- (container.py:679-695 shifts with str(i); Python is likewise
+-- invalid/raises for insert on named-pair containers) -- mirroring upstream, no insert on named pairs.
 local seq3 = nn.Sequential{ SeqProbe("x"), SeqProbe("y") }
 seq3:insert(1, SeqProbe("z"))
 check(seq3:len() == 3 and seq3[2] ~= nil, "Sequential insert shifts")
 seq3:extend({ SeqProbe("w") })
 check(seq3:len() == 4, "Sequential extend")
--- 坏构造报错(非 Layer / 命名对缺 name)
+-- bad construction raises (non-Layer / named pair missing name)
 local okk = pcall(function() nn.Sequential{ l1, "not-a-layer" } end)
 check(not okk, "Sequential non-Layer element must raise")
 local okk = pcall(function() nn.Sequential{ { l1, l1 } } end)
 check(not okk, "Sequential pair without string name must raise")
--- state_dict 键名前缀(命名对 "fc1",纯构造 "0")
+-- state_dict key prefix (named pair "fc1", plain construction "0")
 local seqsd = nn.Sequential{ { "fc1", nn.Linear{2, 3} } }
 local sd2 = seqsd:state_dict()
 check(sd2["fc1.weight"] ~= nil, "Sequential state_dict uses pair name")
@@ -182,7 +182,7 @@ check(sd3["0.weight"] ~= nil, "Sequential state_dict uses 0-based name")
 check(seq:is_a(nn.Layer) and seq2:is_a(nn.Layer), "Sequential is_a(nn.Layer)")
 
 -- ---------------------------------------------------------------------
--- 4. LayerDict:构造 / update / keys / values / iter / len
+-- 4. LayerDict: construction / update / keys / values / iter / len
 -- ---------------------------------------------------------------------
 local ld = nn.LayerDict{ { "conv1", l1 }, { "conv2", l2 }, { "conv3", l3 } }
 check(ld:len() == 3, "LayerDict len == 3")
@@ -198,7 +198,7 @@ for k, l in ld:iter() do
 end
 check(#dseen == 3 and dseen[2][1] == "conv2" and dseen[3][2] == l3,
   "LayerDict iter yields (key, layer) in order")
--- update:新键 len+1,覆盖键 len 不变(容器.py:39-330)
+-- update: new key len+1, overwrite key len unchanged (container.py:39-330)
 ld:update("conv4", lx)
 check(ld:len() == 4 and ld["conv4"] == lx, "LayerDict update adds key")
 ld:update("conv2", lx)
@@ -206,14 +206,14 @@ check(ld:len() == 4 and ld["conv2"] == lx, "LayerDict update overwrites key")
 local okk = pcall(function() nn.LayerDict{ { 1, l1 } } end)
 check(not okk, "LayerDict non-string key must raise")
 check(ld:is_a(nn.Layer), "LayerDict is_a(nn.Layer)")
--- state_dict(D-R15:键名是给 sublayer 的名字)
+-- state_dict (D-R15: the key name is the sublayer's name)
 local ldsd = nn.LayerDict{ { "fc", nn.Linear{2, 3} } }
 local sd4 = ldsd:state_dict()
 check(sd4["fc.weight"] ~= nil, "LayerDict state_dict uses key name")
 
 -- ---------------------------------------------------------------------
--- 5. 真实 tensor 路径:Sequential(Linear) 数值 shape(镜像
---    test_imperative_container_layerlist.py 的 shape 断言)
+-- 5. real tensor path: Sequential(Linear) numeric shape (mirroring
+--    the shape assertions of test_imperative_container_layerlist.py)
 -- ---------------------------------------------------------------------
 local net = nn.Sequential{ nn.Linear{4, 4}, nn.Linear{4, 2} }
 local x = ctensor({ 5, 4 }, 1.0)

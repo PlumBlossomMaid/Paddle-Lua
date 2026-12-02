@@ -3,7 +3,7 @@
 -- assertion LOGIC (input -> formula expectation -> numeric compare with
 -- rtol=1e-5). Lua side computes the same formula the Python test uses
 -- (np.maximum etc.) on fixed constant inputs; the paddle op output must
--- match. 用户纪律 2026-10-25: Python 有的测试 Lua 必须有同样逻辑。
+-- match. User discipline 2026-10-25: tests Python has, Lua must mirror with the same logic.
 --
 -- Covered (16 activations, all argrule-wrapped):
 --   relu / leaky_relu / silu / sigmoid / tanh / gelu / softmax /
@@ -143,7 +143,7 @@ local y = F.log_softmax{ cvec(3, 1.0) }
 close(item(y, 1), math.log(1.0 / 3.0), "log_softmax const == log(1/3)")
 
 -- ---------------------------------------------------------------------
--- 9: softplus -- (1/beta)*log(1+e^(beta*x)), threshold=20 显式给 Python 契约
+-- 9: softplus -- (1/beta)*log(1+e^(beta*x)), threshold=20 explicitly given per the Python contract
 -- ---------------------------------------------------------------------
 -- softplus(0) = ln(2)
 local y = F.softplus{ cvec(3, 0.0) }
@@ -231,7 +231,7 @@ local y = F.selu{ cvec(3, 2.0) }
 close(item(y, 1), 1.0507009873554805 * 2.0, "selu(2) == scale*2")
 
 -- ---------------------------------------------------------------------
--- 18: argrule gates (坏类型 / 未知键 / 命名调用)
+-- 18: argrule gates (bad type / unknown key / named call)
 -- ---------------------------------------------------------------------
 local okk, err = pcall(function() F.relu{ x = 42 } end)
 check(not okk, "relu{42} must raise (bad tensor type)")
@@ -247,7 +247,7 @@ check(err ~= nil and err:find("inplace") ~= nil,
        ("inplace error is explicit, got: %s"):format(tostring(err)))
 
 -- ---------------------------------------------------------------------
--- 19: 第二批激活(2.9.3.2)-- 镜像 Python 公式
+-- 19: second activation batch (2.9.3.2) -- mirror the Python formulas
 -- ---------------------------------------------------------------------
 
 -- softsign: x/(1+|x|)  (test_activation_op.py TestSoftsign)
@@ -260,7 +260,7 @@ close(item(y, 1), -0.5 / 1.5, "softsign(-0.5)")
 local y = F.tanhshrink{ cvec(3, 1.0) }
 close(item(y, 1), 1.0 - math.tanh(1.0), "tanhshrink(1)")
 
--- swish: x*sigmoid(x) = silu 语义同 swish(独立算子 swish)
+-- swish: x*sigmoid(x) = silu; same semantics as swish (separate swish op)
 local y = F.swish{ cvec(3, 2.0) }
 close(item(y, 1), 2.0 / (1.0 + math.exp(-2.0)), "swish(2)")
 
@@ -285,15 +285,15 @@ close(item(y, 1), -0.5, "softshrink(-1,0.5) == -0.5")
 local y = F.softshrink{ cvec(3, 0.2) }
 close(item(y, 1), 0.0, "softshrink(0.2) == 0")
 
--- maxout: 4D input [N,C,H,W], groups 分通道取最大 (TestMaxoutAPI)
--- x = [1, 4, 1, 1] values [1,3,2,4], groups=2, axis=2(1-based 通道)
--- C 维被 groups 分成 2 组 → 输出 C=2:每组的 max → [3, 4]
+-- maxout: 4D input [N,C,H,W], groups splits channels and takes the max (TestMaxoutAPI)
+-- x = [1, 4, 1, 1] values [1,3,2,4], groups=2, axis=2 (1-based channel)
+-- C is split by groups into 2 groups -> output C=2: the max of each group -> [3, 4]
 local xmo = core.pd_op_full({1, 4, 1, 1}, 1.0, F32, CPU)
 local xmo2 = core.pd_op_full({1, 4, 1, 1}, 2.0, F32, CPU)
 local xmo3 = core.pd_op_full({1, 4, 1, 1}, 3.0, F32, CPU)
 local xmo4 = core.pd_op_full({1, 4, 1, 1}, 4.0, F32, CPU)
 local ymo = F.maxout{ x = xmo4, groups = 2 }
--- 全 4 时每组 max = 4 → 输出 2 通道都 4
+-- with all 4s each group max = 4 -> both output channels are 4
 assert(ymo:shape()[1] == 1 and ymo:shape()[2] == 2,
        "maxout [1,4,1,1]/groups=2 -> [1,2,1,1]")
 close(item(ymo, 1), 4.0, "maxout all-4 group max == 4")
@@ -305,11 +305,11 @@ close(item(y, 1), 2.0, "prelu(2,w=2) == 2")
 local y = F.prelu{ x = cvec(3, -2.0), weight = w1 }
 close(item(y, 1), -4.0, "prelu(-2,w=2) == -4")
 
--- rrelu: 运行 + is_test 语义(负斜率在 [lower,upper] 内) (TestRRelu)
+-- rrelu: run + is_test semantics (negative slope within [lower,upper]) (TestRRelu)
 local y = F.rrelu{ x = cvec(3, 2.0), training = false }  -- is_test=1
 close(item(y, 1), 2.0, "rrelu(2,is_test) == 2")
 
--- gumbel_softmax: 运行不崩(随机采样,只验证 shape) (TestGumbelSoftmax)
+-- gumbel_softmax: runs without crashing (random sampling, only shape verified) (TestGumbelSoftmax)
 local y = F.gumbel_softmax{ x = cvec(3, 1.0) }
 assert(y:shape()[1] == 3, "gumbel_softmax keeps shape")
 local okg = true
@@ -319,16 +319,16 @@ for i = 1, 3 do
 end
 check(okg, "gumbel_softmax outputs in [0,1]")
 
--- 第二批 argrule 门禁:maxout groups 必填
+-- second-batch argrule gates: maxout groups is required
 local okk, err = pcall(function() F.maxout{ x = cvec(3, 1.0) } end)
 check(not okk, "maxout without groups must raise")
 
 -- ---------------------------------------------------------------------
--- 20: 池化(2.9.3.3)-- 镜像 Python test_pool2d_op.py 断言逻辑
--- (输入 → 公式期望 → rtol=1e-5;常量输入使期望可手算)
+-- 20: pooling (2.9.3.3) -- mirror the assertion logic of Python test_pool2d_op.py
+-- (input -> formula expectation -> rtol=1e-5; constant input makes the expectation hand-computable)
 -- ---------------------------------------------------------------------
 
--- 多维常量张量 + 全等检查(item 取 1-based 线性索引,tensor.lua:423)
+-- multi-dim constant tensor + all-equal check (item takes a 1-based linear index, tensor.lua:423)
 local function ctensor(shape, v)
   return core.pd_op_full(shape, v, F32, CPU)
 end
@@ -341,7 +341,7 @@ local function all_equals(t, v)
   return true
 end
 
--- avg_pool2d:全 1 [1,1,4,4] kernel=2 stride=2 → [1,1,2,2] 全 1(窗口均值)
+-- avg_pool2d: all-1 [1,1,4,4] kernel=2 stride=2 -> [1,1,2,2] all 1 (window mean)
 local x = ctensor({1, 1, 4, 4}, 1.0)
 local y = F.avg_pool2d{ x, kernel_size = 2, stride = 2 }
 local sh = y:shape()
@@ -351,32 +351,32 @@ check(all_equals(y, 1.0), "avg_pool2d all-1 k2 s2 -> all-1")
 local y = F.avg_pool2d{ ctensor({1, 1, 4, 4}, 3.0), kernel_size = 2, stride = 2 }
 check(all_equals(y, 3.0), "avg_pool2d all-3 k2 s2 -> all-3")
 
--- avg_pool2d padding=1,exclusive=True(默认):padding 0 不参与平均,
--- 全 1 输入仍全 1;shape (4+2*1-2)/1+1 = 5x5
+-- avg_pool2d padding=1, exclusive=True (default): padding 0s do not join the average,
+-- all-1 input still all 1; shape (4+2*1-2)/1+1 = 5x5
 local y = F.avg_pool2d{ x, kernel_size = 2, stride = 1, padding = 1 }
 local sh = y:shape()
 check(sh[3] == 5 and sh[4] == 5, "avg_pool2d padding=1 k2 s1 -> 5x5")
 check(all_equals(y, 1.0), "avg_pool2d padding=1 exclusive=True all-1")
 
 -- avg_pool2d divisor_override:out * (k0*k1) / divisor(pooling.py:407-411;
--- 全 1 k2 → 均值 1,1*4/2 = 2)
+-- all-1 k2 -> mean 1, 1*4/2 = 2)
 local y = F.avg_pool2d{ x, kernel_size = 2, stride = 2, divisor_override = 2 }
 check(all_equals(y, 2.0), "avg_pool2d divisor_override=2 -> 2")
 
--- avg_pool2d padding='SAME'(kernel=2 stride=1):H/W 保持
+-- avg_pool2d padding='SAME' (kernel=2 stride=1): H/W preserved
 local y = F.avg_pool2d{ x, kernel_size = 2, stride = 1, padding = "SAME" }
 local sh = y:shape()
 check(sh[3] == 4 and sh[4] == 4, "avg_pool2d padding='SAME' keeps 4x4")
 
--- max_pool2d:全 5 → 全 5,shape [1,1,2,2]
+-- max_pool2d: all 5 -> all 5, shape [1,1,2,2]
 local y = F.max_pool2d{ ctensor({1, 1, 4, 4}, 5.0), kernel_size = 2, stride = 2 }
 local sh = y:shape()
 check(sh[3] == 2 and sh[4] == 2, "max_pool2d k2 s2 -> [1,1,2,2]")
 check(all_equals(y, 5.0), "max_pool2d all-5 k2 s2 -> all-5")
 
--- max_pool2d return_mask=True:NCHW 双输出,out 全 5;mask 是输入展平的
--- 最大值索引,1-based(C4,C ABI pd_idx_plus1)。kernel=2 stride=2 于
--- [1,1,4,4] 的四个窗口:展平索引 0,2,8,10(0-based)→ 1,3,9,11
+-- max_pool2d return_mask=True: NCHW dual output, out all 5; mask is the flattened input's
+-- max-value index, 1-based (C4, C ABI pd_idx_plus1). kernel=2 stride=2 on
+-- [1,1,4,4]'s four windows: flattened indices 0,2,8,10 (0-based) -> 1,3,9,11
 local y, m = F.max_pool2d{ ctensor({1, 1, 4, 4}, 5.0), kernel_size = 2,
                            stride = 2, return_mask = true }
 check(all_equals(y, 5.0), "max_pool2d return_mask out all-5")
@@ -384,20 +384,20 @@ check(m:numel() == 4 and item(m, 1) == 1 and item(m, 2) == 3
         and item(m, 3) == 9 and item(m, 4) == 11,
       "max_pool2d return_mask mask = {1,3,9,11} (1-based flat idx)")
 
--- max_pool2d dilation=2 → with_index 分支(pooling.py:1172)
+-- max_pool2d dilation=2 -> the with_index branch (pooling.py:1172)
 local y = F.max_pool2d{ ctensor({1, 1, 8, 8}, 5.0), kernel_size = 3,
                         stride = 1, padding = 1, dilation = 2 }
 local sh = y:shape()
 check(sh[3] == 6 and sh[4] == 6, "max_pool2d dilation=2 k3 s1 -> 6x6")
 
--- avg_pool1d:全 1 [1,1,4] k2 s2 → [1,1,2] 全 1(unsqueeze→pool2d→squeeze)
+-- avg_pool1d: all-1 [1,1,4] k2 s2 -> [1,1,2] all 1 (unsqueeze->pool2d->squeeze)
 local y = F.avg_pool1d{ ctensor({1, 1, 4}, 1.0), kernel_size = 2, stride = 2 }
 local sh = y:shape()
 check(sh[1] == 1 and sh[2] == 1 and sh[3] == 2, "avg_pool1d k2 s2 -> [1,1,2]")
 check(all_equals(y, 1.0), "avg_pool1d all-1 -> all-1")
 
--- max_pool1d return_mask=True:out [1,1,2] 全 4;mask 是输入展平的最大值
--- 索引 1-based(C4)。kernel=2 stride=2 在 [1,1,4] 的两个窗口:展平索引
+-- max_pool1d return_mask=True: out [1,1,2] all 4; mask is the flattened input's max
+-- index 1-based (C4). kernel=2 stride=2 on [1,1,4]'s two windows: flattened indices
 -- 0,2(0-based)→ 1,3
 local y, m = F.max_pool1d{ ctensor({1, 1, 4}, 4.0), kernel_size = 2,
                            stride = 2, return_mask = true }
@@ -407,18 +407,18 @@ check(all_equals(y, 4.0) and m:numel() == 2 and item(m, 1) == 1
         and item(m, 2) == 3,
       "max_pool1d return_mask out all-4 mask = {1,3}")
 
--- adaptive_avg_pool2d:全 1 4x4 output_size=2 → [1,1,2,2] 全 1
+-- adaptive_avg_pool2d: all-1 4x4 output_size=2 -> [1,1,2,2] all 1
 local y = F.adaptive_avg_pool2d{ x, output_size = 2 }
 local sh = y:shape()
 check(sh[3] == 2 and sh[4] == 2, "adaptive_avg_pool2d os=2 -> [1,1,2,2]")
 check(all_equals(y, 1.0), "adaptive_avg_pool2d all-1 -> all-1")
 
--- adaptive_max_pool2d output_size={2,2} 全 5 → [1,1,2,2] 全 5
+-- adaptive_max_pool2d output_size={2,2} all 5 -> [1,1,2,2] all 5
 local y = F.adaptive_max_pool2d{ ctensor({1, 1, 4, 4}, 5.0),
                                  output_size = {2, 2} }
 check(all_equals(y, 5.0), "adaptive_max_pool2d all-5 -> all-5")
 
--- adaptive_avg_pool1d / adaptive_max_pool3d 冒烟:shape 正确
+-- adaptive_avg_pool1d / adaptive_max_pool3d smoke: correct shape
 local y = F.adaptive_avg_pool1d{ ctensor({1, 1, 6}, 2.0), output_size = 6 }
 check(y:shape()[3] == 6, "adaptive_avg_pool1d os=6 -> L=6")
 local y = F.adaptive_max_pool3d{ ctensor({1, 1, 4, 4, 4}, 2.0),
@@ -427,36 +427,36 @@ local sh = y:shape()
 check(sh[3] == 2 and sh[4] == 2 and sh[5] == 2,
       "adaptive_max_pool3d os=2 -> [1,1,2,2,2]")
 
--- avg_pool3d:全 1 [1,1,2,2,2] kernel=2 → [1,1,1,1,1] 全 1
+-- avg_pool3d: all-1 [1,1,2,2,2] kernel=2 -> [1,1,1,1,1] all 1
 local y = F.avg_pool3d{ ctensor({1, 1, 2, 2, 2}, 1.0), kernel_size = 2 }
 local sh = y:shape()
 check(sh[3] == 1 and sh[4] == 1 and sh[5] == 1,
       "avg_pool3d k2 -> [1,1,1,1,1]")
 check(all_equals(y, 1.0), "avg_pool3d all-1 -> all-1")
 
--- 池化 argrule 门禁
--- 1) kernel_size 坏类型(string)
+-- pooling argrule gates
+-- 1) kernel_size bad type (string)
 local okk, err = pcall(function() F.avg_pool2d{ x, kernel_size = "wide" } end)
 check(not okk, "avg_pool2d kernel_size string must raise")
--- 2) 未知键
+-- 2) unknown key
 local okk, err = pcall(function() F.avg_pool2d{ x, kernel_size = 2, bogus = 1 } end)
 check(not okk, "avg_pool2d unknown key must raise")
--- 3) padding 未知字符串
+-- 3) padding unknown string
 local okk, err = pcall(function() F.avg_pool2d{ x, kernel_size = 2,
   padding = "UPPER" } end)
 check(not okk, "avg_pool2d padding='UPPER' must raise")
--- 4) NHWC + return_mask 冲突(pooling.py:1212)
+-- 4) NHWC + return_mask conflict (pooling.py:1212)
 local okk, err = pcall(function() F.max_pool2d{ x, kernel_size = 2,
   data_format = "NHWC", return_mask = true } end)
 check(not okk, "max_pool2d NHWC+return_mask must raise")
 
 -- ---------------------------------------------------------------------
--- 21: 归一化(2.9.3.4)-- 镜像 Python test_layer_norm/test_batch_norm
+-- 21: normalisation (2.9.3.4) -- mirror Python test_layer_norm/test_batch_norm
 -- ---------------------------------------------------------------------
 
--- layer_norm:全 1 [2,3] 输入,normalized_shape={2}(1-based 轴 2 →
--- begin_norm_axis=1,归一化第二维 3 个元素)→ 每行归一化后均值 0 方差 1,
--- 全 1 输入 → 输出全 0;weight=2,bias=1 → 0*2+1 = 1
+-- layer_norm: all-1 [2,3] input, normalized_shape={2} (1-based axis 2 ->
+-- begin_norm_axis=1, normalising the second dim's 3 elements) -> each normalised row has mean 0 var 1,
+-- all-1 input -> output all 0; weight=2, bias=1 -> 0*2+1 = 1
 local lnx = ctensor({2, 3}, 1.0)
 local y = F.layer_norm{ lnx, normalized_shape = {2} }
 check(all_equals(y, 0.0), "layer_norm all-1 normalized_shape={2} -> all-0")
@@ -464,11 +464,11 @@ local wgt = ctensor({3}, 2.0)
 local bse = ctensor({3}, 1.0)
 local y = F.layer_norm{ lnx, normalized_shape = {2}, weight = wgt, bias = bse }
 check(all_equals(y, 1.0), "layer_norm w=2 b=1 -> all-1")
--- 单轴 int 形式:normalized_shape=2 等价 {2}
+-- single-axis int form: normalized_shape=2 equivalent to {2}
 local y = F.layer_norm{ lnx, normalized_shape = 2 }
 check(all_equals(y, 0.0), "layer_norm normalized_shape=2 (int) -> all-0")
 
--- batch_norm is_test(running stats 路径):x 全 5,running_mean=0,
+-- batch_norm is_test (running-stats path): x all 5, running_mean=0,
 -- running_var=4,weight=1,bias=0 → (5-0)/sqrt(4+1e-5) ≈ 2.5
 local x = ctensor({1, 1, 4}, 5.0)
 local rm = ctensor({1}, 0.0)
@@ -480,10 +480,10 @@ check(math.abs(item(y, 1) - 2.5) < 1e-3,
       "batch_norm is_test (5-0)/sqrt(4) ≈ 2.5")
 
 -- ---------------------------------------------------------------------
--- 22: 损失(2.9.3.4 首批)-- 镜像 Python 公式逻辑
+-- 22: losses (2.9.3.4 first batch) -- mirror the Python formula logic
 -- ---------------------------------------------------------------------
 
--- mse_loss:input 全 2,label 全 1 → diff=1,square=1 → mean=1,sum=3
+-- mse_loss: input all 2, label all 1 -> diff=1, square=1 -> mean=1, sum=3
 local y = F.mse_loss{ ctensor({3}, 2.0), ctensor({3}, 1.0) }
 close(item(y, 1), 1.0, "mse_loss mean (2-1)^2 = 1")
 local y = F.mse_loss{ ctensor({3}, 2.0), ctensor({3}, 1.0), reduction = "sum" }
@@ -491,7 +491,7 @@ close(item(y, 1), 3.0, "mse_loss sum = 3")
 local y = F.mse_loss{ ctensor({3}, 2.0), ctensor({3}, 1.0), reduction = "none" }
 check(y:shape()[1] == 3 and all_equals(y, 1.0), "mse_loss none = [1,1,1]")
 
--- l1_loss:input 全 2,label 全 1 → |diff|=1 → mean=1,sum=3
+-- l1_loss: input all 2, label all 1 -> |diff|=1 -> mean=1, sum=3
 local y = F.l1_loss{ ctensor({3}, 2.0), ctensor({3}, 1.0) }
 close(item(y, 1), 1.0, "l1_loss mean |2-1| = 1")
 local y = F.l1_loss{ ctensor({3}, 2.0), ctensor({3}, 1.0), reduction = "sum" }
@@ -513,7 +513,7 @@ local y = F.binary_cross_entropy{ ctensor({1}, 0.5), ctensor({1}, 1.0) }
 close(item(y, 1), math.log(2.0), "bce(0.5,1) = -log(0.5) = ln2")
 
 -- binary_cross_entropy_with_logits:logit=0,label=1 → sigmoid(0)=0.5,
--- -log(0.5)=ln2;sigmoid_cross_entropy_with_logits 数值等价
+-- -log(0.5)=ln2; sigmoid_cross_entropy_with_logits numerically equivalent
 local y = F.binary_cross_entropy_with_logits{ ctensor({1}, 0.0),
                                               ctensor({1}, 1.0) }
 close(item(y, 1), math.log(2.0), "bce_with_logits(0,1) = ln2")
@@ -522,7 +522,7 @@ local y = F.binary_cross_entropy_with_logits{ ctensor({2}, 0.0),
                                               reduction = "sum" }
 close(item(y, 1), 2.0 * math.log(2.0), "bce_with_logits sum = 2*ln2")
 
--- 归一化/损失 argrule 门禁
+-- normalisation/loss argrule gates
 local okk, err = pcall(function() F.batch_norm{ x, rm, rv, w1, b0,
   data_format = "BAD" } end)
 check(not okk, "batch_norm data_format='BAD' must raise")

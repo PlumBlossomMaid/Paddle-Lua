@@ -1,7 +1,7 @@
 -- tools/smoke/cuda_smoke.lua
--- GPU 版 libpaddle 实测: CUDAPlace(0) tensor + GPU kernel (ones -> add -> matmul).
--- paddle.ones 只收 shape/dtype（与上游 creation.py:2118 一致），建 GPU tensor
--- 走生成物 _ops.ones 的第 3 参 place（LuaPlace handle，经 device._to_core_place 转换）。
+-- Measured on the GPU build of libpaddle: CUDAPlace(0) tensor + GPU kernel (ones -> add -> matmul).
+-- paddle.ones only takes shape/dtype (matches upstream creation.py:2118); building a GPU tensor
+-- goes through the generated _ops.ones 3rd param place (LuaPlace handle, converted by device._to_core_place).
 -- Run: PATH=<cuda+cudnn dll dirs>;$PATH luajit tools/smoke/cuda_smoke.lua
 -- Lua 5.1 / LuaJIT compatible (C3).
 

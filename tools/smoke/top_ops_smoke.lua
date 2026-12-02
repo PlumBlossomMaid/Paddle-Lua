@@ -1,5 +1,5 @@
--- tools/smoke/top_ops_smoke.lua -- paddle 顶层算子层 smoke (4.4 前置)
--- Validates lua/paddle/top_ops.lua (api/top.md 契约首批):
+-- tools/smoke/top_ops_smoke.lua -- paddle top-level operator layer smoke (4.4 prerequisite)
+-- Validates lua/paddle/top_ops.lua (api/top.md contract first batch):
 --   paddle.zeros/ones/full{shape,...}, paddle.cast{x, "int32"},
 --   paddle.equal/greater_than, paddle.sum/mean{axis=...},
 --   paddle.abs/sqrt/square/subtract/divide/maximum/minimum
@@ -211,7 +211,7 @@ check(not ok and tostring(err):find("dtype", 1, true) ~= nil,
 local ok2 = pcall(function() return paddle.sum(x, 2, nil, true) end)
 check(ok2, "positional form sum(x, 2, nil, true) works")
 
--- ---- add: alpha 缩放 y(math.py:723/818,METRICS 生态线缺口) ----------
+-- ---- add: alpha scaling of y (math.py:723/818, METRICS ecosystem gap) ----------
 local ax = paddle.full{ { 2 }, 1.0 }
 local ay = paddle.full{ { 2 }, 2.0 }
 local asum = paddle.add{ ax, ay }
@@ -227,8 +227,8 @@ local sdiff = paddle.subtract{ x = ay, y = ax, alpha = 2.0 }
 check(math.abs(f32_at(sdiff:to_host_bytes(), 1) - (2.0 - 2 * 1.0)) < 1e-6,
       "subtract alpha=2 -> 2 - 2*1 == 0")
 
--- ---- to_tensor: Lua 表 → 张量(creation.py:1675) ----------------------
--- 2-D float 表 f32 逐字节;整型默认 int64;嵌套不齐报错
+-- ---- to_tensor: Lua table -> tensor (creation.py:1675) ----------------------
+-- 2-D float table f32 byte by byte; integer default int64; ragged nesting raises
 local tt = paddle.to_tensor{ { 1.5, -2.0 }, { 0.25, 4.0 } }
 check(tt:shape()[1] == 2 and tt:shape()[2] == 2, "to_tensor 2x2 shape")
 check(tt:dtype() == core.PD_DTYPE_FLOAT32, "to_tensor with floats → f32")

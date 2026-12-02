@@ -2,7 +2,7 @@
 -- Mirrors the assertion LOGIC of the Python functional conv tests
 -- (test/legacy_test/test_conv2d_op.py + test/test_functional_conv.py):
 -- fixed small inputs → hand-computed output → numeric compare 1e-5.
--- 用户纪律 2026-10-25: Python 有的测试 Lua 必须有同样逻辑。
+-- user discipline 2026-10-25: tests Python has, Lua must mirror with the same logic.
 --
 -- Covered: no-pad / pad=1 / bias / stride=2 / "SAME" / dilation /
 -- groups=2 / "NHWC" / layer equivalence / error paths.
@@ -45,14 +45,14 @@ local function close(a, b, msg)
   end
 end
 
--- 元素读取走 :item(i)(nn_functional_smoke 同款,免手写 f32 解码)
+-- Element reads go through :item(i) (same as nn_functional_smoke, no hand-written f32 decoding)
 local function elems(t)
   local out = {}
   for i = 1, t:numel() do out[i] = t:item(i) end
   return out
 end
 
--- 1-D arange → 指定 shape(避开未落地的 paddle.to_tensor)
+-- 1-D arange -> given shape (avoids the not-yet-landed paddle.to_tensor)
 local function iota(lo, hi, shape)
   local v = paddle.arange{ lo, hi, 1, "float32" }
   return core.pd_op_reshape(v, shape)
@@ -64,7 +64,7 @@ local function shape4(t)
 end
 
 -- ---- 1: no padding, no bias: 3x3 iota * ones(2x2) ---------------------
--- 手算(逐窗口求和): 12 / 16 / 24 / 28(conv.py:759 公式 stride1 pad0)
+-- hand-computed (sum per window): 12 / 16 / 24 / 28 (conv.py:759 formula stride1 pad0)
 local x = iota(1, 10, { 1, 1, 3, 3 })
 local w = paddle.full{ { 1, 1, 2, 2 }, 1.0 }
 local y = F.conv2d(x, w)
@@ -77,7 +77,7 @@ close(v[2], 16.0, "no-pad out[1,2]=2+3+5+6")
 close(v[3], 24.0, "no-pad out[2,1]=4+5+7+8")
 close(v[4], 28.0, "no-pad out[2,2]=5+6+8+9")
 
--- ---- 2: padding=1(int) → 4x4,角/边手算 ------------------------------
+-- ---- 2: padding=1 (int) -> 4x4, corners/edges hand-computed ------------------------------
 local y2 = F.conv2d{ x, w, padding = 1 }
 local n2, c2, h2, w2 = shape4(y2)
 check(n2 == 1 and c2 == 1 and h2 == 4 and w2 == 4,
@@ -87,13 +87,13 @@ close(v2[1], 1.0, "pad=1 corner = x[1,1]")
 close(v2[2], 3.0, "pad=1 top row [1,2] = 1+2")
 close(v2[6], 12.0, "pad=1 center [2,1] = 1+2+4+5")
 
--- ---- 3: bias [M] → reshape 成 [1,M,1,1] 后 add(conv.py:259) ----------
+-- ---- 3: bias [M] -> reshaped to [1,M,1,1] then added (conv.py:259) ----------
 local b = paddle.full{ { 1 }, 100.0 }
 local y3 = F.conv2d{ x, w, bias = b }
 close(elems(y3)[1], 112.0, "bias adds 100 to the corner")
 close(elems(y3)[4], 128.0, "bias adds 100 to the last window")
 
--- ---- 4: stride=2 on 4x4 ones → 2x2,每窗口 4 个 1 ---------------------
+-- ---- 4: stride=2 on a 4x4 of ones -> 2x2, 4 ones per window ---------------------
 local x4 = paddle.full{ { 1, 1, 4, 4 }, 1.0 }
 local y4 = F.conv2d{ x4, w, stride = 2 }
 local _, _, h4, w4 = shape4(y4)
@@ -102,7 +102,7 @@ for i, e in ipairs(elems(y4)) do
   close(e, 4.0, ("stride=2 window %d sums 4 ones"):format(i))
 end
 
--- ---- 5: padding="SAME"(stride 1)→ 输出与输入同尺寸 -------------------
+-- ---- 5: padding="SAME" (stride 1) -> output the same size as input -------------------
 local y5 = F.conv2d{ x, w, padding = "SAME" }
 local _, _, h5, w5 = shape4(y5)
 check(h5 == 3 and w5 == 3, "padding=SAME keeps 3x3 (stride 1)")
@@ -110,15 +110,15 @@ close(elems(y5)[5], 28.0, "SAME center = 5+6+8+9")
 local ok_bad = pcall(F.conv2d, { x, w, padding = "BAD" })
 check(not ok_bad, "padding='BAD' errors (conv.py:88)")
 
--- ---- 6: dilation=2 on 5x5 ones → 3x3,每窗口仍 4 个 1 ------------------
+-- ---- 6: dilation=2 on a 5x5 of ones -> 3x3, still 4 ones per window ------------------
 local x6 = paddle.full{ { 1, 1, 5, 5 }, 1.0 }
 local y6 = F.conv2d{ x6, w, dilation = 2 }
 local _, _, h6, w6 = shape4(y6)
 check(h6 == 3 and w6 == 3, "dilation=2 output [1,1,3,3]")
 close(elems(y6)[1], 4.0, "dilation=2 window sums 4 ones")
 
--- ---- 7: groups=2(每通道独立卷积,conv.py:856 整除校验) --------------
--- x: ch1 = 1..4, ch2 = 5..8 (2x2 空间);w = [2,1,1,1] 全 1
+-- ---- 7: groups=2 (independent conv per channel, conv.py:856 divisibility check) --------------
+-- x: ch1 = 1..4, ch2 = 5..8 (2x2 spatial); w = [2,1,1,1] all ones
 local xg = iota(1, 9, { 1, 2, 2, 2 })
 local wg = paddle.full{ { 2, 1, 1, 1 }, 1.0 }
 local yg = F.conv2d{ xg, wg, groups = 2 }
@@ -135,7 +135,7 @@ local ok_grp2 = pcall(F.conv2d, { xg, paddle.full{ { 3, 1, 1, 1 }, 1.0 },
                                   groups = 2 })
 check(not ok_grp2, "num_filters not divisible by groups errors")
 
--- ---- 8: data_format="NHWC"(C=1 时等价 NCHW)---------------------------
+-- ---- 8: data_format="NHWC" (equivalent to NCHW when C=1) ---------------------------
 local x8 = core.pd_op_reshape(x, { 1, 3, 3, 1 })
 local y8 = F.conv2d{ x8, w, data_format = "NHWC" }
 local n8, h8, w8, c8 = shape4(y8)
@@ -147,12 +147,12 @@ close(v8[4], 28.0, "NHWC last equals NCHW last (C=1)")
 local ok_df = pcall(F.conv2d, { x, w, data_format = "NCHWX" })
 check(not ok_df, "bad data_format errors")
 
--- ---- 9: 层类等价性(nn.Conv2D 走同一 pd_op_conv2d)--------------------
+-- ---- 9: layer-class equivalence (nn.Conv2D goes through the same pd_op_conv2d) ---------------------
 local layer = paddle.nn.Conv2D{ in_channels = 1, out_channels = 1,
                                 kernel_size = 3, padding = 1 }
 layer.weight:copy_from(paddle.full{ { 1, 1, 3, 3 }, 0.5 })
 layer.bias:copy_from(paddle.full{ { 1 }, 0.25 })
-local yl = layer(x)                                   -- 层类路径
+local yl = layer(x)                                   -- layer-class path
 local yf = F.conv2d{ x, layer.weight, layer.bias, padding = 1 }
 local vl, vf = elems(yl), elems(yf)
 check(#vl == #vf, "layer/functional same output size")
@@ -163,16 +163,16 @@ for i = 1, #vl do
 end
 check(maxd < 1e-6, "nn.Conv2D forward == functional.conv2d")
 
--- ---- 10: F.pad reflect / constant(SSIM 前置,common.py:2303-2325) -----
--- reflect 语义(F.pad(mode="reflect")):边界不复制,1..9 的 3x3 左/上各
--- 补 1 后 out[1,1] = x[2,2] = 5;constant 同位置 = 0。
+-- ---- 10: F.pad reflect / constant (SSIM prerequisite, common.py:2303-2325) -----
+-- reflect semantics (F.pad(mode="reflect")): edges are not copied; for a 3x3 of 1..9,
+-- padding 1 left/top gives out[1,1] = x[2,2] = 5; constant at the same position = 0.
 local xp = iota(1, 10, { 1, 1, 3, 3 })
 local yr = F.pad{ xp, { 1, 1, 1, 1 }, "reflect" }
 local _, _, hr, wr = shape4(yr)
 check(hr == 5 and wr == 5, "pad reflect output [1,1,5,5]")
 close(elems(yr)[1], 5.0, "reflect corner = x[2,2]")
 close(elems(yr)[2], 4.0, "reflect top row [1,2] = x[2,1]")
-local yc = F.pad{ xp, { 1, 1, 1, 1 } }          -- mode 默认 constant
+local yc = F.pad{ xp, { 1, 1, 1, 1 } }          -- mode defaults to constant
 close(elems(yc)[1], 0.0, "constant corner = 0")
 close(elems(yc)[7], 1.0, "constant: first original element at [1,2]")
 local ok_pad = pcall(F.pad, { xp, { 1, 2, 3 } })

@@ -1,6 +1,6 @@
 -- tools/smoke/smoke_custom_backward.lua -- P16 EAGER autograd smoke
--- Validates 16-cpp-extension.md acceptance #2: "同一个算子的反向正确,
--- 能参与 backward()". Uses the official custom_linear op (PD_BUILD_OP +
+-- Validates 16-cpp-extension.md acceptance #2: "the same op's backward is correct,
+-- can join backward()". Uses the official custom_linear op (PD_BUILD_OP +
 -- PD_BUILD_GRAD_OP, source ZERO-modified):
 --
 --   out = custom_linear(X, W, B) = matmul(X, W) + B

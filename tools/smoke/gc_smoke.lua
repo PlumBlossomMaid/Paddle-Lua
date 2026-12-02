@@ -1,5 +1,5 @@
 -- tools/smoke/gc_smoke.lua
--- M2 3.3: GC 九层机制,层1-3 堆追踪(14-gc.md sec.3.1 / THGeneral.c 移植)
+-- M2 3.3: GC nine-layer mechanism, layers 1-3 heap tracking (14-gc.md sec.3.1 / THGeneral.c port)
 --   Covers D6 (default ON), accounting (+bytes at LuaTensor birth,
 --   -bytes at death), the 1MB batch + softmax path (gc.cc), the toggle
 --   (paddle.set_heap_tracking, argrule-wrapped formal API) and the
@@ -134,7 +134,7 @@ check(after_oom <= base7 + 1024 * 1024 * 4,
         :format(held, after_oom))
 -- Reentry safety + no-crash: a second fire with nothing to reclaim must
 -- return a small/zero freed count without crashing or recursing
--- (thread_local g_in_oom_callback guard, 14-gc.md 坑①).
+-- (thread_local g_in_oom_callback guard, 14-gc.md pitfall 1).
 local freed2 = core.gc_fire_oom(0)
 check(freed2 < 1024 * 1024,
       ("oom: second fire mostly idempotent (freed2=%d)"):format(freed2))
