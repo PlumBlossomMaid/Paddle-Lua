@@ -73,17 +73,17 @@ ok("generic-for rejected", not okerr, tostring(emsg))
 ok("error names paddle.jit.to_static", okerr or tostring(emsg):find("paddle.jit.to_static", 1, true) ~= nil,
    tostring(emsg))
 ok("error has a line number", okerr or tostring(emsg):find(":%d+:") ~= nil, tostring(emsg))
-ok("error mentions 泛型 for", okerr or tostring(emsg):find("泛型 for", 1, true) ~= nil,
+ok("error mentions generic for", okerr or tostring(emsg):find("generic for", 1, true) ~= nil,
    tostring(emsg))
--- the hint must surface on its own 提示: line (design-doc sec.3.1), and the
+-- the hint must surface on its own hint: line (design-doc sec.3.1), and the
 -- paddle.jit.to_static: prefix must appear exactly ONCE (a regression where
 -- both the subset checker and the caller prefixed it produced a double)
 local _, nfix = tostring(emsg):gsub("paddle%.jit%.to_static:", "")
 ok("error has no double prefix", okerr or nfix == 1, tostring(nfix))
-ok("error carries a 提示: hint line",
-   okerr or tostring(emsg):find("提示:", 1, true) ~= nil, tostring(emsg))
-ok("hint names the actionable fix (数值 for)",
-   okerr or tostring(emsg):find("数值 for", 1, true) ~= nil, tostring(emsg))
+ok("error carries a hint: line",
+   okerr or tostring(emsg):find("hint:", 1, true) ~= nil, tostring(emsg))
+ok("hint names the actionable fix (numeric for)",
+   okerr or tostring(emsg):find("numeric for", 1, true) ~= nil, tostring(emsg))
 
 -- (5) goto is rejected too (C3 + subset).
 local function bad_goto(x)

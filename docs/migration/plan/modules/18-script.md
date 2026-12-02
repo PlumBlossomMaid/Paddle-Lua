@@ -120,11 +120,11 @@ M0 第 20 项验证这条路可行(可跳过项,不阻塞 M0)。
 | 协程 | ❌ | |
 | 元表操作 | ❌ | |
 
-**子集外的写法必须报错并给出行号与建议**,例如:
+**子集外的写法必须报错并给出行号与建议**,错误文案一律英文(2026-12-02 规则:Lua 脚本内不出现中文),例如:
 
 ```
-paddle.jit.to_static: my_forward.lua:23: 不支持泛型 for
-  提示:改用数值 for,或把这段逻辑移到 to_static 函数外
+paddle.jit.to_static: my_forward.lua:23: unsupported generic for (pairs/ipairs)
+  hint: use a numeric for (for i = 1, n do ... end), or move this iteration outside the to_static function
 ```
 
 ### 3.2 流水线

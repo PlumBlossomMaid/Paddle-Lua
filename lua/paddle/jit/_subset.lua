@@ -33,15 +33,15 @@ local BANNED_CALLS = {
 }
 
 local HINTS = {
-   Forin = "改用数值 for（for i = 1, n do ... end），或把这段迭代移到 script 函数外",
-   Goto = "script 模式不支持 goto/label（也违反 C3：Lua 5.1 无 goto）；改用 if/while 重构控制流",
-   Label = "script 模式不支持 goto/label（也违反 C3）；改用 if/while 重构控制流",
-   Closure = "script 模式不支持嵌套闭包；把这段逻辑内联，或提成另一个 scripted 函数",
-   GlobalWrite = "不能给非 local（全局/upvalue）变量赋值；改成 local 声明，或让函数返回值而不是写外部状态",
-   Coroutine = "script 模式不支持协程；协程无法表示成静态图",
-   Metatable = "script 模式不支持元表操作（setmetatable/getmetatable）",
-   DynTable = "table 构造只支持常量（数字/字符串/true/false/nil 与嵌套常量表）；把动态内容移到 script 函数外构造",
-   OpSet = "不支持复合赋值（+= 等）；展开为普通赋值 a = a + b",
+   Forin = "use a numeric for (for i = 1, n do ... end), or move this iteration outside the to_static function",
+   Goto = "to_static does not support goto/label (also violates C3: Lua 5.1 has no goto); restructure the control flow with if/while",
+   Label = "to_static does not support goto/label (also violates C3); restructure the control flow with if/while",
+   Closure = "to_static does not support nested closures; inline this logic, or lift it into a separate to_static function",
+   GlobalWrite = "cannot assign to a non-local (global/upvalue) variable; declare it local, or return a value instead of writing external state",
+   Coroutine = "to_static does not support coroutines; a coroutine cannot be represented as a static graph",
+   Metatable = "to_static does not support metatable operations (setmetatable/getmetatable)",
+   DynTable = "table construction only supports constants (numbers/strings/true/false/nil and nested constant tables); build dynamic content outside the to_static function",
+   OpSet = "compound assignment (+= etc.) is not supported; expand it into a plain assignment a = a + b",
 }
 
 local function err(node, kind, what)
@@ -51,7 +51,7 @@ local function err(node, kind, what)
       -- No "paddle.jit.to_static:" prefix here: the caller (to_static.lua)
       -- prepends "paddle.jit.to_static: <file>:<line>:" and appends the hint,
       -- so keeping a prefix here would double it.
-      msg = ("不支持%s"):format(what),
+      msg = ("unsupported %s"):format(what),
       hint = HINTS[kind] or "",
    }
 end
@@ -130,7 +130,7 @@ walk_expr = function(node, scope, state)
 
    if tag == "Function" then
       -- Any function nested inside the scripted body is a closure.
-      state.errors[#state.errors + 1] = err(node, "Closure", "嵌套闭包")
+      state.errors[#state.errors + 1] = err(node, "Closure", "nested closure")
       -- Keep walking to also report upvalue writes inside it.
       local inner = Scope.new(scope)
       declare_params(inner, node[1])
@@ -144,11 +144,11 @@ walk_expr = function(node, scope, state)
          if item.tag == "Pair" then
             if not is_constant(item[1]) or not is_constant(item[2]) then
                state.errors[#state.errors + 1]
-                  = err(node, "DynTable", "动态 table 构造（只支持常量表）")
+                  = err(node, "DynTable", "dynamic table construction (only constant tables)")
             end
          elseif not is_constant(item) then
             state.errors[#state.errors + 1]
-               = err(node, "DynTable", "动态 table 构造（只支持常量表）")
+               = err(node, "DynTable", "dynamic table construction (only constant tables)")
          end
       end
       for i = 1, #node do
@@ -175,7 +175,7 @@ walk_expr = function(node, scope, state)
       local banned = root.tag == "Id" and BANNED_CALLS[root[1]] or nil
       if banned then
          local kind = root[1] == "coroutine" and "Coroutine" or "Metatable"
-         state.errors[#state.errors + 1] = err(node, kind, root[1] .. " 调用")
+         state.errors[#state.errors + 1] = err(node, kind, root[1] .. " call")
       end
       for i = 1, #node do
          walk_expr(node[i], scope, state)
@@ -254,7 +254,7 @@ walk_block = function(block, scope, state)
 
       elseif tag == "OpSet" then
          state.errors[#state.errors + 1]
-            = err(node, "OpSet", "复合赋值（+= 等）")
+            = err(node, "OpSet", "compound assignment (+= etc.)")
          walk_expr(node[1], scope, state)
          walk_expr(node[2], scope, state)
 
@@ -300,7 +300,7 @@ walk_block = function(block, scope, state)
          walk_block(body, inner, state)
 
       elseif tag == "Forin" then
-         state.errors[#state.errors + 1] = err(node, "Forin", "泛型 for（pairs/ipairs）")
+         state.errors[#state.errors + 1] = err(node, "Forin", "generic for (pairs/ipairs)")
          -- still walk the iterator expressions for other errors
          walk_expr_list(node[2], scope, state)
 
@@ -308,7 +308,7 @@ walk_block = function(block, scope, state)
          state.errors[#state.errors + 1] = err(node, "Goto", "goto")
 
       elseif tag == "Label" then
-         state.errors[#state.errors + 1] = err(node, "Label", "label（::name::）")
+         state.errors[#state.errors + 1] = err(node, "Label", "label (::name::)")
 
       elseif tag == "Return" then
          for j = 1, #node do
