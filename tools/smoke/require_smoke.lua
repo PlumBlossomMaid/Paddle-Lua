@@ -37,7 +37,11 @@ assert(core.slice_spec("2,1:-1") == "1,0:-1", "slice_spec multi-dim")
 
 local ok2, P = pcall(require, "paddle")
 assert(ok2, "require paddle failed: " .. tostring(P))
-assert(P.init() == true, "paddle.init passthrough")
+-- Python has no paddle.init(); require "paddle" initialises the runtime on
+-- its own, so there is no public init() to call (2026-12-02 alignment).
+assert(P.init == nil, "paddle.init must not exist (align with Python)")
+assert(P._core ~= nil and P._core.version() == P._version,
+       "runtime already initialised at require time")
 assert(P._version == "0.1.0", "paddle._version")
 
 print("REQUIRE_SMOKE PASS")

@@ -369,12 +369,26 @@ local function index_number(t, n)
   if type(n) ~= "number" then
     error("paddle: index must be a number, got " .. type(n))
   end
+  -- 1-based (C4): elements are 1..dim or -dim..-1. A fractional index is
+  -- meaningless and 0 has no element (the first is x[1]). Python rejects
+  -- both (only integer/slice indices; 0-based x[0] is our x[1]) -- align
+  -- with a clear error instead of flooring, which also used to alias
+  -- x[0] onto x[1] silently.
+  if n ~= math.floor(n) then
+    error(("paddle.Tensor: index must be an integer (1-based), got %s; "
+      .. "for a range use a '1:3' string or a {lo, hi} table"):format(
+      tostring(n)), 2)
+  end
+  if n == 0 then
+    error("paddle.Tensor: indices are 1-based, there is no element 0 "
+      .. "(the first is x[1]; Python's x[0] is x[1] here)", 2)
+  end
   local shape = shape_of(t)
   if #shape == 0 then
     error("paddle: cannot index a 0-d tensor with x[n], use x:item()")
   end
   local dim0 = shape[1]
-  local i = math.floor(n)
+  local i = n
   local start = i
   if start > 0 then start = start - 1 end           -- 1-based -> 0-based
   if start < 0 then start = start + dim0 end        -- negative from the end
@@ -494,6 +508,23 @@ local function tensor_index(t, k)
       return index_string(t, table.concat(pieces, ","))
     end
     return index_table(t, k)
+  end
+  -- Any key type other than number / table / string (nil, boolean,
+  -- function, or userdata such as a Tensor or an insight.Array) used to
+  -- fall into the string path and die at string.find with "bad argument
+  -- #1 to 'find' (string expected, got <type>)". Python only accepts
+  -- int / slice / list / ndarray / Tensor indices, so surface the same
+  -- refusal here as a readable Lua error -- a bad index must raise, it
+  -- must not sink the interpreter.
+  if type(k) ~= "string" then
+    local kind = type(k)
+    if kind == "userdata" then
+      kind = "tensor/array"
+    end
+    error(("paddle.Tensor: unsupported index type '%s' (expected an "
+      .. "integer, a 'a:b' slice string, or a table); tensor/array "
+      .. "subscripting is not supported yet -- take a scalar with "
+      .. "x:item() first"):format(kind), 2)
   end
   -- string key: Lua methods first (may override C++), then sol2 methods,
   -- then attributes, then slicing -- 02-binding.md sec.3.5.
