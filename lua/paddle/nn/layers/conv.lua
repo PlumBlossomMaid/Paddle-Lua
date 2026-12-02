@@ -1,6 +1,6 @@
--- lua/paddle/nn/layers/conv.lua -- paddle.nn Conv 层类(1D/2D/3D + Transpose)
--- Stage: P9 / M1 (WORKPLAN 2.9.4.2b)。Conv2D 本批次前已有(2.9.4.1),
--- 本批泛化为 _ConvNd 工厂,产出 6 个类。
+-- lua/paddle/nn/layers/conv.lua -- paddle.nn Conv layer classes (1D/2D/3D + Transpose)
+-- Stage: P9 / M1 (WORKPLAN 2.9.4.2b). Conv2D existed before this batch (2.9.4.1);
+-- this batch generalises it into an _ConvNd factory producing 6 classes.
 --
 -- Upstream blueprint: python/paddle/nn/layer/conv.py
 --   _ConvNd.__init__:conv.py:82-254
@@ -8,21 +8,21 @@
 --   Conv3D:1161 / Conv3DTranspose:1337
 --   functional: conv.py:438(conv1d)/958(conv1d_transpose)/
 --   1227(conv2d_transpose)/1731(conv3d_transpose)
---   padding 三态解析:conv.py:83-136(_update_padding_nd)
+--   padding three-state parsing: conv.py:83-136 (_update_padding_nd)
 --
--- 关键差异处理:
---   1D 卷积无独立算子 —— 上游 functional conv1d 用 unsqueeze→conv2d→
---   squeeze 链(conv.py:653-708):weight unsqueeze(-2)、x 按
---   squeeze_axis 插入 1 维、stride/dilation 前插 1、padding 前插 0,
---   再以 NCHW/NHWC 调 conv2d。conv1d_transpose 同理
---   (conv.py:1175-1226,weight unsqueeze(-1)、output_padding 后插 0)。
---   Transpose 卷积 data_format 归一化成 NCHW/NHWC(conv.py:1913),
---   正向 3D 直接传 NCDHW/NDHWC(conv.py:289 分支)。
+-- key difference handling:
+--   1D conv has no dedicated op -- upstream functional conv1d uses the unsqueeze->conv2d->
+--   squeeze chain (conv.py:653-708): weight unsqueeze(-2), x inserts a
+--   1-dim per squeeze_axis, stride/dilation prepend 1, padding prepends 0,
+--   then calls conv2d with NCHW/NHWC. conv1d_transpose likewise
+--   (conv.py:1175-1226, weight unsqueeze(-1), output_padding appends 0).
+--   Transpose conv normalises data_format to NCHW/NHWC (conv.py:1913),
+--   forward 3D passes NCDHW/NDHWC directly (conv.py:289 branch).
 --
--- 生成物(直调 paddle_core):
+-- generated output (calling paddle_core directly):
 --   pd_op_conv2d(gen_ops_c.cc:275)/conv2d_transpose(284)/
 --   conv3d(302)/conv3d_transpose(311);pd_op_unsqueeze(gen_ops_u.cc:119)
---   /pd_op_squeeze(gen_ops_s.cc:431)。
+--   /pd_op_squeeze (gen_ops_s.cc:431).
 
 local class = require "pl.class"
 local argrule = require "argrule"
@@ -31,17 +31,17 @@ local paddle_core = require "paddle_core"
 local conv_utils = require "paddle.nn._conv_utils"
 local Layer = require("paddle.nn.layer").Layer
 
--- IntOrList: kernel/stride/dilation 三态(int/{a,b}/[a,b])
+-- IntOrList: kernel/stride/dilation three-state (int/{a,b}/[a,b])
 local IntOrList = argrule.Union { argrule.number, argrule.table }
 
--- padding 归一化(update_padding_nd)/ 标量展平(to_list)/ bias reshape+add
--- 全部在 `paddle.nn._conv_utils`(conv.lua 与 nn.functional.conv2d 共用)
+-- padding normalisation (update_padding_nd) / scalar expansion (to_list) / bias reshape+add
+-- all live in paddle.nn._conv_utils (shared by conv.lua and nn.functional.conv2d)
 
 local update_padding_nd = conv_utils.update_padding_nd
 local to_list = conv_utils.to_list
 local add_bias = conv_utils.add_bias
 
--- 1D 前插/后插 helper(给 stride/dilation/padding 前插 1 或 0)
+-- 1D prepend/append helpers (prepend 1 or 0 to stride/dilation/padding)
 local function prepend1(v)
   local r = { 1 }
   for _, e in ipairs(v) do r[#r + 1] = e end
@@ -54,13 +54,13 @@ local function append1(v)
   return r
 end
 
--- _ConvNd 工厂:按 dims(1/2/3)与 transposed 生成类。
--- 构造参数与上游一一对应(conv.py:82-254)。
+-- _ConvNd factory: builds a class per dims (1/2/3) and transposed.
+-- constructor params map 1:1 to upstream (conv.py:82-254).
 local function build_conv_class(name, dims, transposed)
   local Cls = class(Layer)
   Cls._name = name
 
-  -- 该维度的合法 data_format
+  -- the legal data_format for this dim count
   local valid_fmts = { "NCL", "NLC" }
   if dims == 2 then valid_fmts = { "NCHW", "NHWC" } end
   if dims == 3 then valid_fmts = { "NCDHW", "NDHWC" } end
@@ -72,13 +72,13 @@ local function build_conv_class(name, dims, transposed)
     { name = "kernel_size", type = IntOrList, doc = "kernel (int or list)" },
     { name = "stride", type = IntOrList, opt = true, default = 1 },
     { name = "padding", type = argrule.any, opt = true, default = 0,
-      doc = "int / list / 'SAME' / 'VALID'(空间偏移,非索引)" },
+      doc = "int / list / 'SAME' / 'VALID' (spatial offset, not an index)" },
     { name = "dilation", type = IntOrList, opt = true, default = 1 },
     { name = "groups", type = argrule.number, opt = true, default = 1 },
     { name = "padding_mode", type = argrule.string, opt = true,
-      default = "zeros", doc = "'zeros' only (reflect 等 F.pad 链后续批)" },
+      default = "zeros", doc = "'zeros' only (reflect etc. via the F.pad chain in a later batch)" },
     { name = "weight_attr", type = argrule.any, opt = true,
-      doc = "initializer (v2, 同 Linear)" },
+      doc = "initializer (v2, same as Linear)" },
     { name = "bias_attr", type = argrule.any, opt = true,
       doc = "false = no bias" },
     { name = "data_format", type = argrule.string, opt = true,
@@ -110,7 +110,7 @@ local function build_conv_class(name, dims, transposed)
     local ks = to_list(kernel_size, dims)
     local st = to_list(stride, dims)
     local dl = to_list(dilation, dims)
-    -- 1D 的 padding 解析在 forward(functional conv1d 里做);其余在构造
+    -- 1D padding parsing happens in forward (inside functional conv1d); the rest at construction
     local pad, alg = {}, "EXPLICIT"
     if dims ~= 1 then
       pad, alg = update_padding_nd(padding,
@@ -121,7 +121,7 @@ local function build_conv_class(name, dims, transposed)
       error("paddle.nn." .. name .. ": in_channels must be divisible by "
         .. "groups", 2)
     end
-    -- transposed: [in, out//groups, *ks];否则 [out, in//groups, *ks]
+    -- transposed: [in, out//groups, *ks]; else [out, in//groups, *ks]
     local filter_shape
     if transposed then
       filter_shape = { in_channels, math.floor(out_channels / groups) }
@@ -134,9 +134,9 @@ local function build_conv_class(name, dims, transposed)
     filter_elem_num = filter_elem_num * in_channels
     local std = (2.0 / filter_elem_num) ^ 0.5
     self._dtype = paddle_core.PD_DTYPE_FLOAT32
-    -- 上游默认 = Normal(0, sqrt(2/(in*prod(ks)))) (conv.py:64
-    -- _get_default_param_initializer);显式 weight_attr(initializer
-    -- 对象,2026-11-29)优先。
+    -- upstream default = Normal(0, sqrt(2/(in*prod(ks)))) (conv.py:64
+    -- _get_default_param_initializer); an explicit weight_attr (an initializer
+    -- object, 2026-11-29) takes precedence.
     local w_init
     if weight_attr ~= nil then
       w_init = weight_attr
@@ -164,13 +164,13 @@ local function build_conv_class(name, dims, transposed)
     self._groups = groups
     self._data_format = data_format
     self._channel_dim = (data_format == valid_fmts[2]) and (dims + 1) or 1
-    -- 0-based;NLC/NHWC/NDHWC 通道在末位
+    -- 0-based; the NLC/NHWC/NDHWC channel sits last
     self._output_padding = output_padding
     self.name = name
   end)
 
   Cls.forward = function(self, x, output_size)
-    -- 每个变体的 forward 单独在下方构造时替换
+    -- each variant's forward is replaced separately at construction below
     return x
   end
 
@@ -178,12 +178,12 @@ local function build_conv_class(name, dims, transposed)
 end
 
 -- ---------------------------------------------------------------------
--- Conv1D / Conv1DTranspose:unsqueeze→conv2d→squeeze 链
+-- Conv1D / Conv1DTranspose: the unsqueeze->conv2d->squeeze chain
 -- ---------------------------------------------------------------------
 
 local Conv1D = build_conv_class("Conv1D", 1, false)
 function Conv1D:forward(x)
-  -- functional conv1d(conv.py:438):NCL/NLC,经 conv2d 模拟
+  -- functional conv1d (conv.py:438): NCL/NLC, simulated via conv2d
   local ch_last = (self._data_format == "NLC")
   local pad, alg = update_padding_nd(self._raw_padding, ch_last, 1)
   if #pad == 2 then pad = { 0, 0, pad[1], pad[2] }
@@ -197,10 +197,10 @@ function Conv1D:forward(x)
   local df = ch_last and "NHWC" or "NCHW"
   local out = paddle_core.pd_op_conv2d(
     x2, w, stride, pad, alg, dilation, self._groups, df)
-  -- ★ 1D 在实现里 unsqueeze 成 4 维后调 2D 算子,add_bias 的 ndim 必须
-  -- 传 2(= unsqueezed 后的维数),bias reshape 成 [1,-1,1,1]。传 1 会生成
-  -- 3 维 bias:Conv1D 上广播碰巧通过但通道维错位(静默错值),Conv1DTranspose
-  -- 上直接 Broadcast dimension mismatch(实测 2026-11-26)。
+  -- * 1D is unsqueezed to 4 dims before calling the 2D op, so add_bias's ndim must
+  -- pass 2 (= the ndim after unsqueezing) and the bias reshapes to [1,-1,1,1]. Passing 1 generates
+  -- a 3-dim bias: on Conv1D broadcasting happens to pass but the channel dim is misaligned (silently
+  -- wrong values); on Conv1DTranspose it is a direct Broadcast dimension mismatch (measured 2026-11-26).
   if self.bias ~= nil then out = add_bias(out, self.bias, 2,
     ch_last and 3 or 1) end
   return paddle_core.pd_op_squeeze(out, { squeeze_axis })
@@ -215,9 +215,9 @@ function Conv1DTranspose:forward(x, output_size)
   elseif #pad == 1 then pad = { pad[1], 0 } end
   local stride = append1(self._stride)
   local dilation = append1(self._dilation)
-  -- pd_op_conv2d_transpose 的 output_padding 槽是 vector<int>(sol2
-  -- stack index 5),数字 0 会报 "expected table, received number" --
-  -- 与 Conv2DTranspose 一样始终保持表形态(1D 底层是 2D 算子,第二维 0)。
+  -- pd_op_conv2d_transpose's output_padding slot is a vector<int> (sol2
+  -- stack index 5); the number 0 gives "expected table, received number" --
+  -- always keep the table form as in Conv2DTranspose (1D uses the 2D op underneath, second dim 0).
   local out_pad
   if self._output_padding ~= 0 then
     local op = to_list(self._output_padding, 1)
@@ -237,17 +237,17 @@ function Conv1DTranspose:forward(x, output_size)
   local df = ch_last and "NHWC" or "NCHW"
   local out = paddle_core.pd_op_conv2d_transpose(
     x2, w, stride, pad, out_pad, out_size, alg, self._groups, dilation, df)
-  -- ★ 1D 在实现里 unsqueeze 成 4 维后调 2D 算子,add_bias 的 ndim 必须
-  -- 传 2(= unsqueezed 后的维数),bias reshape 成 [1,-1,1,1]。传 1 会生成
-  -- 3 维 bias:Conv1D 上广播碰巧通过但通道维错位(静默错值),Conv1DTranspose
-  -- 上直接 Broadcast dimension mismatch(实测 2026-11-26)。
+  -- * 1D is unsqueezed to 4 dims before calling the 2D op, so add_bias's ndim must
+  -- pass 2 (= the ndim after unsqueezing) and the bias reshapes to [1,-1,1,1]. Passing 1 generates
+  -- a 3-dim bias: on Conv1D broadcasting happens to pass but the channel dim is misaligned (silently
+  -- wrong values); on Conv1DTranspose it is a direct Broadcast dimension mismatch (measured 2026-11-26).
   if self.bias ~= nil then out = add_bias(out, self.bias, 2,
     ch_last and 3 or 1) end
   return paddle_core.pd_op_squeeze(out, { squeeze_axis })
 end
 
 -- ---------------------------------------------------------------------
--- Conv2D(2.9.4.1 已有,本文件迁移为类表导出)
+-- Conv2D (already existed in 2.9.4.1, migrated here to the class-table export)
 -- ---------------------------------------------------------------------
 
 local Conv2D = build_conv_class("Conv2D", 2, false)
@@ -285,7 +285,7 @@ function Conv2DTranspose:forward(x, output_size)
 end
 
 -- ---------------------------------------------------------------------
--- Conv3D / Conv3DTranspose:直调 pd_op_conv3d(_transpose)
+-- Conv3D / Conv3DTranspose: call pd_op_conv3d(_transpose) directly
 -- ---------------------------------------------------------------------
 
 local Conv3D = build_conv_class("Conv3D", 3, false)
@@ -293,7 +293,7 @@ function Conv3D:forward(x)
   local out = paddle_core.pd_op_conv3d(
     x, self.weight, self._stride, self._paddings,
     self._padding_algorithm, self._groups, self._dilation,
-    self._data_format)  -- gen_ops_c.cc:302(NCDHW/NDHWC 原样)
+    self._data_format)  -- gen_ops_c.cc:302 (NCDHW/NDHWC passed as-is)
   if self.bias ~= nil then
     out = add_bias(out, self.bias, 3, self._channel_dim)
   end
@@ -302,8 +302,8 @@ end
 
 local Conv3DTranspose = build_conv_class("Conv3DTranspose", 3, true)
 function Conv3DTranspose:forward(x, output_size)
-  -- functional conv3d_transpose(conv.py:1731);data_format 归一化成
-  -- NCHW/NHWC 传给算子(conv.py:1913)
+  -- functional conv3d_transpose (conv.py:1731); data_format normalised to
+  -- NCHW/NHWC for the op (conv.py:1913)
   local ch_last = (self._data_format == "NDHWC")
   local pad, alg = update_padding_nd(self._raw_padding, ch_last, 3)
   local stride = to_list(self._stride, 3)
