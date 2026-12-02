@@ -28,17 +28,17 @@ M.Layer = layer.Layer
 -- + forward end to end (api/nn.md sec.2.3).
 M.Linear = linear
 
--- 2.9.4 层类(MNIST 验收路径):Conv2D/ReLU/BatchNorm2D/
--- CrossEntropyLoss/Flatten/Dropout/Embedding。构造函数全部 argrule
--- 包装(self 规则,用户 2026-10-25 纪律)。
--- 2.9.4.2b:conv.lua 泛化为 1D/2D/3D + Transpose 六个变体(表导出)
+-- 2.9.4 layer classes (MNIST acceptance path): Conv2D/ReLU/BatchNorm2D/
+-- CrossEntropyLoss/Flatten/Dropout/Embedding. Constructors are all argrule
+-- wrapped (self rule, user 2026-10-25 discipline).
+-- 2.9.4.2b: conv.lua generalised to 1D/2D/3D + Transpose six variants (table export)
 M.Conv1D = conv.Conv1D
 M.Conv2D = conv.Conv2D
 M.Conv3D = conv.Conv3D
 M.Conv1DTranspose = conv.Conv1DTranspose
 M.Conv2DTranspose = conv.Conv2DTranspose
 M.Conv3DTranspose = conv.Conv3DTranspose
--- 2.9.4.2b:activation.lua 批量激活层类(表导出)。ReLU 原单类→表中。
+-- 2.9.4.2b: activation.lua batch activation layer classes (table export). ReLU moved from a single class into the table.
 M.CELU = activation.CELU
 M.ELU = activation.ELU
 M.GELU = activation.GELU
@@ -67,14 +67,14 @@ M.Softmax = activation.Softmax
 M.LogSoftmax = activation.LogSoftmax
 M.Maxout = activation.Maxout
 M.Softmax2D = activation.Softmax2D
--- 2.9.4.2b:norm.lua 泛化为 BatchNorm1D/2D/3D + LayerNorm + GroupNorm
+-- 2.9.4.2b: norm.lua generalised to BatchNorm1D/2D/3D + LayerNorm + GroupNorm
 M.BatchNorm1D = norm.BatchNorm1D
 M.BatchNorm2D = norm.BatchNorm2D
 M.BatchNorm3D = norm.BatchNorm3D
 M.LayerNorm = norm.LayerNorm
 M.GroupNorm = norm.GroupNorm
--- 2.9.4.2b:loss.lua 表导出(CrossEntropyLoss + MSELoss/L1Loss/
--- SmoothL1Loss/BCELoss/BCEWithLogitsLoss,forward 转发 functional)
+-- 2.9.4.2b: loss.lua table export (CrossEntropyLoss + MSELoss/L1Loss/
+-- SmoothL1Loss/BCELoss/BCEWithLogitsLoss, forward forwards to functional)
 M.CrossEntropyLoss = loss.CrossEntropyLoss
 M.MSELoss = loss.MSELoss
 M.L1Loss = loss.L1Loss
@@ -87,12 +87,12 @@ M.Dropout2D = common.Dropout2D
 M.Dropout3D = common.Dropout3D
 M.Embedding = common.Embedding
 
--- 2.9.5 容器(containers.lua,D27 全继承 Layer)
+-- 2.9.5 containers (containers.lua, D27 all inherit Layer)
 M.Sequential = containers.Sequential
 M.LayerList = containers.LayerList
 M.LayerDict = containers.LayerDict
 
--- 2.9.4 池化层类全 12 个(pooling.lua,forward 转发 functional 2.9.3.3)
+-- 2.9.4 all 12 pooling layer classes (pooling.lua, forward forwards to functional 2.9.3.3)
 M.AvgPool1D = pooling.AvgPool1D
 M.AvgPool2D = pooling.AvgPool2D
 M.AvgPool3D = pooling.AvgPool3D
@@ -110,9 +110,9 @@ M.AdaptiveMaxPool3D = pooling.AdaptiveMaxPool3D
 -- api/nn-functional.md). First batch = 16 activations.
 M.functional = functional
 
--- nn.initializer (P9 遗留补齐, 2026-11-29): Normal/TruncatedNormal/
+-- nn.initializer (P9 leftover fill, 2026-11-29): Normal/TruncatedNormal/
 -- Uniform/Xavier*/Kaiming*/Constant/Assign + calculate_gain.
--- 可调用对象协议 = Layer:create_parameter 的 default_initializer。
+-- callable-object protocol = Layer:create_parameter's default_initializer.
 M.initializer = initializer
 
 -- 2.9.1 internals exposed for tests/CI greps (rawset discipline).

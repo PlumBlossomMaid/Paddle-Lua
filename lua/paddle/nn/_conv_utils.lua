@@ -1,27 +1,27 @@
--- lua/paddle/nn/_conv_utils.lua -- conv 家族共享 helper(conv.py 的
--- padding/bias 归一化逻辑)。
+-- lua/paddle/nn/_conv_utils.lua -- shared conv-family helpers (conv.py's
+-- padding/bias normalisation logic).
 --
--- 单一来源(D 系列反复制):`nn.functional.conv2d`(functional.lua)与
--- `nn.Conv1D/2D/3D(+Transpose)`(layers/conv.lua)都要做同一件事 ——
--- 把 Python 侧 `_update_padding_nd`(conv.py:83-136)的 padding 语义与
--- bias 的 reshape+add(conv.py:259-262)照抄过来。以前只有 conv.lua 用,
--- functional.lua 需要它后抽出成本模块,避免复制一份。
+-- single source (D-series anti-duplication): both nn.functional.conv2d (functional.lua) and
+-- nn.Conv1D/2D/3D(+Transpose) (layers/conv.lua) need the same thing --
+-- copy Python's _update_padding_nd (conv.py:83-136) padding semantics and
+-- bias reshape+add (conv.py:259-262). Previously only conv.lua used it;
+-- once functional.lua needed it too, extract into this module to avoid a copy.
 --
--- 只依赖 paddle_core(不 require paddle.*),所以 functional.lua 与
--- layers/conv.lua 同时 require 也不会引出加载环。
+-- depends only on paddle_core (no require paddle.*), so functional.lua and
+-- layers/conv.lua can require it simultaneously without a load cycle.
 
 local paddle_core = require "paddle_core"
 
 local M = {}
 
--- _update_padding_nd(conv.py:83-136)的 Lua 版。返回 (padding_list,
--- padding_algorithm)。支持:
---   "SAME" / "VALID"                     → 算法字符串 + 零 padding
---   number                                → 每维同值,EXPLICIT
+-- a Lua port of _update_padding_nd (conv.py:83-136). Returns (padding_list,
+-- padding_algorithm). Supports:
+--   "SAME" / "VALID"                     -> algorithm string + zero padding
+--   number                               -> same value per dim, EXPLICIT
 --   {pH, pW}                              → EXPLICIT
---   {t,b,l,r}                             → 对称则折叠成 {pH,pW}
---   {{t,b},{l,r}}                         → 剔除 batch/channel 对(必须全零)
--- channel_last 决定"剔哪一对"(NHWC: 首尾;NCHW/NCL/NCDHW: 前两对)。
+--   {t,b,l,r}                            -> collapse to {pH,pW} if symmetric
+--   {{t,b},{l,r}}                        -> strip the batch/channel pair (must be all zero)
+-- channel_last decides which pair to strip (NHWC: first/last; NCHW/NCL/NCDHW: the first two pairs).
 M.update_padding_nd = function(padding, channel_last, ndim)
   if type(padding) == "string" then
     local u = string.upper(padding)
@@ -33,7 +33,7 @@ M.update_padding_nd = function(padding, channel_last, ndim)
     return zeros, u
   end
   if type(padding) == "table" then
-    -- pair-list: len == 2 + ndim,首元素是表 → 剔除 batch/channel
+        -- pair-list: len == 2 + ndim, first element is a table -> strip batch/channel
     if #padding == 2 + ndim and type(padding[1]) == "table" then
       local flat, keep, skip = {}, {}, {}
       if channel_last then
@@ -55,7 +55,7 @@ M.update_padding_nd = function(padding, channel_last, ndim)
       end
       padding = flat
     end
-    -- 对称折叠:成对相等 → 取每对第 1 个(_is_symmetric_padding)
+        -- symmetric collapse: pairwise equal -> take the first of each pair (_is_symmetric_padding)
     if #padding == 2 * ndim and type(padding[1]) == "number" then
       local sym = true
       for i = 1, ndim do
@@ -72,7 +72,7 @@ M.update_padding_nd = function(padding, channel_last, ndim)
         :format(#padding, ndim, 2 * ndim), 3)
     end
   else
-    -- 整数 → 每维同值(convert_to_list(padding, num_dims))
+        -- integer -> same value per dim (convert_to_list(padding, num_dims))
     local lst = {}
     for _ = 1, ndim do lst[#lst + 1] = padding end
     padding = lst
@@ -85,7 +85,7 @@ M.update_padding_nd = function(padding, channel_last, ndim)
   return padding, "EXPLICIT"
 end
 
--- 标量 → ndim 个同值的列表;表原样返回(stride/dilation 用)
+-- scalar -> a list of ndim same values; a table returned as-is (for stride/dilation)
 M.to_list = function(v, ndim)
   if type(v) == "table" then return v end
   local lst = {}
@@ -93,8 +93,8 @@ M.to_list = function(v, ndim)
   return lst
 end
 
--- reshape bias 成 [1,-1,1,1](NCHW 系)后 add(conv.py:259-262)。
--- channel_dim 是 **0-based** 通道轴(由 data_format 决定;NCHW=1,NHWC=3)。
+-- reshape bias to [1,-1,1,1] (NCHW family) then add (conv.py:259-262).
+-- channel_dim is the 0-based channel axis (set by data_format; NCHW=1, NHWC=3).
 M.add_bias = function(out, bias, ndim, channel_dim)
   local new_shape = {}
   for _ = 1, ndim + 2 do new_shape[#new_shape + 1] = 1 end

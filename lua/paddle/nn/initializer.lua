@@ -1,10 +1,10 @@
 -- lua/paddle/nn/initializer.lua -- paddle.nn.initializer
--- Stage: P9 遗留补齐(2026-11-29,GPU·生态线长尾)。contributed
--- behaviour: layer.lua:594/linear.lua:43 一直标注"initializer objects
--- land with 2.9.3"而实际未落地,默认填充只有 Constant(0)。
+-- Stage: P9 leftover fill (2026-11-29, GPU/ecosystem long tail). contributed
+-- behaviour: layer.lua:594/linear.lua:43 kept noting "initializer objects
+-- land with 2.9.3" but they never landed; the default fill was only Constant(0).
 --
 -- Blueprint (upstream, read line by line):
---   python/paddle/nn/initializer/initializer.py:56 Initializer 基类,
+--   python/paddle/nn/initializer/initializer.py:56 Initializer base class,
 --     :154 calculate_gain, :173 _compute_fans
 --   normal.py:33 NormalInitializer(gaussian), :346 TruncatedNormalInitializer
 --   uniform.py:33 UniformInitializer(uniform_random diag_*)
@@ -16,24 +16,24 @@
 --   constant.py:32 ConstantInitializer(_C_ops.full + share)
 --   assign.py:41 NumpyArrayInitializer / :193 Assign(assign_value)
 --
--- Lua 形态(api/nn-initializer.md §2.1):初始化器 = 可调用对象,
--- 收一个参数 tensor 就**原地填充**。这正是 Layer:create_parameter 的
--- default_initializer 协议(layer.lua:616),所以 weight_attr 直接可用。
+-- Lua form (api/nn-initializer.md sec.2.1): an initializer = a callable object,
+-- given a parameter tensor it fills IN PLACE. This is exactly Layer:create_parameter's
+-- default_initializer protocol (layer.lua:616), so weight_attr works directly.
 --
--- 随机数一律走 Paddle 自己的算子(不引第二套 RNG):
+-- randomness always goes through Paddle's own ops (no second RNG):
 --   gaussian_inplace / uniform_inplace / truncated_gaussian_random
--- seed=0 = 生成器默认流(与 conv.lua:222 的既有做法一致;
--- 上游 seed==0 时取 program.random_seed,即全局种子)。
+-- seed=0 = the generator's default stream (same as conv.lua:222;
+-- upstream takes program.random_seed when seed==0, i.e. the global seed).
 --
--- 初始化一律在 no_grad 下跑:gaussian_inplace 带自己的反向节点
--- (ops.yaml:2564 backward: gaussian_inplace_grad),has_grad 下会把节点
--- 挂进 autograd 图,later backward 直接崩(2026-10-27 MNIST 探针实证,
--- 同 layer.lua:622 注释)。
+-- initialisation always runs under no_grad: gaussian_inplace carries its own backward node
+-- (ops.yaml:2564 backward: gaussian_inplace_grad); under has_grad it attaches the node
+-- to the autograd graph and a later backward crashes (2026-10-27 MNIST probe proof,
+-- same as the layer.lua:622 note).
 --
--- SIGNATURE DISCIPLINE (D31):全部构造函数用 argrule 包装,
---   init.Normal{ mean = 0.0, std = 1.0 }   -- 具名(契约写法)
---   init.Normal(0.0, 1.0)                  -- 位置(兼容 Python 习惯)
--- 两种都归一到同一组参数(api/README.md §2.1.5)。
+-- SIGNATURE DISCIPLINE (D31): all constructors wrapped with argrule,
+--   init.Normal{ mean = 0.0, std = 1.0 }   -- named (contract form)
+--   init.Normal(0.0, 1.0)                  -- positional (Python-habit compatible)
+-- both normalise to the same parameter set (api/README.md sec.2.1.5).
 
 local argrule = require "argrule"
 local rule = require "argrule.rule"
@@ -61,8 +61,8 @@ local M = {}
 -- calculate_gain (initializer.py:154-206)
 -- ---------------------------------------------------------------------
 
--- 上游 recommended_gain 表逐项对齐(initializer.py:193-206);
--- leaky_relu 依赖 param,单独算。
+-- upstream recommended_gain table matched item by item (initializer.py:193-206);
+-- leaky_relu depends on param, computed separately.
 local GAIN = {
   sigmoid = 1,
   linear = 1,
@@ -98,7 +98,7 @@ M.calculate_gain = rule {
 end)
 
 -- ---------------------------------------------------------------------
--- 基类 + 可调用对象的分发
+-- base class + callable-object dispatch
 -- ---------------------------------------------------------------------
 
 local Initializer = { _name = "Initializer" }
@@ -109,9 +109,9 @@ function Initializer:forward()
     .. "(use a concrete initializer)", 2)
 end
 
--- 每个具体初始化器一个类表:实例 __index 指向它,__call 走 _apply。
--- 注意 Lua 5.1 的 metamethod 查找是 raw get(不跟 __index 链),
--- 所以 __call 必须直接放在具体类表上,不能只放基类。
+-- each concrete initializer has one class table: instance __index points at it, __call goes to _apply.
+-- note Lua 5.1 metamethod lookup is raw get (does not follow the __index chain),
+-- so __call must be on the concrete class table directly, not only on the base class.
 local function defclass(name)
   local cls = { _name = name }
   cls.__index = cls
@@ -122,7 +122,7 @@ local function defclass(name)
     end
     local old = paddle_core.has_grad()
     paddle_core.set_has_grad(false)
-    -- 各 _apply 是捕获了自身配置的闭包,只收 (param) -- 不要把 self 传进去
+        -- each _apply is a closure capturing its own config, taking only (param) -- do not pass self
     local ok, err = pcall(self._apply, param)
     paddle_core.set_has_grad(old)
     if not ok then error(err, 0) end
@@ -134,7 +134,7 @@ end
 
 M.Initializer = Initializer
 
--- _compute_fans (initializer.py:173-206): 0-d/1-d/2-d/conv kernel 四支。
+-- _compute_fans (initializer.py:173-206): 0-d/1-d/2-d/conv kernel four branches.
 local function compute_fans(shape)
   if shape == nil or #shape == 0 then
     return 1, 1
@@ -143,8 +143,8 @@ local function compute_fans(shape)
   elseif #shape == 2 then
     return shape[1], shape[2]
   end
-  -- conv kernel: [out_channels, in_channels, ...filter],上游 shape[2:]
-  -- 是 receptive field(0-based)→ 我们的 shape[3..]。
+    -- conv kernel: [out_channels, in_channels, ...filter], upstream shape[2:]
+    -- is the receptive field (0-based) -> our shape[3..].
   local receptive = 1
   for i = 3, #shape do receptive = receptive * shape[i] end
   return shape[2] * receptive, shape[1] * receptive
@@ -154,10 +154,10 @@ local function full_like_param(p, value)
   return paddle_core.pd_op_full(p:shape(), value, p:dtype(), x_place(p))
 end
 
--- 退化保护:uniform_random 的 infermeta 要求 min < max
--- (phi/infermeta/unary.cc:6297),gaussian 的 std 也不能为 0。
--- 上游 fan=0 / limit=0 的退化分支同样会撞内核限制,这里按"常值填充"
--- 落到同一结果(全 0),而不是抛内核错误。
+-- degenerate protection: uniform_random's infermeta requires min < max
+-- (phi/infermeta/unary.cc:6297); gaussian's std also cannot be 0.
+-- the upstream fan=0 / limit=0 degenerate branches also hit the kernel limit; here we use "constant fill"
+-- to reach the same result (all 0) instead of raising a kernel error.
 local function fill_const(p, value)
   p:copy_from(full_like_param(p, value))
 end
@@ -191,7 +191,7 @@ M.Normal = rule {
 }(function(mean, std)
   local o = setmetatable({ _mean = mean, _std = std }, Normal)
   o._apply = function(p)
-    -- normal.py:112 _C_ops.gaussian + share;in-place 等价
+        -- normal.py:112 _C_ops.gaussian + share; in-place equivalent
     fill_gaussian(p, mean, std)
   end
   return o
@@ -211,8 +211,8 @@ M.TruncatedNormal = rule {
   local o = setmetatable({ _mean = mean, _std = std, _a = a, _b = b },
     TruncatedNormal)
   o._apply = function(p)
-    -- normal.py:186 truncated_gaussian_random;形状/dtype/place 跟参数,
-    -- 然后原地拷贝回参数(_share_underline_tensor_to 等价)。
+        -- normal.py:186 truncated_gaussian_random; shape/dtype/place follow the param,
+        -- then copy back in place (_share_underline_tensor_to equivalent).
     local t = paddle_core.pd_op_truncated_gaussian_random(
       p:shape(), mean, std, 0, a, b, p:dtype(), x_place(p))
     p:copy_from(t)
@@ -237,7 +237,7 @@ M.Uniform = rule {
   end
   local o = setmetatable({ _low = low, _high = high }, Uniform)
   o._apply = function(p)
-    -- uniform.py:106 _C_ops.uniform;in-place 变体带 diag_*(默认关)。
+        -- uniform.py:106 _C_ops.uniform; the in-place variant has diag_* (off by default).
     fill_uniform(p, low, high)
   end
   return o
