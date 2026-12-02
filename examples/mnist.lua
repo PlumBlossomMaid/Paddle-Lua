@@ -1,30 +1,30 @@
--- examples/mnist.lua -- M1 验收(roadmap.md 2.12)
--- 判据:lua examples/mnist.lua,2 epoch,测试集准确率 > 95%
--- 上游对照:python/paddle/dataset/mnist.py(URL/MD5/归一化 mnist.py:31-76)。
+-- examples/mnist.lua -- M1 acceptance (roadmap.md 2.12)
+-- criteria: lua examples/mnist.lua, 2 epochs, test accuracy > 95%
+-- upstream reference: python/paddle/dataset/mnist.py (URL/MD5/normalisation mnist.py:31-76).
 --
--- 数据:build-test/mnist-data/ 下 4 个 IDX 文件(下载/解压/MD5 校验见
--- v1 一次性命令已完成,12-dataset-vision.md §3.1 的下载方案交给 P12)。
---   images:magic 2051, num, rows=28, cols=28, num*784 uint8(大端)
---   labels:magic 2049, num, num 个 uint8(大端)
--- 归一化:images/255*2-1 → [-1,1](mnist.py:73-75);label 0-9 → 1-10(C4)。
+-- data: 4 IDX files under build-test/mnist-data/ (download/extract/MD5 check, see
+-- the v1 one-off command is done; the 12-dataset-vision.md sec.3.1 download plan goes to P12).
+--   images: magic 2051, num, rows=28, cols=28, num*784 uint8 (big-endian)
+--   labels: magic 2049, num, num uint8 (big-endian)
+-- normalisation: images/255*2-1 -> [-1,1] (mnist.py:73-75); label 0-9 -> 1-10 (C4).
 --
--- 已知缺口(2026-10-26 实测):nn.Linear 默认权重 Constant(0)
---   (layer.lua:573 注释自认,2.9.3 nn.initializer 未落地)——全零权重
---   + ReLU 死区 = 梯度全 0、训练必然失败。Conv 层自带 gaussian 初始化
---   (conv.lua),本脚本对 Linear 权重显式 gaussian(用户侧初始化,
---   上游 Linear 默认是 ParamAttr 的默认 initializer)。initializer 批次
---   落地后这行可以删。
+-- known gap (measured 2026-10-26): nn.Linear defaults weight Constant(0)
+--   (layer.lua:573 self-admits, 2.9.3 nn.initializer not landed) -- all-zero weights
+--   + ReLU dead zone = gradients all 0, training necessarily fails. Conv layers carry their own gaussian init
+--   (conv.lua); this script initialises the Linear weight explicitly gaussian (a user-side init;
+--   upstream Linear's default is ParamAttr's default initializer). Once the initializer batch lands
+--   this line can be deleted.
 --
--- 1-based 纪律(C4):CrossEntropyLoss 的 label、argmax 的 index 全是
--- 1-based;layer/argmax 内部已把 1-based 转 0-based 喂算子。
+-- 1-based discipline (C4): CrossEntropyLoss's label, argmax's index are all
+-- 1-based; layer/argmax internally convert 1-based to 0-based before feeding the op.
 
--- ---- 运行环境(smoke 同款:仓库根执行,Insight 非必需) ----------
--- package.path/cpath 指向本仓库的 Lua 层与 build 下的 paddle_core
--- (io_smoke.lua 同款;libpaddle 运行 DLL 由调用方放进 PATH)。
--- 双 build 机器显式选:MNIST_BUILD=build-test-cuda(默认 build-test,
--- 即 M1 验收原路径)+ MNIST_DEVICE=gpu 走 GPU。GPU 路线下数据仍先经
--- from_host_bytes 落 CPU(host 字节唯一安全通道),再 :to(设备);参数
--- 创建与优化器状态自动跟随默认设备/参数设备。
+-- ---- runtime env (same as smoke: run from the repo root, Insight not required) ----------
+-- package.path/cpath point at this repo's Lua layer and paddle_core under build
+-- (same as io_smoke.lua; the libpaddle runtime DLLs are placed in PATH by the caller).
+-- dual-build machine explicit selection: MNIST_BUILD=build-test-cuda (default build-test,
+-- i.e. the M1 acceptance path) + MNIST_DEVICE=gpu goes GPU. On the GPU route data still first goes through
+-- from_host_bytes to CPU (the only safe host-byte channel), then :to(device); params and
+-- optimiser state follow the default device/param device automatically.
 local BUILD_DIR = os.getenv("MNIST_BUILD") or "build-test"
 package.path = "./lua/?.lua;./lua/?/init.lua;" .. package.path
 package.cpath = "./" .. BUILD_DIR .. "/?.dll;./build-test/?.dll;"
@@ -47,7 +47,7 @@ local function be_u32(s, off)
        + s:byte(off + 2) * 256 + s:byte(off + 3)
 end
 
--- 读 IDX,返回 (num, rows, cols, payload) —— 数字全大端
+-- read IDX, return (num, rows, cols, payload) -- numbers all big-endian
 local function read_idx(path, want_magic)
   local f = assert(io.open(path, "rb"), "cannot open " .. path)
   local all = f:read("*a")
@@ -64,11 +64,11 @@ local function read_idx(path, want_magic)
   return num, nil, nil, string.sub(all, 9)
 end
 
--- CPU place(全程 CPU;paddle_memory 追踪由 scope 负责,P5)
+-- CPU place (all CPU; paddle_memory tracking is handled by scope, P5)
 local CPU_PLACE = paddle_core.pd_place_new(paddle_core.PD_PLACE_CPU, 0)
 
--- 造 [N,1,28,28] FLOAT32 归一化 images;原始字节整块进入(60000*784
--- 逐算子不可行,from_host_bytes 是 2.12 数据管线基座):
+-- build [N,1,28,28] FLOAT32 normalised images; the raw bytes come in as a whole block (60000*784
+-- per-op is infeasible, from_host_bytes is the 2.12 data-pipeline base):
 --   from_host_bytes(data, dims, dtype, place) → UINT8 tensor
 --   cast → FLOAT32
 --   scale(2/255, -1, 1):out = (2/255)*x - 1 = x/255*2 - 1(mnist.py)
@@ -80,7 +80,7 @@ local function make_images(rows, cols, payload)
   return paddle_core.pd_op_scale(f32, 2 / 255, -1, 1)
 end
 
--- 造 [N] INT64 1-based labels(0-9 → 1-10,C4)
+-- build [N] INT64 1-based labels (0-9 -> 1-10, C4)
 local function make_labels(payload)
   local u8 = paddle_core.from_host_bytes(
     payload, { #payload }, paddle_core.PD_DTYPE_UINT8, CPU_PLACE)
@@ -90,7 +90,7 @@ local function make_labels(payload)
   return paddle_core.pd_op_add(i64, ones)
 end
 
--- ---- 数据加载 ------------------------------------------------
+-- ---- data loading ------------------------------------------------
 local tr_n, tr_rows, tr_cols, tr_img_payload =
   read_idx(DATA_DIR .. "/train-images-idx3-ubyte", 2051)
 local _, _, _, tr_label_payload =
@@ -107,8 +107,8 @@ local tr_y = make_labels(tr_label_payload)
 local te_x = make_images(te_rows, te_cols, te_img_payload)
 local te_y = make_labels(te_label_payload)
 
--- GPU 路线:数据先在 CPU 上整块构造(from_host_bytes 的唯一安全通道),
--- 再一次性 :to(目标设备)(to 内部同设备时原样返回)。
+-- GPU route: data is built whole-block on CPU first (from_host_bytes' only safe channel),
+-- then a one-shot :to(target device) (to returns as-is when already on the device).
 if DEVICE ~= "cpu" then
   tr_x = tr_x:to(DEV_PLACE)
   tr_y = tr_y:to(DEV_PLACE)
@@ -117,8 +117,8 @@ if DEVICE ~= "cpu" then
   print("MNIST data moved to: " .. tostring(tr_x.place))
 end
 
--- ---- 模型(LeNet 风格):28->14->7 ---------------------------------
--- Conv2D 权重自带 gaussian(conv.lua);Linear 权重显式初始化
+-- ---- model (LeNet style): 28->14->7 ---------------------------------
+-- Conv2D weights carry their own gaussian (conv.lua); Linear weights are initialised explicitly
 local nn = paddle.nn
 local net = nn.Sequential{
   nn.Conv2D{ in_channels = 1, out_channels = 32, kernel_size = 3,
@@ -135,13 +135,13 @@ local net = nn.Sequential{
   nn.Linear{ in_features = 128, out_features = 10 },
 }
 
--- Linear 默认 Constant(0) → 显式 gaussian 初始化(He 风格,同 conv)。
--- 见文件头"已知缺口"。shape=[in,out],fan_in=shape[1]。
--- 必须 no_grad 下做:gaussian_inplace 带自己的反向节点
--- (gaussian_inplace_grad,ops.yaml:2564),has_grad 下初始化会把节点挂进
--- autograd 图,之后训练 backward 到同一参数崩(FatalError:
+-- Linear defaults Constant(0) -> explicit gaussian init (He style, same as conv).
+-- see the file header "known gap". shape=[in,out], fan_in=shape[1].
+-- must be done under no_grad: gaussian_inplace carries its own backward node
+-- (gaussian_inplace_grad, ops.yaml:2564); under has_grad init it attaches the node to the
+-- autograd graph, and a later training backward to the same param crashes (FatalError:
 -- "TensorWrappers of GaussianInplaceGradNode do not exist",
--- backward.cc:215 —— 2026-10-27 实证)。
+-- backward.cc:215 -- proved 2026-10-27).
 local old_g = paddle_core.has_grad()
 paddle_core.set_has_grad(false)
 for _, p in ipairs(net:parameters()) do
@@ -153,7 +153,7 @@ for _, p in ipairs(net:parameters()) do
 end
 paddle_core.set_has_grad(old_g)
 
--- ---- 训练循环(2 epoch,batch=64,slicing 沿 axis 0) -------------
+-- ---- training loop (2 epochs, batch=64, slicing along axis 0) -------------
 local BATCH = 64
 local EPOCHS = 2
 local criterion = nn.CrossEntropyLoss{ reduction = "mean" }
@@ -161,7 +161,7 @@ local opt = paddle.optimizer.Adam{
   parameters = net:parameters(), learning_rate = 0.001,
 }
 
--- slice 的 starts/ends 是坐标(非 index 语义),Lua 传入即 0-based 区间
+-- slice's starts/ends are coordinates (not index semantics); Lua passes a 0-based interval
 local function batch_of(t, start0, end0)
   return paddle_core.pd_op_slice(t, { 0 }, { start0 }, { end0 },
     { 1 }, {})
@@ -181,19 +181,19 @@ for epoch = 1, EPOCHS do
     loss:backward()
     opt:step()
     opt:clear_grad()
-    -- 显式 GC(2026-10-27 实证):LuaJIT 默认 GC 阈值不回收逐 batch
-    -- 累积的 LuaTensor shell → C 侧(autograd 图/phi 张量)堆积,
-    -- ~300 batch 后 0xC0000005。每 100 batch 收一次(同 Python
-    -- gc.collect 的心智;探针 12:显式 GC 后 938 batch 全跑完)。
+    -- explicit GC (proved 2026-10-27): LuaJIT's default GC threshold does not reclaim the per-batch
+    -- accumulated LuaTensor shells -> C side (autograd graph/phi tensors) piles up,
+    -- 0xC0000005 after ~300 batches. Collect once every 100 batches (same mental model as Python
+    -- gc.collect; probe 12: after explicit GC all 938 batches run to completion).
     if n_batches % 100 == 0 then collectgarbage("collect") end
     i0 = i1
   end
   print(("epoch %d  loss %.4f"):format(epoch, total_loss / n_batches))
 end
 
--- ---- 测试集准确率 ------------------------------------------------
--- argmax(logits, axis=-1) → 1-based index(returns_index 已 +1),
--- 与 1-based label 直接比较。
+-- ---- test-set accuracy ------------------------------------------------
+-- argmax(logits, axis=-1) -> 1-based index (returns_index already +1),
+-- compared directly with the 1-based label.
 paddle_core.set_has_grad(false)
 local correct = 0
 local i0 = 0
@@ -215,5 +215,5 @@ paddle_core.set_has_grad(true)
 local acc = correct / te_n
 print(("test accuracy %.4f (%d/%d)"):format(acc, correct, te_n))
 assert(acc > 0.95,
-  ("M1 验收失败:test accuracy %.4f <= 0.95"):format(acc))
+  ("M1 acceptance FAILED: test accuracy %.4f <= 0.95"):format(acc))
 print("MNIST M1 ACCEPT: test accuracy > 95%")
