@@ -5,17 +5,17 @@
 -- Upstream: python/paddle/io/dataloader/{dataset,sampler,batch_sampler,
 -- collate}.py + python/paddle/io/reader.py.
 --
--- ★ shuffle 的随机源 = Insight7 的 choice(用户 2026-10-22 定案):固定
---   种子下 Insight 与 numpy 2.4.6 逐位一致(本会话已对齐),因此固定
---   seed 下 Lua 的 shuffle 顺序与 Python np.random.choice 完全相同,
---   "训练曲线对拍"前提成立。Insight 是软依赖(foundations.md §3.7):
---   不可用时 shuffle=true 报清晰错误,不静默降级。
+-- * shuffle's random source = Insight7's choice (user decision 2026-10-22): at a
+--   fixed seed Insight and numpy 2.4.6 match bit-for-bit (aligned this session), so at a
+--   fixed seed the Lua shuffle order matches Python np.random.choice exactly,
+--   which is the precondition for the "training-curve comparison". Insight is a soft dep (foundations.md sec.3.7):
+--   when unavailable, shuffle=true raises a clear error, no silent downgrade.
 --
--- index 语义(api/io.md §3,整条链 1-based):Dataset:get(i)、采样器产出
--- 的索引、Subset.indices、weights 下标全部 1-based。Insight choice 返回
--- 0..n-1 的取值数组 → 采样层 +1(边界在库里,用户代码零换算)。
+-- index semantics (api/io.md sec.3, the whole chain is 1-based): Dataset:get(i), the indices
+-- produced by the sampler, Subset.indices, weights subscripts are all 1-based. Insight choice returns
+-- a 0..n-1 value array -> the sampler layer +1 (the boundary lives in the library, zero conversion in user code).
 --
--- collate 输出 pl.List(D-R21);collate 内部中间缓冲用裸表(热路径)。
+-- collate outputs pl.List (D-R21); collate's internal intermediate buffer uses a raw table (hot path).
 --
 -- Lua 5.1 subset (C3).
 
@@ -89,9 +89,9 @@ local function ins_at(arr, k)
 end
 
 -- Draw num_samples indices in [1, n] from the numpy-aligned stream.
--- 播种不在这里:构造时播一次(见 RandomSampler/WeightedRandomSampler
--- ._init),epoch 间继续消耗流,同 numpy 全局流——每轮 iter 重播种会让
--- 每 epoch 同序。seed==nil 时同样不播种(用 Insight 当前全局种子)。
+-- seeding is not done here: seeded once at construction (see RandomSampler/WeightedRandomSampler
+-- ._init), the stream keeps being consumed across epochs, same as numpy's global stream -- re-seeding
+-- each iter would give every epoch the same order. When seed==nil we also do not seed (uses Insight's current global seed).
 local function choice_indices(n, num_samples, replace)
   local ins = insight()
   local chosen = ins.choice(ins.arange(n), num_samples, replace)
@@ -103,7 +103,7 @@ local function choice_indices(n, num_samples, replace)
 end
 
 -- ---------------------------------------------------------------------
--- Dataset (dataset.py: Dataset 协议; 11-io.md §3.1)
+-- Dataset (dataset.py: the Dataset protocol; 11-io.md sec.3.1)
 -- ---------------------------------------------------------------------
 
 local Dataset = class()
@@ -120,11 +120,11 @@ function Dataset:get(i)
     ):format("get", self._name or "Dataset"), 2)
 end
 
--- 多 worker(P13)工厂形态下的 len-only 占位数据集:工厂函数无法在主
--- lane 获得真实 Dataset 实例去计算 len(实例在 worker 里才构造),但
--- 采样器(SequenceSampler/RandomSampler)只需要 len() 来生成索引序列
--- —— 它们从不调 get()。用户通过 DataLoader 的 dataset_len 提供长度,
--- 与单 worker 的 sampler 行为逐位一致(api/io.md §6 坑②)。
+-- a len-only placeholder dataset for the multi-worker (P13) factory form: the factory function cannot get
+-- a real Dataset instance in the main lane to compute len (the instance is only built inside the worker), but
+-- the samplers (SequenceSampler/RandomSampler) only need len() to generate the index sequence
+-- -- they never call get(). The user provides the length via DataLoader's dataset_len,
+-- bit-identical to the single-worker sampler behaviour (api/io.md sec.6 pitfall (2)).
 local LenOnlyDS = class(Dataset)
 LenOnlyDS._name = "LenOnlyDS"
 
@@ -291,10 +291,10 @@ end
 -- distributed round-robin like upstream dataset.py:334-344, NOT all to
 -- the last split).
 -- RNG: seed==nil -> paddle.randperm (pd_op_randperm, 1-based, upstream
---   dataset.py 的 randperm 对齐);seed given -> Insight randperm
---   (numpy 2.4.6 对齐,固定种子可复现 —— api/io.md §2.5 契约)。
--- perm 统一为 Lua 表:pd_op_randperm 经 emit_capi returns_index +1 已
---   1-based,Insight randperm 0-based 手动 +1 —— 两条路径结果一致。
+--   aligned with dataset.py's randperm); seed given -> Insight randperm
+--   (numpy 2.4.6 aligned, reproducible at a fixed seed -- api/io.md sec.2.5 contract).
+-- perm is unified to a Lua table: pd_op_randperm via emit_capi returns_index +1 is
+--   already 1-based; Insight randperm is 0-based, manually +1 -- both paths agree.
 local function random_split(dataset, lengths, seed)
   assert(dataset:is_a(Dataset), "random_split: dataset should be a Dataset")
   local n_total = dataset:len()
@@ -387,8 +387,8 @@ end
 local RandomSampler = class(Sampler)
 RandomSampler._name = "RandomSampler"
 
--- seed: 固定种子下与 Python np.random.choice 逐位一致(用户定案)。
--- seed==nil -> 用 Insight 全局种子(继续消耗已播种的流,同 numpy)。
+-- seed: at a fixed seed it matches Python np.random.choice bit-for-bit (user decision).
+-- seed==nil -> use Insight's global seed (keeps consuming the already-seeded stream, like numpy).
 RandomSampler._init = rule {
   { name = "self", type = argrule.table, doc = "pl.class instance (auto)" },
   { name = "dataset", type = Dataset, doc = "dataset to sample" },
@@ -408,7 +408,7 @@ RandomSampler._init = rule {
     assert(self._num_samples <= n,
       "num_samples should be <= len(dataset) when replacement=false")
   end
-  -- seed 非 nil:构造期播一次,epoch 间继续消耗流(numpy 语义对齐)。
+  -- seed non-nil: seeded once at construction, the stream keeps being consumed across epochs (numpy semantics).
   if seed ~= nil then insight().seed(seed) end
 end)
 
@@ -461,7 +461,7 @@ WeightedRandomSampler._init = rule {
   self._weights = weights
   self._num_samples = num_samples
   self._replacement = replacement
-  -- seed 非 nil:构造期播一次,epoch 间继续消耗流(numpy 语义对齐)。
+  -- seed non-nil: seeded once at construction, the stream keeps being consumed across epochs (numpy semantics).
   if seed ~= nil then insight().seed(seed) end
 end)
 
@@ -560,9 +560,9 @@ local function default_collate(batch)
   if is_tensor(sample) then
     local cols = {}
     for i = 1, n do cols[i] = batch[i] end
-    -- 直接调 C ABI 不经过 _ops/stack.lua 的 1-based->0-based wrapper
-    -- (stack.lua: `if axis > 0 then axis = axis - 1 end`),axis 已是
-    -- C++ 0-based:沿新轴 0 拼 batch -> [n, ...](np.stack axis=0)。
+    -- call the C ABI directly, not through _ops/stack.lua's 1-based->0-based wrapper
+    -- (stack.lua: if axis > 0 then axis = axis - 1 end); axis is already
+    -- C++ 0-based: concat the batch along new axis 0 -> [n, ...] (np.stack axis=0).
     return paddle_core.pd_op_stack(cols, 0)
   elseif t == "number" then
     local all_int = true
@@ -604,17 +604,17 @@ local function default_collate(batch)
 end
 
 -- ---------------------------------------------------------------------
--- DataLoader (reader.py: __init__ 互斥全部前置到构造;单 worker)
+-- DataLoader (reader.py: __init__ mutual exclusions all front-loaded to construction; single worker)
 -- ---------------------------------------------------------------------
 
 local DataLoader = class()
 DataLoader._name = "DataLoader"
 
--- 构造参数互斥(api/io.md §2.3,全部在 _init 报错):
+-- constructor param mutual exclusions (api/io.md sec.2.3, all raised in _init):
 --   batch_sampler ↔ batch_size/shuffle/drop_last/sampler
 --   sampler        ↔ shuffle
---   IterableDataset + sampler/shuffle/batch_sampler -> 报错
---   num_workers > 0 -> "尚未实现" (api/io.md §7, P13)
+--   IterableDataset + sampler/shuffle/batch_sampler -> error
+--   num_workers > 0 -> "not implemented yet" (api/io.md sec.7, P13)
 DataLoader._init = rule {
   { name = "self", type = argrule.table, doc = "pl.class instance (auto)" },
   { name = "dataset", type = argrule.Union{ Dataset, argrule.func },
@@ -651,8 +651,8 @@ DataLoader._init = rule {
   assert(num_workers >= 0, "num_workers should be a non-negative value")
   self._num_workers = num_workers
 
-  -- P13 工厂形态:dataset 是函数(num_workers>0, worker 内构造)。
-  -- 主 lane 不执行工厂——采样器只需要 len,用 LenOnlyDS 占位。
+  -- P13 factory form: dataset is a function (num_workers>0, built inside the worker).
+  -- the main lane does not run the factory -- the sampler only needs len, use a LenOnlyDS placeholder.
   local is_factory = type(dataset) == "function"
   if is_factory then
     assert(num_workers > 0,
@@ -709,12 +709,12 @@ function DataLoader:len()
   return self._batch_sampler:len()
 end
 
--- :iter() 返回迭代器函数;第一返回值是 batch 序号(1-based,永不为 nil),
--- 第二返回值是 batch(11-io.md §4 坑①)。
+-- :iter() returns an iterator function; the first return value is the batch number (1-based, never nil),
+-- the second return value is the batch (11-io.md sec.4 pitfall (1)).
 function DataLoader:iter()
   if self._num_workers > 0 then
     if type(self._dataset) == "function" then
-      -- factory dataset:worker 内构造,主 lane 不检查类型
+      -- factory dataset: built inside the worker, the main lane does not check the type
     elseif self._dataset:is_a(IterableDataset) then
       error("paddle.io: IterableDataset does not support num_workers > 0",
             2)
@@ -745,8 +745,8 @@ function DataLoader:iter()
   end
 end
 
--- IterableDataset 单 worker 路径:顺序取样本,攒满 batch_size 出一批
--- (不足的最后一批保留,同 map 的 drop_last=false 语义)。
+-- IterableDataset single-worker path: take samples in order, emit a batch when batch_size is full
+-- (the short last batch is kept, same as map's drop_last=false semantics).
 function DataLoader:_make_iterable_iter()
   local ds = self._dataset
   local gen = ds:iter()
@@ -773,29 +773,29 @@ function DataLoader:_make_iterable_iter()
 end
 
 -- ---------------------------------------------------------------------
--- DataLoader 多 worker 协议(P13 / M2 3.2,13-lanes.md §4.2)
+-- DataLoader multi-worker protocol (P13 / M2 3.2, 13-lanes.md sec.4.2)
 --
--- 数据流(主 lane 采样器保持不变 → 顺序一致):
---   主 lane 把 batch_sampler 产出的每个批次索引表经 Linda "index"
---   分发给 worker;worker 在新 lua_State 里重新 require paddle,构造
---   dataset(工厂函数 + 纯数据 config,见下),对每个索引 ds:get(i),
---   collate 成一个 batch,把 batch 里的每个 Tensor registry_put 换
---   成整数 id,经 Linda "batch" 送回主 lane 有序收集;主 lane
---   registry_take 还原 Tensor。
+-- data flow (the main-lane sampler stays unchanged -> order identical):
+--   the main lane sends each batch-index table produced by batch_sampler through Linda "index"
+--   to the workers; a worker re-requires paddle in a fresh lua_State, builds the
+--   dataset (factory function + pure-data config, see below), for each index calls ds:get(i),
+--   collates into a batch, and registry_put swaps every Tensor in the batch
+--   for an integer id, sends it back through Linda "batch" for ordered collection in the main lane; the main lane
+--   registry_take restores the Tensor.
 --
--- 跨 lane 传什么(13-lanes.md §4.2/§4.3):
---   数字/字符串/纯数据表   ✅
---   Tensor              ✅ 句柄表退路(只传整数 id,registry.cc Group10)
---   Lua 函数             ✅ 仅 string.dump 可序列化(工厂函数禁止 upvalue)
---   pl.class 实例        ❌ metatable 复杂对象(文档禁止)
---   Insight Array       ❌ userdata(文档禁止 → transform 留在 get 内)
+-- what crosses lanes (13-lanes.md sec.4.2/4.3):
+--   numbers/strings/pure-data tables    ok
+--   Tensor                             ok handle-table fallback (passes only integer ids, registry.cc Group10)
+--   Lua functions                       ok only if string.dump-serialisable (factory functions must have no upvalues)
+--   pl.class instances                  no metatable-heavy objects (the doc forbids them)
+--   Insight Array                       no userdata (the doc forbids it -> transform stays inside get)
 --
--- worker 节点本身是 string.dump 序列化进 lane 的纯函数,禁止引用本
--- 模块任何局部变量;一切依赖(package 路径、工厂、config、linda)都从
--- 参数进。const/参数名带 _ 前缀,避免 5.1 的 upvalue 捕获歧义。
+-- the worker node itself is a pure function string.dump-serialised into the lane, forbidden to
+-- reference any local of this module; all dependencies (package path, factory, config, linda) come in via
+-- parameters. const/param names carry an _ prefix to avoid 5.1's upvalue-capture ambiguity.
 -- ---------------------------------------------------------------------
 
--- worker 数量上限与超时(秒),避免毫秒级 busy-loop
+-- worker count cap and timeout (seconds), avoiding millisecond busy-loops
 -- Worker cold-start may need to construct a heavy dataset (e.g. Cifar10:
 -- ~7s pure-Lua pickle parse of the 150MB archive + DLPack) before the
 -- first batch can be produced. Must exceed that, else the main lane times
@@ -803,39 +803,39 @@ end
 -- the {batch_no,err} path, so a large value only relaxes the first-reply wait.
 local _WORKER_STOP_TIMEOUT = 120.0
 
--- worker 节点:在 lane 的全新 lua_State 里运行。函数体经 Lanes
--- string.dump 传输到 lane,因此不能引用本模块任何 upvalue —— 所有
--- 外部依赖都从参数进,辅助函数定义在函数体内(运行时创建,不参与
--- dump)。collate_fn 为 nil 时用 worker 内 require 的
--- paddle.io.default_collate(io.lua 是同一份源码,行为与主 lane 一致)。
+-- worker node: runs in the lane's fresh lua_State. The function body reaches the lane via Lanes
+-- string.dump, so it cannot reference any upvalue of this module -- all
+-- external deps come in via parameters, helper functions are defined inside the body (created at runtime,
+-- not part of the dump). When collate_fn is nil use the
+-- paddle.io.default_collate required inside the worker (io.lua is the same source, behaviour matches the main lane).
 --
--- 协议:
---   linda:receive 等 "index" (主 lane 发 {batch_no, indices})
---   batch_no = 主 lane 的批序号(顺序一致性的锚点)
---   成功后 linda:send("batch", { batch_no=.., packed=.. })
---   失败后 linda:send("batch", { batch_no=.., err=.. })
---   收到 "stop" 则退出
+-- protocol:
+--   linda:receive waits for "index" (the main lane sends {batch_no, indices})
+--   batch_no = the main lane's batch counter (the anchor of order consistency)
+--   on success linda:send("batch", { batch_no=.., packed=.. })
+--   on failure linda:send("batch", { batch_no=.., err=.. })
+--   on "stop" it exits
 local function _worker_node(ppath, pcpath, factory, config, collate_fn,
                             linda)
   package.path = ppath
   package.cpath = pcpath
   local core = require "paddle_core"
   core.init()
-  -- 构造 dataset;factory 必须是无 upvalue 的纯函数(用户契约,
-  -- dataloader.md §4),这样它的字节码可被 Lanes 序列化跨 state 执行。
+  -- build the dataset; the factory must be a pure function with no upvalues (user contract,
+  -- dataloader.md sec.4), so its bytecode can be Lanes-serialised across states.
   local ds = factory(config)
-  -- collate:传 nil 时用默认(worker 内重新 require paddle.io,拿默认
-  -- collate;不从主 lane 带,避免 dump 时 upvalue 断裂)
+  -- collate: when nil use the default (the worker re-requires paddle.io for the default
+  -- collate; do not bring it from the main lane, to avoid a broken upvalue at dump time)
   local collate = collate_fn
   if collate == nil then
     collate = require("paddle.io").default_collate
   end
-  -- 递归 pack:LuaTensor -> registry id;表 -> 逐键递归;其余原样。
-  -- 定义在函数体内:递归 self-reference 是运行期闭包,不经 dump。
+  -- recursive pack: LuaTensor -> registry id; tables -> recurse per key; the rest as-is.
+  -- defined inside the function body: the recursive self-reference is a runtime closure, not part of the dump.
   local function pack(v)
     local t = type(v)
     if t == "userdata" then
-      local id = core.tensor_registry_put(v)  -- 非 Tensor 在此抛错
+      local id = core.tensor_registry_put(v)  -- non-Tensor raises here
       return { __t = id }
     elseif t == "table" then
       local out = {}
@@ -876,8 +876,8 @@ local function _worker_node(ppath, pcpath, factory, config, collate_fn,
   end
 end
 
--- 主 lane 收包还原:pack 的逆映射(id -> registry_take)。
--- 只在主 lane 用,不需 dump,可以引用本模块 upvalue。
+-- main-lane unpack: the inverse of pack (id -> registry_take).
+-- used only in the main lane, no dump needed, may reference this module's upvalues.
 local function _unpack_batch(packed)
   if type(packed) == "table" then
     if packed.__t ~= nil then
@@ -897,10 +897,10 @@ local function _unpack_batch(packed)
   return packed
 end
 
--- 多 worker 迭代器:主 lane 侧。每轮 iter() 清理旧池再建新池。
--- 顺序保证:batch_no 由主 lane 从 1 递增分配,收集后按 batch_no
--- 缓存、按序产出 —— 与单 worker 路径产出顺序逐位一致
--- (api/io.md §6 坑②)。
+-- multi-worker iterator: main-lane side. Each iter() tears down the old pool and builds a new one.
+-- order guarantee: batch_no is assigned by the main lane incrementing from 1, collected and
+-- cached, produced in batch_no order -- bit-identical to the single-worker path's output order
+-- (api/io.md sec.6 pitfall (2)).
 function DataLoader:_make_multiworker_iter()
   local lns = lanes()
   if self._lanes then
@@ -917,9 +917,9 @@ function DataLoader:_make_multiworker_iter()
   local config = self._config or {}
   local ppath, pcpath = package.path, package.cpath
 
-  -- 默认 collate 不跨 lane 传(_worker_node 契约:传 nil -> worker 内
-  -- require paddle.io 拿默认 collate;带 paddle_core C 函数 upvalue 的
-  -- 函数无法按名跨 state 传 —— 目标 lane 尚未 require paddle_core)。
+  -- the default collate is not passed across lanes (_worker_node contract: pass nil -> the worker
+  -- re-requires paddle.io for the default collate; a function carrying paddle_core C-function upvalues
+  -- cannot be passed by name across states -- the target lane has not required paddle_core yet).
   local collate_arg = self._collate_fn
   if collate_arg == default_collate then collate_arg = nil end
   local handles = {}
@@ -930,8 +930,8 @@ function DataLoader:_make_multiworker_iter()
 
   local bs_iter = self._batch_sampler:iter()
   local expected, pending = 1, {}
-  local sent = 0          -- 已发出的批数(也是下一个 batch_no)
-  local in_flight = 0     -- 已发出未回收的批数
+  local sent = 0          -- batches sent so far (also the next batch_no)
+  local in_flight = 0     -- batches sent but not yet collected
   local exhausted = false
 
   local function shutdown()
@@ -942,7 +942,7 @@ function DataLoader:_make_multiworker_iter()
     self._lanes = nil
   end
 
-  -- 从 pending 按 expected 序取一包,返回 (batch_no, batch) 或 nil
+  -- pop one packet from pending in expected order, return (batch_no, batch) or nil
   local function drain()
     local p = pending[expected]
     if p == nil then return nil end
@@ -958,7 +958,7 @@ function DataLoader:_make_multiworker_iter()
   local next_batch
   next_batch = function()
     while true do
-      -- 补发直到窗口满或耗尽(窗口 = nw*2,防主 lane 空等)
+      -- top up until the window is full or the source is exhausted (window = nw*2, prevents the main lane idle-waiting)
       if not exhausted then
         while in_flight < nw * 2 do
           local indices = bs_iter()
@@ -978,7 +978,7 @@ function DataLoader:_make_multiworker_iter()
         self._lanes = nil
         return nil
       end
-      -- 收一个 worker 结果
+      -- collect one worker result
       local key, res = linda:receive(_WORKER_STOP_TIMEOUT, "batch")
       if key == nil or res == nil then
         error("paddle.io: worker lane timed out (no batch reply)", 2)
@@ -993,7 +993,7 @@ function DataLoader:_make_multiworker_iter()
 end
 
 -- ---------------------------------------------------------------------
--- module exports (api/io.md §1, P11 范围)
+-- module exports (api/io.md sec.1, P11 scope)
 -- ---------------------------------------------------------------------
 
 return {
