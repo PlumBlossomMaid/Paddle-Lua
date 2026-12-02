@@ -1,17 +1,17 @@
--- lua/paddle/top_ops.lua -- paddle 顶层算子层(api/top.md 契约兑现,首批)
--- Stage: M3 / 4.4 前置。metrics-lua 只调 paddle-lua 的公开 API
--- (overview.md §1:"metrics-lua 只能调用 paddle-lua 的公开 API"),而 top.md
--- §2 契约的 paddle.zeros/cast/sum/... 在 init.lua 里从未接线 —— 实测
--- 顶层全 nil,只有 paddle_core.pd_op_* 内部 C ABI 可用。本文件把生成物
--- (_ops/<op>.lua,529 个薄 wrapper)包装成公开契约,负责生成物漏掉的两件:
---   * dtype:字符串/常量 → 枚举(paddle.dtype.to_pd_dtype)。pd_op_* 只收
---     枚举,实测 paddle_core.pd_op_cast(t, "int32") 崩、PD_DTYPE_INT32 才
---     行;top.md §2 dtype 参数契约是字符串(paddle.float32)。
---   * IntArray 轴:标量 → {v}。pd_op_sum 的 sol 绑定收
---     std::vector<int64_t>,实测传 number 崩(gen_ops_s.cc:509)。
--- 生成物负责 1-based→0-based 轴转换与默认值(emit_lua 已做);本层只做
--- 契约。调用约定:一张参数表 paddle.f{x, opt=...}(api/README.md §2.1.5),
--- 位置形态也支持(argrule)。
+-- lua/paddle/top_ops.lua -- paddle top op layer (api/top.md contract, first batch)
+-- Stage: M3 / 4.4 prerequisite. metrics-lua only calls paddle-lua's public API
+-- (overview.md sec.1: "metrics-lua may only call paddle-lua's public API"), yet top.md
+-- sec.2 contract paddle.zeros/cast/sum/... were never wired in init.lua -- measured
+-- top-level all nil, only paddle_core.pd_op_* internal C ABI available. This file wraps
+-- the generated output (_ops/<op>.lua, 529 thin wrappers) into the public contract, covering the two things the output misses:
+--   * dtype: string/constant -> enum (paddle.dtype.to_pd_dtype). pd_op_* only takes
+--     enums; measured paddle_core.pd_op_cast(t, "int32") crashes, PD_DTYPE_INT32 works;
+--     top.md sec.2 dtype param contract is a string (paddle.float32).
+--   * IntArray axis: scalar -> {v}. pd_op_sum's sol binding takes
+--     std::vector<int64_t>; measured passing a number crashes (gen_ops_s.cc:509).
+-- the output is responsible for the 1-based->0-based axis conversion and defaults (emit_lua does it); this layer only does
+-- the contract. Calling convention: one param table paddle.f{x, opt=...} (api/README.md sec.2.1.5),
+-- positional form also supported (argrule).
 
 local argrule = require "argrule"
 local rule = require "argrule.rule"
@@ -61,7 +61,7 @@ local function gen(opname)
 end
 
 -- ---------------------------------------------------------------------
--- 创建(top.md §2.1):zeros / ones / full
+-- creation (top.md sec.2.1): zeros / ones / full
 -- ---------------------------------------------------------------------
 -- Creation APIs carry no user place argument in Paddle's signature
 -- (creation.py:1807/2118/2160); the output lands on the CURRENT default
@@ -69,8 +69,8 @@ end
 -- (device/__init__.py:605-664). Pass that place to the generated
 -- wrappers, whose trailing place defaults to CPU.
 
--- zeros{shape, dtype} -- creation.py:1807, size_args 不移植(D35);
--- 默认 float32(生成物 default)。
+-- zeros{shape, dtype} -- creation.py:1807, size_args not ported (D35);
+-- default float32 (generated default).
 M.zeros = rule {
   { name = "shape", type = argrule.List { argrule.number },
     doc = "output shape (1-based, e.g. {2,3})" },
@@ -90,8 +90,8 @@ M.ones = rule {
   return gen("ones")(shape, default_dtype(d), device_mod._default_core_place())
 end)
 
--- full{shape, fill_value, dtype} -- creation.py:2160; top.md §2.1.5 判据
--- full{{2,3}, 1.0} 是合法表内位置形式。
+-- full{shape, fill_value, dtype} -- creation.py:2160; top.md sec.2.1.5 criterion
+-- full{{2,3}, 1.0} is a legal in-table positional form.
 M.full = rule {
   { name = "shape", type = argrule.List { argrule.number },
     doc = "output shape" },
@@ -105,28 +105,28 @@ M.full = rule {
 end)
 
 -- ---------------------------------------------------------------------
--- 创建第二批(top.md §2.1):arange / range / linspace / logspace / eye /
--- empty / random 族 / *_like。两条不同的 place 规则:
---   * shape 族:上游签名没有用户 place(creation.py:2206 等;`device=`
---     关键字是我们整层不移植的 torch 兼容外壳,D35),输出落**当前默认
---     设备** —— 与 zeros/ones/full 同源。
---   * *_like 族:输出跟**源 tensor 的 place**(creation.py:1441
---     `if device is None: device = x.place`),不是默认设备。
--- 生成物只补了部分上游默认值(empty/eye 补 dtype,tril_indices 没补),
--- 上游默认值统一在包装层补齐。
+-- creation second batch (top.md sec.2.1): arange / range / linspace / logspace / eye /
+-- empty / random family / *_like. Two different place rules:
+--   * shape family: the upstream signature has no user place (creation.py:2206 etc.; the device=
+--     keyword is the torch-compat shell we do not port for the whole layer, D35), output lands on the
+--     CURRENT DEFAULT DEVICE -- same source as zeros/ones/full.
+--   * *_like family: output follows the SOURCE TENSOR's place (creation.py:1441
+--     if device is None: device = x.place), not the default device.
+-- the output only filled part of the upstream defaults (empty/eye fill dtype, tril_indices did not),
+-- upstream defaults are filled uniformly at this wrapper layer.
 -- ---------------------------------------------------------------------
 
--- 源 tensor 自己的 place(core handle),给 *_like 族用。
+-- the source tensor's own place (core handle), used by the *_like family.
 local function tensor_place(x)
   local kind, idx = x:place_kind_index()
   return device_mod._to_core_place(device_mod.from_kind(kind, idx))
 end
 
--- arange/range 的 dtype 推断:边界**数值**全整 -> int64,否则默认 dtype
--- (creation.py:2273-2285)。Lua 只有一种 number 类型,分不出 Python 的
--- `2` 与 `2.0`,所以按数值是否整判断:arange{3, 9, 2} 得 int64,而
--- Python 的 arange(3, 9, 2.0)(float 字面量)得 float32 —— 这是语言差异,
--- 需要浮点结果时显式给 dtype。
+-- arange/range dtype inference: if both bounds are whole NUMBERS -> int64, else the default dtype
+-- (creation.py:2273-2285). Lua has one number type and cannot tell Python's
+-- 2 from 2.0, so judge by whether the value is whole: arange{3, 9, 2} gives int64, while
+-- Python's arange(3, 9, 2.0) (float literal) gives float32 -- a language difference;
+-- pass dtype explicitly when a float result is needed.
 local function arange_dtype(d, bounds)
   if d ~= nil then return pd_dtype(d) end
   for i = 1, #bounds do
@@ -138,8 +138,8 @@ local function arange_dtype(d, bounds)
   return pd_dtype("int64")
 end
 
--- 标量转 1 元 CPU tensor(上游同此 creation.py:2340
--- `fill_constant([1], ..., force_cpu=True)`)。
+-- scalar -> a 1-element CPU tensor (upstream does the same creation.py:2340
+-- fill_constant([1], ..., force_cpu=True)).
 local function cpu_core_place()
   return device_mod._to_core_place(device_mod.CPUPlace())
 end
@@ -148,14 +148,14 @@ local function scalar_tensor(v, dtname, place)
   return gen("full")({ 1 }, v, pd_dtype(dtname), place)
 end
 
--- arange/range 的边界标量按数值取宽度(整 -> int64,含小数 -> float64):
--- arange_kernel.cc 的 Scalar 分支对 int/float 都宽容。
+-- arange/range bound scalars take width by value (whole -> int64, with decimals -> float64):
+-- arange_kernel.cc's Scalar branch is lenient for both int/float.
 local function arange_scalar(v, place)
   return scalar_tensor(v, (v % 1 == 0) and "int64" or "float64", place)
 end
 
--- arange{start, end, step, dtype} -- creation.py:2206;end 省略 =>
--- end=start, start=0(creation.py:2270-2272),半开区间 [start, end)。
+-- arange{start, end, step, dtype} -- creation.py:2206; omitted end =>
+-- end=start, start=0 (creation.py:2270-2272), half-open [start, end).
 M.arange = rule {
   { name = "start", type = argrule.number,
     doc = "start (used as end when end is omitted)" },
@@ -175,8 +175,8 @@ M.arange = rule {
                        device_mod._default_core_place())
 end)
 
--- range{start, end, step, dtype} -- creation.py:2421;闭区间 [start, end]
--- (与 arange 差一个端点;生成物名 range_v2)。
+-- range{start, end, step, dtype} -- creation.py:2421; closed interval [start, end]
+-- (one endpoint off from arange; generated name range_v2).
 M.range = rule {
   { name = "start", type = argrule.number, doc = "start" },
   { name = "end", type = argrule.number, opt = true, default = nil,
@@ -214,7 +214,7 @@ M.linspace = rule {
                          device_mod._default_core_place())
 end)
 
--- logspace{start, stop, num, base, dtype} -- creation.py:560;base 默认 10。
+-- logspace{start, stop, num, base, dtype} -- creation.py:560; base defaults 10.
 M.logspace = rule {
   { name = "start", type = argrule.number, doc = "start exponent" },
   { name = "stop", type = argrule.number, doc = "end exponent" },
@@ -235,8 +235,8 @@ M.logspace = rule {
                          device_mod._default_core_place())
 end)
 
--- eye{num_rows, num_columns, dtype} -- creation.py:1957;num_columns 省略
--- => num_rows(生成物不补,传回 nil 会撞 C ABI 的 int 参数)。
+-- eye{num_rows, num_columns, dtype} -- creation.py:1957; omitted num_columns
+-- => num_rows (the output does not fill it; passing nil would hit the C ABI int param).
 M.eye = rule {
   { name = "num_rows", type = argrule.number, doc = "rows" },
   { name = "num_columns", type = argrule.number, opt = true, default = nil,
@@ -260,8 +260,8 @@ M.empty = rule {
                       device_mod._default_core_place())
 end)
 
--- tril_indices{rows, cols, offset, dtype} -- creation.py:3792;cols 省略 =>
--- rows,offset 默认 0,dtype 默认 int64(生成物一个都没补)。
+-- tril_indices{rows, cols, offset, dtype} -- creation.py:3792; omitted cols =>
+-- rows, offset defaults 0, dtype defaults int64 (the output filled none).
 M.tril_indices = rule {
   { name = "rows", type = argrule.number, doc = "matrix rows" },
   { name = "cols", type = argrule.number, opt = true, default = nil,
@@ -277,7 +277,7 @@ M.tril_indices = rule {
                              device_mod._default_core_place())
 end)
 
--- triu_indices{row, col, offset, dtype} -- creation.py:3889(同 tril_indices)
+-- triu_indices{row, col, offset, dtype} -- creation.py:3889 (same as tril_indices)
 M.triu_indices = rule {
   { name = "row", type = argrule.number, doc = "matrix rows" },
   { name = "col", type = argrule.number, opt = true, default = nil,
@@ -293,8 +293,8 @@ M.triu_indices = rule {
                              device_mod._default_core_place())
 end)
 
--- gaussian{shape, mean, std, seed, dtype} -- random.py:628;默认
--- mean=0.0 / std=1.0 / seed=0(生成物不补,seed nil 会撞 int 参数)。
+-- gaussian{shape, mean, std, seed, dtype} -- random.py:628; defaults
+-- mean=0.0 / std=1.0 / seed=0 (the output does not fill; nil seed would hit the int param).
 M.gaussian = rule {
   { name = "shape", type = argrule.List { argrule.number },
     doc = "output shape" },
@@ -322,8 +322,8 @@ M.randn = rule {
                          device_mod._default_core_place())
 end)
 
--- uniform{shape, dtype, min, max, seed} -- random.py:1486;默认
--- min=0 / max=1.0 / seed=0(注意生成物 positional 顺序是 dtype 在前)。
+-- uniform{shape, dtype, min, max, seed} -- random.py:1486; defaults
+-- min=0 / max=1.0 / seed=0 (note the output positional order is dtype first).
 M.uniform = rule {
   { name = "shape", type = argrule.List { argrule.number },
     doc = "output shape" },
@@ -351,8 +351,8 @@ M.rand = rule {
                         device_mod._default_core_place())
 end)
 
--- randint{low, high, shape, dtype} -- random.py:1748;默认 low=0、
--- shape={1},dtype 默认 int64(生成物已补 dtype)。
+-- randint{low, high, shape, dtype} -- random.py:1748; defaults low=0,
+-- shape={1}, dtype defaults int64 (the output already fills dtype).
 M.randint = rule {
   { name = "low", type = argrule.number, opt = true, default = 0,
     doc = "lower bound (inclusive)" },
@@ -367,7 +367,7 @@ M.randint = rule {
                         device_mod._default_core_place())
 end)
 
--- randperm{n, dtype} -- random.py:2231;dtype 默认 int64(生成物没补)。
+-- randperm{n, dtype} -- random.py:2231; dtype defaults int64 (the output does not fill it).
 M.randperm = rule {
   { name = "n", type = argrule.number, doc = "upper bound (0..n-1)" },
   { name = "dtype", type = argrule.string, opt = true, default = nil,
@@ -377,8 +377,8 @@ M.randperm = rule {
                          device_mod._default_core_place())
 end)
 
--- full_like{x, value, dtype} -- creation.py:1380/1453;dtype 省略 => 跟 x,
--- place 跟 x.place(creation.py:1441)。
+-- full_like{x, value, dtype} -- creation.py:1380/1453; omitted dtype => follow x,
+-- place follows x.place (creation.py:1441).
 M.full_like = rule {
   { name = "x", type = Tensor, doc = "source tensor" },
   { name = "value", type = argrule.number, doc = "fill value" },
@@ -388,7 +388,7 @@ M.full_like = rule {
   return gen("full_like")(x, value, pd_dtype(d), tensor_place(x))
 end)
 
--- zeros_like / ones_like / empty_like{x, dtype} -- place 跟 x.place
+-- zeros_like / ones_like / empty_like{x, dtype} -- place follows x.place
 local function like(name)
   return rule {
     { name = "x", type = Tensor, doc = "source tensor" },
@@ -404,19 +404,19 @@ M.ones_like = like("ones_like")
 M.empty_like = like("empty_like")
 
 -- ---------------------------------------------------------------------
--- 逻辑与比较(top.md §2.5):cast / equal / greater_than(首批)
+-- logic and comparison (top.md sec.2.5): cast / equal / greater_than (first batch)
 -- ---------------------------------------------------------------------
 
--- cast{x, dtype} -- manipulation.py:251-259;dtype 必填字符串/常量。
+-- cast{x, dtype} -- manipulation.py:251-259; dtype is a required string/constant.
 M.cast = rule {
   { name = "x", type = Tensor, doc = "input tensor" },
   { name = "dtype", type = argrule.string, doc = "target dtype name" },
 }(function(x, d)
-  pd_dtype(d)  -- 报错前置:未知 dtype 在调算子前失败
+  pd_dtype(d)  -- error up front: an unknown dtype fails before the op is called
   return gen("cast")(x, pd_dtype(d))
 end)
 
--- equal{x, y} -- logic.py:221-227;输出 bool 且 stop_gradient(top.md §2.5)
+-- equal{x, y} -- logic.py:221-227; output bool and stop_gradient (top.md sec.2.5)
 local equal_rule = {
   { name = "x", type = Tensor, doc = "first tensor" },
   { name = "y", type = Tensor, doc = "second tensor" },
@@ -427,11 +427,11 @@ M.greater_than = rule(equal_rule)(function(x, y)
 end)
 
 -- ---------------------------------------------------------------------
--- 归约与统计(top.md §2.3):sum / mean(axis 标量或表,1-based,生成物转换)
+-- reduction and stats (top.md sec.2.3): sum / mean (axis scalar or table, 1-based, output converts)
 -- ---------------------------------------------------------------------
 
--- sum{x, axis, dtype, keepdim} -- stat.py;axis 全量省略或 1-based
--- 标量/表轴;dtype 字符串。
+-- sum{x, axis, dtype, keepdim} -- stat.py; axis fully omitted or a 1-based
+-- scalar/table axis; dtype string.
 M.sum = rule {
   { name = "x", type = Tensor, doc = "input tensor" },
   { name = "axis", type = argrule.any, opt = true, default = nil,
@@ -444,7 +444,7 @@ M.sum = rule {
   return gen("sum")(x, intarray(axis), pd_dtype(d), keepdim)
 end)
 
--- mean{x, axis, keepdim} -- stat.py:65-112(无 dtype 参数)
+-- mean{x, axis, keepdim} -- stat.py:65-112 (no dtype param)
 M.mean = rule {
   { name = "x", type = Tensor, doc = "input tensor" },
   { name = "axis", type = argrule.any, opt = true, default = nil,
@@ -456,7 +456,7 @@ M.mean = rule {
 end)
 
 -- ---------------------------------------------------------------------
--- 基础算子(top.md §2.2,一元/二元,纯 re-export)
+-- basic ops (top.md sec.2.2, unary/binary, pure re-export)
 -- ---------------------------------------------------------------------
 
 local function una(opname, a, b)
@@ -482,9 +482,9 @@ bin("maximum")
 bin("minimum")
 bin("multiply")
 
--- add{x, y, alpha} -- math.py:723(elementwise_add)。alpha≠1 时先把 y 缩放
--- (math.py:818-826,scale 算子 bias=0);metrics 生态线踩到的缺口 ——
--- 同组的 subtract/divide/multiply 都在,唯独 add 没接(top.md §2.2:62)。
+-- add{x, y, alpha} -- math.py:723 (elementwise_add). When alpha != 1 scale y first
+-- (math.py:818-826, scale op bias=0); a gap the metrics ecosystem line hit --
+-- subtract/divide/multiply in the same group were wired, only add was missing (top.md sec.2.2:62).
 M.add = rule {
   { name = "x", type = Tensor, doc = "first tensor" },
   { name = "y", type = Tensor, doc = "second tensor (broadcast to x)" },
@@ -498,8 +498,8 @@ M.add = rule {
   return gen("add")(x, scaled)
 end)
 
--- subtract{x, y, alpha} -- math.py:921(x − y,alpha 缩放 y,math.py:988)
--- 与 add 同一契约句(top.md §2.2:63),alpha 同款补齐。
+-- subtract{x, y, alpha} -- math.py:921 (x - y, alpha scales y, math.py:988)
+-- same contract line as add (top.md sec.2.2:63), alpha filled the same way.
 M.subtract = rule {
   { name = "x", type = Tensor, doc = "first tensor" },
   { name = "y", type = Tensor, doc = "second tensor (broadcast to x)" },
@@ -514,12 +514,12 @@ M.subtract = rule {
 end)
 
 -- ---------------------------------------------------------------------
--- 补充(4.4 metrics 第二批):索引/排序 top.md §2.4 —— argmax / argsort /
--- topk。1-based 轴由生成物转;返回索引 tensor 的 ±1 语义在 C ABI 层
--- (index_semantics 标注,argmax/argsort/topk 的 returns_index)。
+-- more (4.4 metrics second batch): index/sort top.md sec.2.4 -- argmax / argsort /
+-- topk. the 1-based axis is converted by the output; the +/-1 semantics of the returned index tensor live in the C ABI layer
+-- (index_semantics annotates returns_index for argmax/argsort/topk).
 -- ---------------------------------------------------------------------
 
--- argmax{x, axis, keepdims, flatten, dtype} -- axis 标量 int(1-based)
+-- argmax{x, axis, keepdims, flatten, dtype} -- axis scalar int (1-based)
 M.argmax = rule {
   { name = "x", type = Tensor, doc = "input tensor" },
   { name = "axis", type = argrule.any, opt = true, default = nil,
@@ -534,7 +534,7 @@ M.argmax = rule {
   return gen("argmax")(x, axis, keepdims, flatten, pd_dtype(d))
 end)
 
--- argsort{x, axis, descending, stable} -- 沿轴的排序索引(1-based 值)
+-- argsort{x, axis, descending, stable} -- the sorted index along the axis (1-based values)
 M.argsort = rule {
   { name = "x", type = Tensor, doc = "input tensor" },
   { name = "axis", type = argrule.any, opt = true, default = nil,
@@ -562,8 +562,8 @@ M.topk = rule {
   return gen("topk")(x, k, axis, largest, sorted)
 end)
 
--- stack{x = {t1, t2, ...}, axis} -- 沿 1-based 轴堆叠张量列表(confusion
--- matrix / one-hot 构造用;x 是 1-based 张量数组)
+-- stack{x = {t1, t2, ...}, axis} -- stack a tensor list along a 1-based axis (confusion
+-- matrix / one-hot construction); x is a 1-based array of tensors)
 M.stack = rule {
   { name = "x", type = argrule.List { Tensor },
     doc = "1-based list of tensors to stack" },
@@ -573,8 +573,8 @@ M.stack = rule {
   return gen("stack")(x, axis)
 end)
 
--- concat{x, axis} -- 沿 1-based 轴拼接张量列表(CatMetric 用)。x 是
--- 1-based 张量数组,axis 标量 1-based(生成物负责 -1,默认第一维)。
+-- concat{x, axis} -- concatenate a tensor list along a 1-based axis (CatMetric uses it). x is
+-- a 1-based array of tensors, axis scalar 1-based (the output converts -1, defaults to the first dim).
 M.concat = rule {
   { name = "x", type = argrule.List { Tensor },
     doc = "1-based list of tensors to concatenate" },
@@ -585,12 +585,12 @@ M.concat = rule {
 end)
 
 -- ---------------------------------------------------------------------
--- 第三批(4.4 metrics retrieval):unsqueeze + 比较算子对偶。
--- AUC 用 rank 外积:unsqueeze(score, axis=2)→[n,1],广播 less_than →[n,n]。
+-- third batch (4.4 metrics retrieval): unsqueeze + comparison-op duality.
+-- AUC uses the outer product of rank: unsqueeze(score, axis=2)->[n,1], broadcast less_than ->[n,n].
 -- ---------------------------------------------------------------------
 
--- unsqueeze{x, axis} -- axis 标量或轴表(1-based);生成物只转 1-based 不
--- 包标量为 IntArray 表,这里补 intarray(与 sum/mean 的 axis 同款包装)
+-- unsqueeze{x, axis} -- axis scalar or an axis table (1-based); the output only converts 1-based and
+-- does not wrap a scalar into an IntArray table, so here we add intarray (same wrapper as sum/mean axis)
 M.unsqueeze = rule {
   { name = "x", type = Tensor, doc = "input tensor" },
   { name = "axis", type = argrule.any, opt = true, default = nil,
@@ -615,19 +615,19 @@ M.not_equal = rule(equal_rule)(function(x, y)
 end)
 
 -- ---------------------------------------------------------------------
--- to_tensor(creation.py:1675)。从 Lua 嵌套表/数字/Tensor 建张量 ——
--- SSIM 要用它把 11x11 高斯核(算出来的浮点数)变成权重张量,此前
--- 公开 API 没有任何"数值表 → 张量"的入口(init.lua:80 的
--- `paddle.to_tensor lands later` 就是这里补上的)。
+-- to_tensor (creation.py:1675). Build a tensor from a Lua nested table/number/Tensor --
+-- SSIM needs it to turn the 11x11 Gaussian kernel (computed floats) into a weight tensor; previously
+-- the public API had no "numeric table -> tensor" entry (the init.lua:80
+-- "paddle.to_tensor lands later" is filled in here).
 --
--- 与 Python 的对齐点:
---   * dtype 默认:全整数 → int64,否则 float32(to_tensor(1)=int64、
---     to_tensor(1.0)=float32,creation.py:1729-1760 的推断);
---   * stop_gradient 默认 **true**(与 zeros/ones 不同 —— 这是上游
---     to_tensor 的默认,creation.py:1690);
---   * 传 Tensor 时原样返回(必要时 cast),不复制数据。
--- 未支持:dtype 只做 float32/int32/int64(float64/bf16 待需要时补);
--- place 只收 nil(默认设备)或 core place 句柄。
+-- alignment points with Python:
+--   * dtype default: all whole ints -> int64, else float32 (to_tensor(1)=int64,
+--     to_tensor(1.0)=float32, creation.py:1729-1760 inference);
+--   * stop_gradient defaults TRUE (different from zeros/ones -- this is upstream
+--     to_tensor's default, creation.py:1690);
+--   * passing a Tensor returns it as-is (cast if needed), does not copy data.
+-- unsupported: dtype only float32/int32/int64 (float64/bf16 added when needed);
+-- place only accepts nil (default device) or a core place handle.
 -- ---------------------------------------------------------------------
 
 local paddle_core = require "paddle_core"
@@ -636,7 +636,7 @@ local function is_number(t)
   return type(t) == "number"
 end
 
--- IEEE754 float32 小端打包(Lua 5.1 没有 string.pack)
+-- IEEE754 float32 little-endian packing (Lua 5.1 has no string.pack)
 local function pack_f32(v)
   if v ~= v then return string.char(0, 0, 0xC0, 0x7F) end          -- NaN
   if v == math.huge then return string.char(0, 0, 0x80, 0x7F) end
@@ -673,7 +673,7 @@ local function pack_uint(v, nbytes)
   return string.char(unpack(out))
 end
 
--- 嵌套表 → (flat numbers, dims);同时校验"矩形"(每层长度一致)
+-- nested table -> (flat numbers, dims); also validate "rectangular" (each level equal length)
 local function flatten(data)
   local flat, dims, depth = {}, {}, 0
   local function rec(node, d)
