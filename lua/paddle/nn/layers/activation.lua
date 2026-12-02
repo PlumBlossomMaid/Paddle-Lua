@@ -1,6 +1,6 @@
--- lua/paddle/nn/layers/activation.lua -- paddle.nn 激活层类批量
--- Stage: P9 / M1 (WORKPLAN 2.9.4.2b)。激活层类 = 极薄壳:构造存参,
--- forward 一行转发 functional(已 argrule 包装,2.9.3.1/2.9.3.2)。
+-- lua/paddle/nn/layers/activation.lua -- paddle.nn activation layer classes batch
+-- Stage: P9 / M1 (WORKPLAN 2.9.4.2b). An activation layer class = an extremely thin shell: constructor stores params,
+-- forward is one line forwarding to functional (already argrule-wrapped, 2.9.3.1/2.9.3.2).
 --
 -- Upstream blueprint: python/paddle/nn/layer/activation.py
 --   CELU:33 / ELU:91 / GLU:158 / GELU:219 / Hardshrink:300 /
@@ -11,13 +11,13 @@
 --   ThresholdedReLU:1351 / Silu:1408 / LogSigmoid:1463 /
 --   Softmax:1505 / LogSoftmax:1642 / Maxout:1703 / Softmax2D:1769
 --
--- 说明:
---   - PReLU 有可学习 weight 参数(Constant(init)),RReLU forward 透传
---     self.training;这两个与其他纯转发不同。
---   - Softmax2D = softmax(axis=-3)(activation.py:1808)。
---   - GLU 依赖 functional.glu(chunk 未生成,tasks 剩余)→ 本批不做,
---     在 Common.do_not_implement 报清晰错误见 setup_gates(如有)。
---   - inplace 参数保留与 Python 签名一致,true → functional 报错。
+-- notes:
+--   - PReLU has a learnable weight param (Constant(init)); RReLU forward passes
+--     self.training; these two differ from the other pure-forward ones.
+--   - Softmax2D = softmax(axis=-3) (activation.py:1808).
+--   - GLU depends on functional.glu (chunk not generated, remaining tasks) -> not in this batch,
+--     Common.do_not_implement raises a clear error, see setup_gates (if any).
+--   - the inplace param is kept to match the Python signature; true -> functional raises.
 
 local class = require "pl.class"
 local argrule = require "argrule"
@@ -37,8 +37,8 @@ local function default_place()
   return device_mod._default_core_place()
 end
 
--- 通用薄壳工厂:构造存参(去 name)+ forward 转发 fn。
--- fields = { {name=, type=, opt=, default=, doc=} ... }(排除 self/name)。
+-- generic thin-shell factory: constructor stores params (minus name) + forward forwards to fn.
+-- fields = { {name=, type=, opt=, default=, doc=} ... } (excluding self/name).
 local function act_layer(cname, fields, fwd)
   local Cls = class(Layer)
   Cls._name = cname
@@ -62,7 +62,7 @@ end
 
 local inplace_opt = {
   name = "inplace", type = argrule.boolean, opt = true, default = false,
-  doc = "in-place variant (functional 报错,生成器 M2)",
+    doc = "in-place variant (functional raises, generator M2)",
 }
 
 -- CELU(activation.py:33):alpha=1.0, inplace
@@ -153,8 +153,8 @@ end)
 -- Hardsigmoid(activation.py:996):inplace
 local Hardsigmoid = act_layer("Hardsigmoid", { inplace_opt },
   function(self, x)
-    -- M.hardsigmoid 规则 {x, slope, offset, inplace}:具名表调用,
-    -- 只传 inplace,slope/offset 走 functional 默认(0.1666667/0.5)
+        -- M.hardsigmoid rule {x, slope, offset, inplace}: named-table call,
+        -- passing only inplace; slope/offset take the functional defaults (0.1666667/0.5)
     return functional.hardsigmoid{ x = x, inplace = self.inplace }
   end)
 
@@ -214,7 +214,7 @@ local LogSigmoid = act_layer("LogSigmoid", {}, function(self, x)
   return functional.log_sigmoid(x)
 end)
 
--- ReLU(activation.py:726):inplace(2.9.4.1 原类,重写时用工厂重建)
+-- ReLU (activation.py:726): inplace (the 2.9.4.1 original class, rebuilt with the factory on rewrite)
 local ReLU = act_layer("ReLU", { inplace_opt }, function(self, x)
   return functional.relu(x, self.inplace)
 end)
@@ -253,8 +253,8 @@ function LogSoftmax:forward(x)
   return functional.log_softmax(x, self.axis)
 end
 
--- Maxout(activation.py:1703):groups(必选), axis=1(1-based→functional
--- 默认 2 等价 Python 1)
+-- Maxout (activation.py:1703): groups (required), axis=1 (1-based -> functional
+-- default 2, equivalent to Python 1)
 local Maxout = act_layer("Maxout", {
   { name = "groups", type = argrule.number, doc = "channel groups" },
   { name = "axis", type = argrule.number, opt = true, default = 2,
@@ -273,8 +273,8 @@ local Softmax2D = act_layer("Softmax2D", {}, function(self, x)
   return functional.softmax(x, -3)  -- activation.py:1808
 end)
 
--- PReLU(activation.py:515):有可学习 weight(Constant(init));layer 与
--- functional.prelu 共享同一 weight tensor。
+-- PReLU (activation.py:515): has a learnable weight (Constant(init)); the layer and
+-- functional.prelu share the same weight tensor.
 local PReLU = class(Layer)
 PReLU._name = "PReLU"
 PReLU._init = rule {
@@ -284,7 +284,7 @@ PReLU._init = rule {
   { name = "init", type = argrule.number, opt = true, default = 0.25,
     doc = "init value of weight (activation.py:580)" },
   { name = "weight_attr", type = argrule.any, opt = true,
-    doc = "initializer (v2, 同 Linear)" },
+        doc = "initializer (v2, same as Linear)" },
   { name = "data_format", type = argrule.string, opt = true, default = "NCHW",
     doc = "NC/NCL/NCHW/NCDHW/NLC/NHWC/NDHWC (activation.py:581)" },
   { name = "name", type = argrule.Optional { argrule.string }, opt = true },
@@ -304,8 +304,8 @@ function PReLU:forward(x)
   return functional.prelu(x, self.weight, self._data_format)
 end
 
--- RReLU(activation.py:615):lower=1/8, upper=1/3, inplace;forward 透传
--- self.training(与 Python 一致:正反例都看 training)
+-- RReLU (activation.py:615): lower=1/8, upper=1/3, inplace; forward passes
+-- self.training (matches Python: both positive and negative examples look at training)
 local RReLU = act_layer("RReLU", {
   { name = "lower", type = argrule.number, opt = true, default = 1 / 8,
     doc = "lower bound (activation.py:700)" },

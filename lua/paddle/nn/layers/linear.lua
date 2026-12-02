@@ -19,8 +19,8 @@
 -- REQUIRED tensor in the yaml, so the no-bias path must use matmul
 -- (pd_op_matmul, gen_ops_m.cc:72-75).
 --
--- SIGNATURE DISCIPLINE (D31 + 用户 2026-10-25): 正式 API 一律用
--- argrule 包装,不手写解析器。The ctor is a rule-wrapped function whose
+-- SIGNATURE DISCIPLINE (D31 + user 2026-10-25): formal APIs always use
+-- argrule wrappers, no hand-written parsers. The ctor is a rule-wrapped function whose
 -- first rule is named `self` -- this makes pl.class's ctor chain
 -- (`Linear{2, 3}` -> call_ctor(obj, {2,3})) normalize through argrule's
 -- parse_self_call into (self, in_features, out_features, ...). All
@@ -41,21 +41,21 @@ local Layer = require("paddle.nn.layer").Layer
 local Linear = class(Layer)
 Linear._name = "Linear"
 
--- weight_attr/bias_attr (2026-11-29, nn.initializer 落地后按上游接线):
---   nil          -> 上游默认(param_attr.py:163 XavierUniform / :175 Constant(0.0))
---   initializer  -> 直接用(可调用对象,create_parameter 的 default_initializer)
---   false        -> 仅 bias:不创建(common.py:149)
--- 其余形态(ParamAttr 表)暂不支持,argrule Callable 会明确报错。
+-- weight_attr/bias_attr (2026-11-29, wired after nn.initializer landed):
+--   nil          -> upstream default (param_attr.py:163 XavierUniform / :175 Constant(0.0))
+--   initializer  -> used directly (a callable object, create_parameter's default_initializer)
+--   false        -> bias only: not created (common.py:149)
+-- the other forms (ParamAttr tables) are not supported yet; argrule Callable raises a clear error.
 local function attr_initializer(attr, is_bias)
   if attr ~= nil then return attr end
   if is_bias then return init.Constant{ value = 0.0 } end
   return init.XavierUniform{}
 end
 
--- v1: weight_attr/bias_attr 支持 initializer 对象(2026-11-29);
--- nil = 上游默认(XavierUniform / Constant(0)),false 只对 bias 生效。
--- weight_attr/bias_attr 仍以 argrule.any 收,具体形态在 attr_initializer
--- 与 create_parameter 的 Callable 规则处校验。
+-- v1: weight_attr/bias_attr support an initializer object (2026-11-29);
+-- nil = upstream default (XavierUniform / Constant(0)), false only affects bias.
+-- weight_attr/bias_attr are still taken by argrule.any, the concrete forms are validated at attr_initializer
+-- and create_parameter's Callable rule.
 Linear._init = rule {
   { name = "self", type = Layer,
     doc = "pl.class instance (auto) -- first rule is self (argrule QWEN.md)" },
@@ -94,7 +94,7 @@ function Linear:forward(x)
   return paddle_core.pd_op_matmul(x, self.weight, 0, 0)
 end
 
--- common.py:244 extra_repr; Python实测 print(nn.Linear(2,3)) =
+-- common.py:244 extra_repr; Python measures print(nn.Linear(2,3)) =
 -- "Linear(in_features=2, out_features=3, dtype=float32)".
 function Linear:extra_repr()
   return ("in_features=%d, out_features=%d, dtype=%s"):format(

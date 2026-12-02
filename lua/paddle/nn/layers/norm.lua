@@ -1,21 +1,21 @@
--- lua/paddle/nn/layers/norm.lua -- paddle.nn 归一化层类
--- Stage: P9 / M1 (WORKPLAN 2.9.4.2b)。本文件重写为表导出:
---   BatchNorm1D / BatchNorm2D / BatchNorm3D(_BatchNormBase 模板,
---   norm.py:759,data_format 差异)
+-- lua/paddle/nn/layers/norm.lua -- paddle.nn normalisation layer classes
+-- Stage: P9 / M1 (WORKPLAN 2.9.4.2b). This file is rewritten as a table export:
+--   BatchNorm1D / BatchNorm2D / BatchNorm3D (_BatchNormBase template,
+--   norm.py:759, data_format differences)
 --   LayerNorm(norm.py:597,forward → functional.layer_norm)
---   GroupNorm(norm.py:424,直调 pd_op_group_norm)
+--   GroupNorm (norm.py:424, calls pd_op_group_norm directly)
 --
 -- Upstream blueprint: python/paddle/nn/layer/norm.py
 --   _BatchNormBase.__init__:759-933;BatchNorm1D:1240+ / BatchNorm2D:
---   1360+ / BatchNorm3D:1453(仅 data_format 默认与 _check_* 不同)
+--   1360+ / BatchNorm3D: 1453 (only the data_format defaults and _check_* differ)
 --   LayerNorm:597-757(weight Constant(1.0)/bias Constant(0.0),
 --   forward → F.layer_norm(input, normalized_shape, weight, bias, eps))
 --   GroupNorm:424-591(weight Constant(1.0)/bias Constant(0.0),
 --   forward → F.group_norm)
 --
--- BatchNorm 的 momentum=None 动态语义与 buffers 槽沿用 BatchNorm2D
--- 既有实现(2.9.4.1 已验证)。functional.batch_norm/layer_norm 已在
--- 2.9.3.4 包装并对 data_format 归一化(按第 2 字符 C)。
+-- BatchNorm's momentum=None dynamic semantics and the buffers slot follow BatchNorm2D's
+-- existing implementation (verified in 2.9.4.1). functional.batch_norm/layer_norm is already
+-- wrapped in 2.9.3.4 and normalises data_format (by the 2nd char C).
 
 local class = require "pl.class"
 local argrule = require "argrule"
@@ -39,8 +39,8 @@ local function default_place()
 end
 
 -- ---------------------------------------------------------------------
--- _BatchNormBase 模板工厂:BatchNorm1D/2D/3D 只有 data_format 集合不同
--- (norm.py:759;1D:1346 / 2D:1441 / 3D:1563 的 _check_data_format)。
+-- _BatchNormBase template factory: BatchNorm1D/2D/3D differ only in the data_format set
+-- (norm.py:759; 1D:1346 / 2D:1441 / 3D:1563 _check_data_format).
 -- ---------------------------------------------------------------------
 
 local function build_batch_norm(ndim, default_fmt, valid_fmts)
@@ -80,7 +80,7 @@ local function build_batch_norm(ndim, default_fmt, valid_fmts)
     local shape = { num_features }
     local place = default_place()
     if weight_attr ~= false then
-      -- Constant(1.0):pd_op_full 造全 1,add_parameter 注册(参数槽)
+            -- Constant(1.0): pd_op_full builds all-1, add_parameter registers it (a param slot)
       local w = paddle_core.pd_op_full(shape, 1.0, self._dtype, place)
       w:set_stop_gradient(false)
       self:add_parameter("weight", w)  -- norm.py:789
@@ -94,8 +94,8 @@ local function build_batch_norm(ndim, default_fmt, valid_fmts)
     else
       self.bias = nil
     end
-    -- 运行统计是 buffer(不参与训练):直接赋 tensor 走 buffers 槽
-    -- (is_tensor → buffers,与 Python trainable=False 对应)。
+        -- the running stats are buffers (not trained): direct tensor assignment goes to the buffers slot
+        -- (is_tensor -> buffers, matching Python trainable=False).
     self._mean = paddle_core.pd_op_full(shape, 0.0, self._dtype, place)
     self._variance = paddle_core.pd_op_full(shape, 1.0, self._dtype, place)
     self._momentum = momentum
@@ -107,7 +107,7 @@ local function build_batch_norm(ndim, default_fmt, valid_fmts)
   end)
 
   Cls.forward = function(self, input)
-    -- norm.py:895-912 的 momentum 语义
+        -- the momentum semantics at norm.py:895-912
     local momentum = self._momentum
     if self.training then
       if self._momentum == nil then
@@ -138,11 +138,11 @@ local BatchNorm2D = build_batch_norm(2, "NCHW", { "NCHW", "NHWC" })
 local BatchNorm3D = build_batch_norm(3, "NCDHW", { "NCDHW", "NDHWC" })
 
 -- ---------------------------------------------------------------------
--- LayerNorm(norm.py:597)。normalized_shape 是形状(int 或 list,归一
--- 化最后 n 维);forward 按输入 ndim 换算成 1-based 轴范围闭区间
--- 传给 functional.layer_norm(C4,nn-functional.md sec.3)。weight 默认
--- Constant(1.0),bias 默认 Constant(0.0),elementwise_affine=False /
--- bias=False 时不创建。
+-- LayerNorm (norm.py:597). normalized_shape is a shape (int or list, normalising
+-- the last n dims); forward converts it to a 1-based axis-range closed interval by the input ndim
+-- and passes it to functional.layer_norm (C4, nn-functional.md sec.3). weight defaults
+-- Constant(1.0), bias defaults Constant(0.0); not created when elementwise_affine=False /
+-- bias=False.
 -- ---------------------------------------------------------------------
 
 local LayerNorm = class(Layer)
@@ -152,13 +152,13 @@ LayerNorm._init = rule {
   { name = "self", type = Layer },
   { name = "normalized_shape", type = argrule.Union { argrule.number,
     argrule.table },
-    doc = "归一化形状:int 或 {n1,n2,...}(最后 n 维)" },
+        doc = "normalised shape: int or {n1,n2,...} (the last n dims)" },
   { name = "epsilon", type = argrule.number, opt = true, default = 1e-5,
     doc = "variance epsilon (norm.py:598)" },
   { name = "elementwise_affine", type = argrule.boolean, opt = true,
-    default = true, doc = "False → 不创建 weight/bias" },
+        default = true, doc = "False -> do not create weight/bias" },
   { name = "bias", type = argrule.boolean, opt = true, default = true,
-    doc = "False → 不创建 bias(仍可创建 weight)" },
+        doc = "False -> do not create bias (weight may still be created)" },
   { name = "weight_attr", type = argrule.any, opt = true,
     doc = "false = no weight; default Constant(1.0)" },
   { name = "bias_attr", type = argrule.any, opt = true,
@@ -199,7 +199,7 @@ LayerNorm._init = rule {
 end)
 
 function LayerNorm:forward(input)
-  -- 归一化最后 n 维 → 1-based 轴范围 {ndim-n+1, ndim}
+    -- normalise the last n dims -> a 1-based axis range {ndim-n+1, ndim}
   local ndim = #input:shape()
   local n = #self._normalized_shape
   local start = ndim - n + 1
@@ -213,9 +213,9 @@ function LayerNorm:forward(input)
 end
 
 -- ---------------------------------------------------------------------
--- GroupNorm(norm.py:424)。weight Constant(1.0)/bias Constant(0.0),
--- data_format 支持一/二/三维布局并归一化成 NCHW/NHWC(norm.py:456)。
--- forward 直调 pd_op_group_norm(gen_ops_g.cc:149)。
+-- GroupNorm (norm.py:424). weight Constant(1.0)/bias Constant(0.0),
+-- data_format supports 1/2/3-D layouts and is normalised to NCHW/NHWC (norm.py:456).
+-- forward calls pd_op_group_norm directly (gen_ops_g.cc:149).
 -- ---------------------------------------------------------------------
 
 local GroupNorm = class(Layer)
@@ -230,7 +230,7 @@ GroupNorm._init = rule {
   { name = "epsilon", type = argrule.number, opt = true, default = 1e-5,
     doc = "variance epsilon (norm.py:426)" },
   { name = "affine", type = argrule.boolean, opt = true, default = true,
-    doc = "False → 不创建 weight/bias" },
+        doc = "False -> do not create weight/bias" },
   { name = "weight_attr", type = argrule.any, opt = true,
     doc = "false = no scale; default Constant(1.0)" },
   { name = "bias_attr", type = argrule.any, opt = true,
@@ -254,7 +254,7 @@ GroupNorm._init = rule {
   self:super()
   self._epsilon = epsilon
   self._num_groups = num_groups
-  -- norm.py:456:按第 2 个字符 C → NCHW,否则 NHWC
+    -- norm.py:456: by the 2nd char C -> NCHW, else NHWC
   self._data_format = "NCHW"
   if string.sub(data_format, 2, 2) ~= "C" then self._data_format = "NHWC" end
   self._dtype = paddle_core.PD_DTYPE_FLOAT32

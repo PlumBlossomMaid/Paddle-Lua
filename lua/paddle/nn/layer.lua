@@ -62,9 +62,9 @@ local function is_layer(v)
 end
 
 -- ---------------------------------------------------------------------
--- argrule type contracts for the public Layer methods below (用户
--- 2026-10-25: 几乎所有正式 API 用 argrule,不手写解析器)。shape-style
--- params are IntList (api/README.md sec.2.1.2: 容器 + 整数)。Tensor/Layer
+-- argrule type contracts for the public Layer methods below (user
+-- 2026-10-25: almost all formal APIs use argrule, no hand-written parsers). shape-style
+-- params are IntList (api/README.md sec.2.1.2: container + integer). Tensor/Layer
 -- matched structurally via the local predicates above (argrule accepts a
 -- function as a predicate contract).
 -- ---------------------------------------------------------------------
@@ -77,8 +77,8 @@ local LayerContract = argrule.alias { function(v) return is_layer(v) end }
 -- order book: insertion order of registered names (Python dict is
 -- insertion-ordered; Lua tables are not -- without this, parameters() /
 -- state_dict() order would be nondeterministic per run, breaking seed
--- reproducibility and byte-stable dumps -- 09-nn.md sec.3.2 "order 表
--- 不是可选的"). Replace keeps the ORIGINAL position; nil removes.
+-- reproducibility and byte-stable dumps -- 09-nn.md sec.3.2 "the order book
+-- is not optional"). Replace keeps the ORIGINAL position; nil removes.
 -- ---------------------------------------------------------------------
 
 local function find_order(f, k)
@@ -102,7 +102,7 @@ end
 -- ---------------------------------------------------------------------
 -- unregister / register (single source of truth for all four slots)
 -- ---------------------------------------------------------------------
--- Order-book discipline (09-nn.md sec.3.2 三态边界表):
+-- Order-book discipline (09-nn.md sec.3.2 three-state boundary table):
 --   replace  (old value then NEW value) -> order position PRESERVED
 --   set nil  (old value then nil)       -> removed from order too
 -- So unregister_data only clears the four value slots; the ORDER removal
@@ -192,7 +192,7 @@ end
 -- ② _class_init hook: pl/class.lua `c.__index = c` is hard-coded and
 -- would clobber our inherited __index on every subclass creation; the
 -- hook runs AFTER that line, so it re-wires the dispatchers per class
--- (foundations.md sec.1.4 "必须走这里").
+-- (foundations.md sec.1.4 "must go through here").
 -- __tostring is wired here too: print(layer) must show
 -- "Linear(in_features=2, out_features=3, dtype=float32)" instead of the
 -- pl.class default "Linear: 0x...". Upstream format is
@@ -481,7 +481,7 @@ end
 -- by state_dict() (or loaded from a Python-saved .pdparams). v1 assigns
 -- via pd_op_assign (new tensor sharing the data) and keeps the slot's
 -- trainability (parameter -> stop_gradient=false). Missing keys error:
--- silent misses hide a broken interchange (09-nn.md 坑, and the same
+-- silent misses hide a broken interchange (09-nn.md pitfall, and the same
 -- discipline as load-time strictness).
 function Layer:set_state_dict(d)
   if type(d) ~= "table" then
@@ -565,9 +565,9 @@ end
 
 -- ---------------------------------------------------------------------
 -- explicit registration APIs (09-nn.md sec.3.2 "add_sublayer /
--- add_parameter 仍然保留"): zero-cost compat for migrated Python code
+-- add_parameter is still kept"): zero-cost compat for migrated Python code
 -- that calls them. Both just route through the __newindex dispatcher.
--- argrule-wrapped (用户 2026-10-25: 正式 API 不手写解析器).
+-- argrule-wrapped (user 2026-10-25: formal APIs are not hand-written parsers).
 -- ---------------------------------------------------------------------
 
 Layer.add_parameter = rule {
@@ -620,14 +620,14 @@ Layer.create_parameter = rule {
   local v = paddle_core.pd_op_full(shape, 0.0, dtype, core_place())
   v:set_stop_gradient(false)
   if default_initializer ~= nil then
-    -- 初始化在 no_grad 下跑(gaussian_inplace 等 in-place 初始化算子带
-    -- 自己的反向节点,如 gaussian_inplace_grad —— yaml ops.yaml:2564
-    -- `backward: gaussian_inplace_grad`)。has_grad 下执行会把节点挂进
-    -- autograd 图,训练时再次 backward 到同一参数即崩(FatalError:
+        -- init runs under no_grad (gaussian_inplace etc. in-place init ops carry
+        -- their own backward node, e.g. gaussian_inplace_grad -- yaml ops.yaml:2564
+        -- `backward: gaussian_inplace_grad`). Executing under has_grad would attach the node to
+        -- the autograd graph; a later training backward to the same param crashes (FatalError:
     -- "TensorWrappers of GaussianInplaceGradNode do not exist",
-    -- backward.cc:215,2026-10-27 MNIST 验收实证)。上游 Python 的
-    -- initializer 同样不建图。与 optimizer.step 的 pcall 恢复同款
-    -- (10-optimizer.md sec.4)。
+        -- backward.cc:215, proved in the 2026-10-27 MNIST acceptance). Upstream Python's
+        -- initializer likewise builds no graph. Same as optimizer.step's pcall recovery
+        -- (10-optimizer.md sec.4).
     local old = paddle_core.has_grad()
     paddle_core.set_has_grad(false)
     local ok, err = pcall(default_initializer, v)

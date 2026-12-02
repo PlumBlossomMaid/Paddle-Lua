@@ -1,19 +1,19 @@
--- lua/paddle/nn/layers/loss.lua -- paddle.nn 损失层类
--- Stage: P9 / M1 (WORKPLAN 2.9.4.2b)。本文件重写为表导出:
---   CrossEntropyLoss(2.9.4.1 已有,保留语义)
+-- lua/paddle/nn/layers/loss.lua -- paddle.nn loss layer classes
+-- Stage: P9 / M1 (WORKPLAN 2.9.4.2b). This file is rewritten as a table export:
+--   CrossEntropyLoss (2.9.4.1 already existed, semantics kept)
 --   MSELoss / L1Loss / SmoothL1Loss / BCELoss / BCEWithLogitsLoss
 --
 -- Upstream blueprint: python/paddle/nn/layer/loss.py
 --   CrossEntropyLoss:494 / MSELoss:684 / L1Loss:773 / BCELoss:865 /
 --   BCEWithLogitsLoss:83 / SmoothL1Loss:1614
 --
--- 构造存参(全部 argrule 包装,self 规则),forward 一行转发 functional
--- 已验 API(2.9.3.4):mse_loss/l1_loss/smooth_l1_loss/binary_cross_entropy/
--- binary_cross_entropy_with_logits。label 均非 index 语义(连续 target)。
--- reduction 三态校验在 functional 层(reduce_out),构造不重复校验 ——
--- 镜像 Python(BCELoss 构造校验 reduction?loss.py:865 无校验,forward
--- 转发;MSELoss 构造校验 loss.py:704)。构造校验只做 MSELoss/L1Loss
--- 镜像,其余靠 functional 兜底。
+-- constructor stores params (all argrule wrapped, self rule), forward is one line forwarding to functional
+-- verified APIs (2.9.3.4): mse_loss/l1_loss/smooth_l1_loss/binary_cross_entropy/
+-- binary_cross_entropy_with_logits. All labels are non-index semantics (continuous target).
+-- the reduction three-state is validated at the functional layer (reduce_out), not re-validated at construction --
+-- mirroring Python (does BCELoss validate reduction at construction? loss.py:865 no validation, forward
+-- forwards; MSELoss validates at construction loss.py:704). Construction validation only mirrors MSELoss/L1Loss,
+-- the rest rely on functional as a backstop.
 
 local class = require "pl.class"
 local argrule = require "argrule"
@@ -21,26 +21,26 @@ local rule = require "argrule.rule"
 local Layer = require("paddle.nn.layer").Layer
 local functional = require "paddle.nn.functional"
 
--- CrossEntropyLoss(2.9.4.1 原实现,语义不变)
+-- CrossEntropyLoss (2.9.4.1 original implementation, semantics unchanged)
 local CrossEntropyLoss = class(Layer)
 CrossEntropyLoss._name = "CrossEntropyLoss"
 
 CrossEntropyLoss._init = rule {
   { name = "self", type = Layer },
   { name = "weight", type = argrule.any, opt = true,
-    doc = "class weights (v2, functional 报错)" },
+        doc = "class weights (v2, functional raises)" },
   { name = "ignore_index", type = argrule.number, opt = true, default = -100,
     doc = "class id to ignore, 1-based (C4, nn.md sec.3)" },
   { name = "reduction", type = argrule.string, opt = true, default = "mean",
     doc = "'none' | 'mean' | 'sum' (loss.py:498)" },
   { name = "soft_label", type = argrule.boolean, opt = true, default = false,
-    doc = "one-hot target (v2, functional 报错)" },
+        doc = "one-hot target (v2, functional raises)" },
   { name = "axis", type = argrule.number, opt = true, default = -1,
     doc = "class axis, 1-based (C4)" },
   { name = "use_softmax", type = argrule.boolean, opt = true, default = true,
     doc = "softmax inside (loss.py:501)" },
   { name = "label_smoothing", type = argrule.number, opt = true, default = 0.0,
-    doc = "smoothing epsilon (v2, functional 报错)" },
+        doc = "smoothing epsilon (v2, functional raises)" },
 }(function(self, weight, ignore_index, reduction, soft_label, axis,
           use_softmax, label_smoothing)
   self:super()
@@ -69,7 +69,7 @@ function CrossEntropyLoss:forward(input, label)
 end
 
 -- ---------------------------------------------------------------------
--- MSELoss(loss.py:684)。构造校验 reduction(loss.py:704 镜像)。
+-- MSELoss (loss.py:684). validates reduction at construction (loss.py:704 mirror).
 -- ---------------------------------------------------------------------
 
 local MSELoss = class(Layer)
@@ -143,7 +143,7 @@ function SmoothL1Loss:forward(input, label)
 end
 
 -- ---------------------------------------------------------------------
--- BCELoss(loss.py:865)。label 非 index(连续 target)。
+-- BCELoss (loss.py:865). label non-index (continuous target).
 -- ---------------------------------------------------------------------
 
 local BCELoss = class(Layer)

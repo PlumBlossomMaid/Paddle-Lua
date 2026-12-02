@@ -253,7 +253,7 @@ local function xavier_new(uniform, fan_in, fan_out, gain, cls)
   }, cls)
   o._apply = function(p)
     local f_in, f_out = compute_fans(p:shape())
-    -- xavier.py:196-198:显式传 fan 时用传来的值,否则按 shape 推断
+        -- xavier.py:196-198: use the passed fan when given, else infer from shape
     local fi = fan_in
     if fi == nil then fi = f_in end
     local fo = fan_out
@@ -382,7 +382,7 @@ M.Constant = rule {
 }(function(value)
   local o = setmetatable({ _value = value }, Constant)
   o._apply = function(p)
-    -- constant.py:96 _C_ops.full + 回写参数
+        -- constant.py:96 _C_ops.full + write back to the param
     p:copy_from(full_like_param(p, value))
   end
   return o
@@ -402,7 +402,7 @@ M.Assign = rule {
   o._apply = function(p)
     local v = value
     if not is_tensor(v) then
-      p:copy_from(full_like_param(p, v))            -- 数字 = 常值填充
+            p:copy_from(full_like_param(p, v))            -- number = constant fill
       return
     end
     if v:dtype() ~= p:dtype() then

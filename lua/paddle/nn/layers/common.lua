@@ -1,23 +1,23 @@
 -- lua/paddle/nn/layers/common.lua -- paddle.nn.Flatten / Dropout / Embedding
 --                                        + Dropout2D / Dropout3D (2.9.4.2b)
--- Stage: P9 / M1 (WORKPLAN 2.9.4)。上游全部在 python/paddle/nn/layer/
--- common.py(Flatten 2761-2790、Dropout 813-910、Embedding 2291+、
--- Dropout2D 911-994、Dropout3D 996-1082)。
+-- Stage: P9 / M1 (WORKPLAN 2.9.4). Upstream all in python/paddle/nn/layer/
+-- common.py (Flatten 2761-2790, Dropout 813-910, Embedding 2291+,
+-- Dropout2D 911-994, Dropout3D 996-1082).
 --
--- Flatten:start_axis/stop_axis 是轴(C4 1-based)。Python 默认
--- (start_axis=1, stop_axis=-1) 0-based = 从第 2 维展平到末尾(保留
--- batch)。Lua 1-based 等价默认 = (2, -1)。生成物 _ops/flatten.lua 对
--- 轴无 1-based 转换(flatten=true 在 no_index 段),层内自处理:
---   正数 n → n-1;负数不变(与 C4 表一致)。
+-- Flatten: start_axis/stop_axis are axes (C4 1-based). Python defaults
+-- (start_axis=1, stop_axis=-1) 0-based = flatten from dim 2 to the end (keeping
+-- batch). The Lua 1-based equivalent default = (2, -1). The output _ops/flatten.lua does
+-- no 1-based conversion for the axis (flatten=true in the no_index section); the layer handles it itself:
+--   positive n -> n-1; negative unchanged (matches the C4 table).
 --
 -- Dropout:forward → F.dropout(input, p, axis, training=self.training,
--- inplace, mode)(common.py:840-851)。functional.M.dropout 已 argrule
--- 包装(本批补),axis=nil 主路径。
+-- inplace, mode) (common.py:840-851). functional.M.dropout is already argrule
+-- wrapped (added this batch), axis=nil main path.
 --
--- Embedding:forward 直调 paddle_core.pd_op_embedding(x, weight,
--- padding_idx, sparse)(ops_gen.h:155)。输入 id x 是 index 语义,
--- C ABI 层已做 pd_idx_minus1(ops_e.cc:104);padding_idx 也是 index
--- 语义标量 → 正数 -1(C4),负数不变;nil → -1(无 padding,生成物默认)。
+-- Embedding: forward calls paddle_core.pd_op_embedding(x, weight,
+-- padding_idx, sparse) directly (ops_gen.h:155). The input ids x are index semantics,
+-- the C ABI layer already does pd_idx_minus1 (ops_e.cc:104); padding_idx is also an index
+-- semantics scalar -> positive -1 (C4), negative unchanged; nil -> -1 (no padding, generated default).
 
 local class = require "pl.class"
 local argrule = require "argrule"
@@ -46,8 +46,8 @@ Flatten._init = rule {
 end)
 
 function Flatten:forward(input)
-  -- common.py:2783:out = paddle.flatten(input, start_axis, stop_axis)。
-  -- 层内 1-based → 0-based(正数 -1,负数不变)。
+    -- common.py:2783: out = paddle.flatten(input, start_axis, stop_axis).
+    -- in-layer 1-based -> 0-based (positive -1, negative unchanged).
   local sa = (self.start_axis > 0) and (self.start_axis - 1)
     or self.start_axis
   local so = (self.stop_axis > 0) and (self.stop_axis - 1)
@@ -72,7 +72,7 @@ Dropout._init = rule {
     default = "upscale_in_train",
     doc = "'upscale_in_train' | 'downscale_in_infer' (common.py:824)" },
   { name = "inplace", type = argrule.boolean, opt = true, default = false,
-    doc = "in-place variant (functional 报错,生成器 M2)" },
+        doc = "in-place variant (functional raises, generator M2)" },
   { name = "name", type = argrule.Optional { argrule.string }, opt = true,
     doc = "optional layer name" },
 }(function(self, p, axis, mode, inplace, name)
@@ -85,7 +85,7 @@ Dropout._init = rule {
 end)
 
 function Dropout:forward(input)
-  -- common.py:840-851:training 透传 self.training(train/eval 切换)
+    -- common.py:840-851: training passes through self.training (train/eval switch)
   return functional.dropout{
     x = input,
     p = self.p,
@@ -97,10 +97,10 @@ function Dropout:forward(input)
 end
 
 -- ---------------------------------------------------------------------
--- Dropout2D(common.py:911-994):整通道置零。forward → F.dropout2d →
+-- Dropout2D (common.py:911-994): zero whole channels. forward -> F.dropout2d ->
 -- dropout(x, p, axis=[0,1] NCHW / [0,3] NHWC, training,
--- mode='upscale_in_train')(common.py:1743-1747)。axis 是 1-based(C4):
--- NCHW {1,2} = Python [0,1];NHWC {1,4} = [0,3]。
+-- mode='upscale_in_train') (common.py:1743-1747). axis is 1-based (C4):
+-- NCHW {1,2} = Python [0,1]; NHWC {1,4} = [0,3].
 -- ---------------------------------------------------------------------
 
 local Dropout2D = class(Layer)
@@ -141,10 +141,10 @@ function Dropout2D:forward(input)
 end
 
 -- ---------------------------------------------------------------------
--- Dropout3D(common.py:996-1082):整通道置零(3D 特征面)。forward →
+-- Dropout3D (common.py:996-1082): zero whole channels (3-D feature planes). forward ->
 -- F.dropout3d → dropout(x, p, axis=[0,1] NCDHW / [0,4] NDHWC,
--- training, mode='upscale_in_train')(common.py:1810-1812)。1-based:
--- NCDHW {1,2} = [0,1];NDHWC {1,5} = [0,4]。
+-- training, mode='upscale_in_train') (common.py:1810-1812). 1-based:
+-- NCDHW {1,2} = [0,1]; NDHWC {1,5} = [0,4].
 -- ---------------------------------------------------------------------
 
 local Dropout3D = class(Layer)
@@ -202,7 +202,7 @@ Embedding._init = rule {
   { name = "sparse", type = argrule.boolean, opt = true, default = false,
     doc = "sparse gradient update (common.py:2295)" },
   { name = "weight_attr", type = argrule.any, opt = true,
-    doc = "initializer (v2, 同 Linear)" },
+        doc = "initializer (v2, same as Linear)" },
   { name = "name", type = argrule.Optional { argrule.string }, opt = true,
     doc = "optional layer name" },
 }(function(self, num_embeddings, embedding_dim, padding_idx, sparse,
@@ -219,8 +219,8 @@ Embedding._init = rule {
 end)
 
 function Embedding:forward(x)
-  -- 输入 id 内容 1-based → C ABI 层 pd_idx_minus1(ops_e.cc:104)。
-  -- padding_idx 标量 index:正数 -1,负数不变,nil → -1。
+    -- the input ids content is 1-based -> the C ABI layer does pd_idx_minus1 (ops_e.cc:104).
+    -- padding_idx scalar index: positive -1, negative unchanged, nil -> -1.
   local pid = self._padding_idx
   if pid == nil then
     pid = -1

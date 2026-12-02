@@ -1,8 +1,8 @@
--- lua/paddle/nn/layers/pooling.lua -- paddle.nn 池化层类(12 个)
--- Stage: P9 / M1 (WORKPLAN 2.9.4)。池化层类 = 极薄壳:构造存参,
--- forward 转发 functional.avg/max_pool* + adaptive_*(已 argrule 包装,
--- 2.9.3.3)。上游 blueprint: python/paddle/nn/layer/pooling.py(全部类
--- 见文件内注释)。
+-- lua/paddle/nn/layers/pooling.lua -- paddle.nn pooling layer classes (12)
+-- Stage: P9 / M1 (WORKPLAN 2.9.4). A pooling layer class = an extremely thin shell: constructor stores params,
+-- forward forwards to functional.avg/max_pool* + adaptive_* (already argrule wrapped,
+-- 2.9.3.3). Upstream blueprint: python/paddle/nn/layer/pooling.py (all classes
+-- see the in-file comments).
 
 local class = require "pl.class"
 local argrule = require "argrule"
@@ -404,7 +404,7 @@ function AdaptiveMaxPool2D:forward(x)
 end
 
 -- ---------------------------------------------------------------------
--- AdaptiveMaxPool3D (pooling.py:1455,__init__ 1527 附近)
+-- AdaptiveMaxPool3D (pooling.py:1455, near __init__ 1527)
 -- ---------------------------------------------------------------------
 
 local AdaptiveMaxPool3D = class(Layer)
