@@ -240,4 +240,32 @@ describe("paddle.io DataLoader (single worker)", function()
     assert(btd[1]:numel() == 2 and btd[2]:numel() == 2,
            "pl.List has stacked per-field tensors [2]")
   end)
+
+  -- ③ (2026-12-04): the framework-side dataset/DataLoader methods are
+  -- argrule contracts; index misuse is rejected at the Lua layer.
+  it("contracts: dataset get(i) bounds, DataLoader iter arity", function()
+    local tdset = io.TensorDataset{
+      tensors = { core.pd_op_full({ 3, 1 }, 1.0, core.PD_DTYPE_FLOAT32,
+                                  core.pd_place_new(core.PD_PLACE_CPU, 0)) } }
+    local okt, et = pcall(function() return tdset:get("x") end)
+    assert(not okt and tostring(et):find("bad argument #2 'i'", 1, true),
+      "get('x'): " .. tostring(et))
+    local okz, ez = pcall(function() return tdset:get(0) end)
+    assert(not okz and tostring(ez):find("bad argument #2 'i'", 1, true),
+      "get(0) rejected: " .. tostring(ez))
+    local oko, eo = pcall(function() return tdset:get(4) end)
+    assert(not oko and tostring(eo):find("bad argument #2 'i'", 1, true),
+      "get(4) out of range: " .. tostring(eo))
+    local sub = io.Subset{ dataset = ds10, indices = { 3, 7, 1 } }
+    local oks, es = pcall(function() return sub:get(4) end)
+    assert(not oks and tostring(es):find("bad argument #2 'i'", 1, true),
+      "Subset:get(4) out of range: " .. tostring(es))
+    local dl = io.DataLoader{ dataset = ds10, batch_size = 3 }
+    local oki, ei = pcall(function() return dl:iter(5) end)
+    assert(not oki and tostring(ei):find("too many arguments", 1, true),
+      "iter(5) rejected: " .. tostring(ei))
+    local okd, ed = pcall(function() return dl.iter(5) end)
+    assert(not okd and tostring(ed):find("method calls use ':'", 1, true),
+      "dot iter nudge: " .. tostring(ed))
+  end)
 end)

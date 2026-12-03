@@ -59,4 +59,15 @@ describe("paddle.jit.load + forward inference", function()
     assert(math.abs(y3:item(1) - 2.5) < 1e-6, "clone() forward == 2.5")
     settle(0.3)  -- Q-25: let the New-executor pool wind down
   end)
+
+  -- ③ (2026-12-04): jit.load is an argrule contract (path + the
+  -- skip_load_weights slot), so a mistyped call never reaches jit::Load.
+  it("jit.load contract rejects a non-string path", function()
+    local ok1, e1 = pcall(jit.load, 5)
+    assert(not ok1 and tostring(e1):find("bad argument #1 'path'", 1, true),
+      "jit.load(5): " .. tostring(e1))
+    local ok2, e2 = pcall(jit.load, { junk = 1 })
+    assert(not ok2 and tostring(e2):find("unknown argument 'junk'", 1, true),
+      "jit.load{junk}: " .. tostring(e2))
+  end)
 end)

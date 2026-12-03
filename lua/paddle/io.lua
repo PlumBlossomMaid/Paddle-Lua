@@ -189,18 +189,28 @@ TensorDataset._init = rule {
   self._tensors = tensors
 end)
 
-function TensorDataset:get(i)
+TensorDataset.get = rule {
+  { name = "self", type = TensorDataset },
+  { name = "i", type = argrule.number,
+    check = function(v, args)
+      return v % 1 == 0 and v >= 1
+        and v <= args[1]._tensors[1]:shape()[1]
+    end,
+    doc = "1-based sample index" },
+}(function(self, i)
   -- i 1-based; each tensor[i] slices along dim 0 (tensor.lua index_number).
   local fields = {}
   for k = 1, #self._tensors do
     fields[k] = self._tensors[k][i]
   end
   return unpack(fields)
-end
+end)
 
-function TensorDataset:len()
+TensorDataset.len = rule {
+  { name = "self", type = TensorDataset },
+}(function(self)
   return self._tensors[1]:shape()[1]
-end
+end)
 
 -- ---------------------------------------------------------------------
 -- ConcatDataset (dataset.py: ConcatDataset, cumulative_sizes + bisect)
@@ -231,11 +241,20 @@ ConcatDataset._init = rule {
   self._cum = cum
 end)
 
-function ConcatDataset:len()
+ConcatDataset.len = rule {
+  { name = "self", type = ConcatDataset },
+}(function(self)
   return self._cum[#self._cum]
-end
+end)
 
-function ConcatDataset:get(i)
+ConcatDataset.get = rule {
+  { name = "self", type = ConcatDataset },
+  { name = "i", type = argrule.number,
+    check = function(v, args)
+      return v % 1 == 0 and v >= 1 and v <= args[1]._cum[#args[1]._cum]
+    end,
+    doc = "1-based sample index" },
+}(function(self, i)
   -- i 1-based; linear bisect-right over cumulative sizes (small n).
   local ds_i = 1
   while ds_i <= #self._cum and self._cum[ds_i] < i do
@@ -248,7 +267,7 @@ function ConcatDataset:get(i)
     sample_i = i - self._cum[ds_i - 1]
   end
   return self._datasets[ds_i]:get(sample_i)
-end
+end)
 
 -- ---------------------------------------------------------------------
 -- Subset + random_split (dataset.py: Subset / random_split)
@@ -271,13 +290,22 @@ Subset._init = rule {
   self._indices = indices
 end)
 
-function Subset:get(i)
+Subset.get = rule {
+  { name = "self", type = Subset },
+  { name = "i", type = argrule.number,
+    check = function(v, args)
+      return v % 1 == 0 and v >= 1 and v <= #args[1]._indices
+    end,
+    doc = "1-based sample index within the subset" },
+}(function(self, i)
   return self._dataset:get(self._indices[i])
-end
+end)
 
-function Subset:len()
+Subset.len = rule {
+  { name = "self", type = Subset },
+}(function(self)
   return #self._indices
-end
+end)
 
 -- Read the i-th element (1-based) of a 1-D LuaTensor as a scalar.
 -- t[i] -> index_number -> pd_op_slice with decrease (0-d, numel==1);
@@ -705,13 +733,18 @@ DataLoader._init = rule {
   self._collate_fn = collate_fn or default_collate
 end)
 
-function DataLoader:len()
+DataLoader.len = rule {
+  { name = "self", type = DataLoader },
+}(function(self)
   return self._batch_sampler:len()
-end
+end)
 
--- :iter() returns an iterator function; the first return value is the batch number (1-based, never nil),
--- the second return value is the batch (11-io.md sec.4 pitfall (1)).
-function DataLoader:iter()
+-- :iter() returns an iterator function; the first return value is the batch
+-- number (1-based, never nil), the second return value is the batch
+-- (11-io.md sec.4 pitfall (1)).
+DataLoader.iter = rule {
+  { name = "self", type = DataLoader },
+}(function(self)
   if self._num_workers > 0 then
     if type(self._dataset) == "function" then
       -- factory dataset: built inside the worker, the main lane does not check the type
@@ -743,7 +776,7 @@ function DataLoader:iter()
     end
     return batch_no, collate_fn(samples)
   end
-end
+end)
 
 -- IterableDataset single-worker path: take samples in order, emit a batch when batch_size is full
 -- (the short last batch is kept, same as map's drop_last=false semantics).

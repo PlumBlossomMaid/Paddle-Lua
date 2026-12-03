@@ -29,23 +29,30 @@ local unpack = table.unpack or unpack
 
 local M = {}
 
+-- Python's bool parameters (skip_load_weights) accept 0/1 through
+-- pybind's implicit conversion; mirror that with Python truthiness
+-- (0 is false).
+local BoolLike = argrule.Union { argrule.boolean, argrule.number }
+
+local function boolish(v, default)
+  if v == nil then return default end
+  if type(v) == "number" then return v ~= 0 end
+  return v == true
+end
+
 -- paddle.jit.load{path, skip_load_weights=false} -> layer (core.jit_load)
 -- skip_load_weights=true is rejected in the binding (jit::Load always
 -- reads weights, serializer.h:78 has no skip flag) -- api/jit.md sec.2.2.
-function M.load(t)
-  if type(t) ~= "table" then
-    error("paddle.jit.load: expected a table {path}", 2)
-  end
-  local path = t.path or t[1]
-  if type(path) ~= "string" then
-    error("paddle.jit.load: path must be a string", 2)
-  end
-  local layer = paddle_core.jit_load{ path = path,
-    skip_load_weights = t.skip_load_weights }
-  -- surface as TranslatedLayer (same handling; the load face may grow
-  -- methods later -- 08-jit-infer.md sec.3.1)
-  return layer
-end
+-- argrule: load(path) / load{ path = ... } / load{ "...", ... } all parse.
+M.load = rule {
+  { name = "path", type = argrule.string,
+    doc = "exported model directory" },
+  { name = "skip_load_weights", type = BoolLike, opt = true, default = false,
+    doc = "rejected by this build (jit::Load always reads weights)" },
+}(function(path, skip_load_weights)
+  return paddle_core.jit_load{
+    path = path, skip_load_weights = boolish(skip_load_weights, false) }
+end)
 
 -- ---------------------------------------------------------------------
 -- paddle.jit.trace (P15-A)
