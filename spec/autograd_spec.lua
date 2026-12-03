@@ -108,4 +108,36 @@ describe("paddle.autograd", function()
     assert(xi:grad() == nil,
            "stop_gradient tensor has nil grad (06-autograd.md sec.4 4)")
   end)
+
+  -- ③ (2026-12-04): the module functions are argrule contracts; misuse
+  -- gets a Lua error + usage block instead of a silent wrong call.
+  it("type-checks / rejects unknown keys across the module surface",
+  function()
+    local ok1, e1 = pcall(autograd.backward, 5)
+    assert(not ok1 and tostring(e1):find("bad argument #1 'tensors'", 1, true),
+      "backward(5): " .. tostring(e1))
+    local x = core.pd_op_full({2}, 2.0, F32, cpu)
+    x:set_stop_gradient(false)
+    local loss = core.pd_op_sum(core.pd_op_multiply(x, x), {}, 0, 0)
+    local ok2, e2 = pcall(autograd.backward,
+                          { tensors = loss, junk = 1 })
+    assert(not ok2 and tostring(e2):find("unknown argument 'junk'", 1, true),
+      "unknown key rejected: " .. tostring(e2))
+    local ok3, e3 = pcall(autograd.grad, { outputs = loss })
+    assert(not ok3 and tostring(e3):find("missing argument 'inputs'", 1, true),
+      "grad missing inputs: " .. tostring(e3))
+    local ok4, e4 = pcall(autograd.no_grad, 5)
+    assert(not ok4 and tostring(e4):find("bad argument #1 'fn'", 1, true),
+      "no_grad(5): " .. tostring(e4))
+    local ok5, e5 = pcall(autograd.is_grad_enabled, 1)
+    assert(not ok5 and tostring(e5):find("too many arguments", 1, true),
+      "is_grad_enabled(1): " .. tostring(e5))
+  end)
+
+  it("set_grad_enabled keeps Python truthiness for 0/1", function()
+    autograd.set_grad_enabled(0)
+    assert(not autograd.is_grad_enabled(), "0 disables (Python truthiness)")
+    autograd.set_grad_enabled(1)
+    assert(autograd.is_grad_enabled(), "1 enables")
+  end)
 end)
