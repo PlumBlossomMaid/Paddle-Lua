@@ -79,8 +79,8 @@ end
 local function collect_all(nw)
   local dl
   if nw == 0 then
-        -- single worker: Dataset instance form (the factory has no upvalues and only depends on requireable modules,
-        -- so the main lane constructs the instance directly; only with multiple workers is the factory itself sent into a lane)
+    -- single worker: Dataset instance form (the factory has no upvalues and only depends on requireable modules,
+    -- so the main lane constructs the instance directly; only with multiple workers is the factory itself sent into a lane)
     dl = io.DataLoader{ dataset = factory{ n = 10 },
                         num_workers = 0, batch_size = 4 }
   else
@@ -149,7 +149,7 @@ local ok_err, err_msg = pcall(function()
     config = { n = 10, bad_at = 5 },
     dataset_len = 10, num_workers = 2, batch_size = 4,
   }
-    for _ in dl:iter() do end   -- some batch triggers the bad index
+  for _ in dl:iter() do end   -- some batch triggers the bad index
 end)
 check(not ok_err, "bad index in worker must raise")
 check(tostring(err_msg):find("injected dataset error") ~= nil,

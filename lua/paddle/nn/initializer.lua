@@ -122,7 +122,7 @@ local function defclass(name)
     end
     local old = paddle_core.has_grad()
     paddle_core.set_has_grad(false)
-        -- each _apply is a closure capturing its own config, taking only (param) -- do not pass self
+    -- each _apply is a closure capturing its own config, taking only (param) -- do not pass self
     local ok, err = pcall(self._apply, param)
     paddle_core.set_has_grad(old)
     if not ok then error(err, 0) end
@@ -143,8 +143,8 @@ local function compute_fans(shape)
   elseif #shape == 2 then
     return shape[1], shape[2]
   end
-    -- conv kernel: [out_channels, in_channels, ...filter], upstream shape[2:]
-    -- is the receptive field (0-based) -> our shape[3..].
+  -- conv kernel: [out_channels, in_channels, ...filter], upstream shape[2:]
+  -- is the receptive field (0-based) -> our shape[3..].
   local receptive = 1
   for i = 3, #shape do receptive = receptive * shape[i] end
   return shape[2] * receptive, shape[1] * receptive
@@ -191,7 +191,7 @@ M.Normal = rule {
 }(function(mean, std)
   local o = setmetatable({ _mean = mean, _std = std }, Normal)
   o._apply = function(p)
-        -- normal.py:112 _C_ops.gaussian + share; in-place equivalent
+    -- normal.py:112 _C_ops.gaussian + share; in-place equivalent
     fill_gaussian(p, mean, std)
   end
   return o
@@ -211,8 +211,8 @@ M.TruncatedNormal = rule {
   local o = setmetatable({ _mean = mean, _std = std, _a = a, _b = b },
     TruncatedNormal)
   o._apply = function(p)
-        -- normal.py:186 truncated_gaussian_random; shape/dtype/place follow the param,
-        -- then copy back in place (_share_underline_tensor_to equivalent).
+    -- normal.py:186 truncated_gaussian_random; shape/dtype/place follow the param,
+    -- then copy back in place (_share_underline_tensor_to equivalent).
     local t = paddle_core.pd_op_truncated_gaussian_random(
       p:shape(), mean, std, 0, a, b, p:dtype(), x_place(p))
     p:copy_from(t)
@@ -237,7 +237,7 @@ M.Uniform = rule {
   end
   local o = setmetatable({ _low = low, _high = high }, Uniform)
   o._apply = function(p)
-        -- uniform.py:106 _C_ops.uniform; the in-place variant has diag_* (off by default).
+    -- uniform.py:106 _C_ops.uniform; the in-place variant has diag_* (off by default).
     fill_uniform(p, low, high)
   end
   return o
@@ -253,7 +253,7 @@ local function xavier_new(uniform, fan_in, fan_out, gain, cls)
   }, cls)
   o._apply = function(p)
     local f_in, f_out = compute_fans(p:shape())
-        -- xavier.py:196-198: use the passed fan when given, else infer from shape
+    -- xavier.py:196-198: use the passed fan when given, else infer from shape
     local fi = fan_in
     if fi == nil then fi = f_in end
     local fo = fan_out
@@ -382,7 +382,7 @@ M.Constant = rule {
 }(function(value)
   local o = setmetatable({ _value = value }, Constant)
   o._apply = function(p)
-        -- constant.py:96 _C_ops.full + write back to the param
+    -- constant.py:96 _C_ops.full + write back to the param
     p:copy_from(full_like_param(p, value))
   end
   return o
@@ -402,7 +402,7 @@ M.Assign = rule {
   o._apply = function(p)
     local v = value
     if not is_tensor(v) then
-            p:copy_from(full_like_param(p, v))            -- number = constant fill
+      p:copy_from(full_like_param(p, v))            -- number = constant fill
       return
     end
     if v:dtype() ~= p:dtype() then

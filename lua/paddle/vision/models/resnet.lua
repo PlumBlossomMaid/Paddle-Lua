@@ -94,7 +94,7 @@ BasicBlock._init = rule {
   if dilation and dilation > 1 then
     error("BasicBlock: Dilation > 1 not supported in BasicBlock", 3)
   end
-    self:super()                                          -- layer.lua FIELDS registration
+  self:super()                                          -- layer.lua FIELDS registration
   self.conv1 = conv3x3(inplanes, planes, stride)      -- resnet.py:141-145
   self.bn1 = nn.BatchNorm2D{ num_features = planes }  -- :146
   self.relu = nn.ReLU{}                               -- :147
@@ -195,7 +195,7 @@ ResNet._init = rule {
     error("ResNet: unsupported depth " .. tostring(depth)
           .. " (resnet.py layer_cfg has 18/34/50/101/152)", 3)
   end
-    self:super()                                          -- layer.lua FIELDS registration
+  self:super()                                          -- layer.lua FIELDS registration
   self.groups = groups                                  -- resnet.py:270
   self.base_width = width                               -- :271
   self.num_classes = num_classes                        -- :272
@@ -279,7 +279,7 @@ local function make_factory(arch, Block, depth)
   return rule {
     { name = "pretrained", type = argrule.boolean, opt = true,
       default = false },
-        -- kwargs forwarded to ResNet (mirrors resnet.py:424-427 resnet18(pretrained,
+    -- kwargs forwarded to ResNet (mirrors resnet.py:424-427 resnet18(pretrained,
     -- **kwargs) -> _resnet(...) -> ResNet(block, depth, **kwargs))
     { name = "num_classes", type = argrule.number, opt = true,
       default = 1000 },

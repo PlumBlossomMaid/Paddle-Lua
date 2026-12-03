@@ -620,14 +620,14 @@ Layer.create_parameter = rule {
   local v = paddle_core.pd_op_full(shape, 0.0, dtype, core_place())
   v:set_stop_gradient(false)
   if default_initializer ~= nil then
-        -- init runs under no_grad (gaussian_inplace etc. in-place init ops carry
-        -- their own backward node, e.g. gaussian_inplace_grad -- yaml ops.yaml:2564
-        -- `backward: gaussian_inplace_grad`). Executing under has_grad would attach the node to
-        -- the autograd graph; a later training backward to the same param crashes (FatalError:
+    -- init runs under no_grad (gaussian_inplace etc. in-place init ops carry
+    -- their own backward node, e.g. gaussian_inplace_grad -- yaml ops.yaml:2564
+    -- `backward: gaussian_inplace_grad`). Executing under has_grad would attach the node to
+    -- the autograd graph; a later training backward to the same param crashes (FatalError:
     -- "TensorWrappers of GaussianInplaceGradNode do not exist",
-        -- backward.cc:215, proved in the 2026-10-27 MNIST acceptance). Upstream Python's
-        -- initializer likewise builds no graph. Same as optimizer.step's pcall recovery
-        -- (10-optimizer.md sec.4).
+    -- backward.cc:215, proved in the 2026-10-27 MNIST acceptance). Upstream Python's
+    -- initializer likewise builds no graph. Same as optimizer.step's pcall recovery
+    -- (10-optimizer.md sec.4).
     local old = paddle_core.has_grad()
     paddle_core.set_has_grad(false)
     local ok, err = pcall(default_initializer, v)

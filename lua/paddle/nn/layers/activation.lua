@@ -62,7 +62,7 @@ end
 
 local inplace_opt = {
   name = "inplace", type = argrule.boolean, opt = true, default = false,
-    doc = "in-place variant (functional raises, generator M2)",
+  doc = "in-place variant (functional raises, generator M2)",
 }
 
 -- CELU(activation.py:33):alpha=1.0, inplace
@@ -153,8 +153,8 @@ end)
 -- Hardsigmoid(activation.py:996):inplace
 local Hardsigmoid = act_layer("Hardsigmoid", { inplace_opt },
   function(self, x)
-        -- M.hardsigmoid rule {x, slope, offset, inplace}: named-table call,
-        -- passing only inplace; slope/offset take the functional defaults (0.1666667/0.5)
+    -- M.hardsigmoid rule {x, slope, offset, inplace}: named-table call,
+    -- passing only inplace; slope/offset take the functional defaults (0.1666667/0.5)
     return functional.hardsigmoid{ x = x, inplace = self.inplace }
   end)
 
@@ -284,7 +284,7 @@ PReLU._init = rule {
   { name = "init", type = argrule.number, opt = true, default = 0.25,
     doc = "init value of weight (activation.py:580)" },
   { name = "weight_attr", type = argrule.any, opt = true,
-        doc = "initializer (v2, same as Linear)" },
+    doc = "initializer (v2, same as Linear)" },
   { name = "data_format", type = argrule.string, opt = true, default = "NCHW",
     doc = "NC/NCL/NCHW/NCDHW/NLC/NHWC/NDHWC (activation.py:581)" },
   { name = "name", type = argrule.Optional { argrule.string }, opt = true },

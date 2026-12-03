@@ -46,8 +46,8 @@ Flatten._init = rule {
 end)
 
 function Flatten:forward(input)
-    -- common.py:2783: out = paddle.flatten(input, start_axis, stop_axis).
-    -- in-layer 1-based -> 0-based (positive -1, negative unchanged).
+  -- common.py:2783: out = paddle.flatten(input, start_axis, stop_axis).
+  -- in-layer 1-based -> 0-based (positive -1, negative unchanged).
   local sa = (self.start_axis > 0) and (self.start_axis - 1)
     or self.start_axis
   local so = (self.stop_axis > 0) and (self.stop_axis - 1)
@@ -72,7 +72,7 @@ Dropout._init = rule {
     default = "upscale_in_train",
     doc = "'upscale_in_train' | 'downscale_in_infer' (common.py:824)" },
   { name = "inplace", type = argrule.boolean, opt = true, default = false,
-        doc = "in-place variant (functional raises, generator M2)" },
+    doc = "in-place variant (functional raises, generator M2)" },
   { name = "name", type = argrule.Optional { argrule.string }, opt = true,
     doc = "optional layer name" },
 }(function(self, p, axis, mode, inplace, name)
@@ -85,7 +85,7 @@ Dropout._init = rule {
 end)
 
 function Dropout:forward(input)
-    -- common.py:840-851: training passes through self.training (train/eval switch)
+  -- common.py:840-851: training passes through self.training (train/eval switch)
   return functional.dropout{
     x = input,
     p = self.p,
@@ -202,7 +202,7 @@ Embedding._init = rule {
   { name = "sparse", type = argrule.boolean, opt = true, default = false,
     doc = "sparse gradient update (common.py:2295)" },
   { name = "weight_attr", type = argrule.any, opt = true,
-        doc = "initializer (v2, same as Linear)" },
+    doc = "initializer (v2, same as Linear)" },
   { name = "name", type = argrule.Optional { argrule.string }, opt = true,
     doc = "optional layer name" },
 }(function(self, num_embeddings, embedding_dim, padding_idx, sparse,
@@ -219,8 +219,8 @@ Embedding._init = rule {
 end)
 
 function Embedding:forward(x)
-    -- the input ids content is 1-based -> the C ABI layer does pd_idx_minus1 (ops_e.cc:104).
-    -- padding_idx scalar index: positive -1, negative unchanged, nil -> -1.
+  -- the input ids content is 1-based -> the C ABI layer does pd_idx_minus1 (ops_e.cc:104).
+  -- padding_idx scalar index: positive -1, negative unchanged, nil -> -1.
   local pid = self._padding_idx
   if pid == nil then
     pid = -1

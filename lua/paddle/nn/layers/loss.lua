@@ -28,19 +28,19 @@ CrossEntropyLoss._name = "CrossEntropyLoss"
 CrossEntropyLoss._init = rule {
   { name = "self", type = Layer },
   { name = "weight", type = argrule.any, opt = true,
-        doc = "class weights (v2, functional raises)" },
+    doc = "class weights (v2, functional raises)" },
   { name = "ignore_index", type = argrule.number, opt = true, default = -100,
     doc = "class id to ignore, 1-based (C4, nn.md sec.3)" },
   { name = "reduction", type = argrule.string, opt = true, default = "mean",
     doc = "'none' | 'mean' | 'sum' (loss.py:498)" },
   { name = "soft_label", type = argrule.boolean, opt = true, default = false,
-        doc = "one-hot target (v2, functional raises)" },
+    doc = "one-hot target (v2, functional raises)" },
   { name = "axis", type = argrule.number, opt = true, default = -1,
     doc = "class axis, 1-based (C4)" },
   { name = "use_softmax", type = argrule.boolean, opt = true, default = true,
     doc = "softmax inside (loss.py:501)" },
   { name = "label_smoothing", type = argrule.number, opt = true, default = 0.0,
-        doc = "smoothing epsilon (v2, functional raises)" },
+    doc = "smoothing epsilon (v2, functional raises)" },
 }(function(self, weight, ignore_index, reduction, soft_label, axis,
           use_softmax, label_smoothing)
   self:super()

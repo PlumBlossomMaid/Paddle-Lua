@@ -12,9 +12,9 @@ print("== LUA:", _VERSION, jit and jit.version or "(no jit)")
 
 local loadfn
 if loadstring then
-    loadfn = loadstring -- 5.1 / 5.2 / LuaJIT have loadstring
+  loadfn = loadstring -- 5.1 / 5.2 / LuaJIT have loadstring
 else
-    loadfn = load -- 5.3 / 5.4 only have load (accepting string + chunkname)
+  loadfn = load -- 5.3 / 5.4 only have load (accepting string + chunkname)
 end
 
 local failures = 0
@@ -92,7 +92,7 @@ print(string.format("#24 walls: upvalue=%d locals=%d reg/complexity=%d", uv_wall
 local is_lua51 = _VERSION == "Lua 5.1"
 local is_luajit = jit ~= nil
 if is_lua51 or is_luajit then
-    -- the 5.1 line: LUAI_MAXUPVALUES=60 (measured on 5.1.5 and LuaJIT 2.1)
+  -- the 5.1 line: LUAI_MAXUPVALUES=60 (measured on 5.1.5 and LuaJIT 2.1)
   assert_ok(uv_wall == 60, "#24 5.1-family upvalue wall should be 60, got " .. uv_wall)
 end
 -- local-variable limit LUAI_MAXVARS=200, this constant in all five versions (lparser.h, verified for 5.1; others to be confirmed by the CI first run)
@@ -103,6 +103,6 @@ assert_ok(lv_wall == 200, "#24 locals wall should be 200, got " .. lv_wall)
 if failures == 0 then
   print("lua-matrix OK")
 else
-    print(string.format("lua-matrix FAIL: %d assertion(s) failed", failures))
+  print(string.format("lua-matrix FAIL: %d assertion(s) failed", failures))
   os.exit(1)
 end

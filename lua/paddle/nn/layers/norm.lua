@@ -80,7 +80,7 @@ local function build_batch_norm(ndim, default_fmt, valid_fmts)
     local shape = { num_features }
     local place = default_place()
     if weight_attr ~= false then
-            -- Constant(1.0): pd_op_full builds all-1, add_parameter registers it (a param slot)
+      -- Constant(1.0): pd_op_full builds all-1, add_parameter registers it (a param slot)
       local w = paddle_core.pd_op_full(shape, 1.0, self._dtype, place)
       w:set_stop_gradient(false)
       self:add_parameter("weight", w)  -- norm.py:789
@@ -94,8 +94,8 @@ local function build_batch_norm(ndim, default_fmt, valid_fmts)
     else
       self.bias = nil
     end
-        -- the running stats are buffers (not trained): direct tensor assignment goes to the buffers slot
-        -- (is_tensor -> buffers, matching Python trainable=False).
+    -- the running stats are buffers (not trained): direct tensor assignment goes to the buffers slot
+    -- (is_tensor -> buffers, matching Python trainable=False).
     self._mean = paddle_core.pd_op_full(shape, 0.0, self._dtype, place)
     self._variance = paddle_core.pd_op_full(shape, 1.0, self._dtype, place)
     self._momentum = momentum
@@ -107,7 +107,7 @@ local function build_batch_norm(ndim, default_fmt, valid_fmts)
   end)
 
   Cls.forward = function(self, input)
-        -- the momentum semantics at norm.py:895-912
+    -- the momentum semantics at norm.py:895-912
     local momentum = self._momentum
     if self.training then
       if self._momentum == nil then
@@ -152,13 +152,13 @@ LayerNorm._init = rule {
   { name = "self", type = Layer },
   { name = "normalized_shape", type = argrule.Union { argrule.number,
     argrule.table },
-        doc = "normalised shape: int or {n1,n2,...} (the last n dims)" },
+    doc = "normalised shape: int or {n1,n2,...} (the last n dims)" },
   { name = "epsilon", type = argrule.number, opt = true, default = 1e-5,
     doc = "variance epsilon (norm.py:598)" },
   { name = "elementwise_affine", type = argrule.boolean, opt = true,
-        default = true, doc = "False -> do not create weight/bias" },
+    default = true, doc = "False -> do not create weight/bias" },
   { name = "bias", type = argrule.boolean, opt = true, default = true,
-        doc = "False -> do not create bias (weight may still be created)" },
+    doc = "False -> do not create bias (weight may still be created)" },
   { name = "weight_attr", type = argrule.any, opt = true,
     doc = "false = no weight; default Constant(1.0)" },
   { name = "bias_attr", type = argrule.any, opt = true,
@@ -199,7 +199,7 @@ LayerNorm._init = rule {
 end)
 
 function LayerNorm:forward(input)
-    -- normalise the last n dims -> a 1-based axis range {ndim-n+1, ndim}
+  -- normalise the last n dims -> a 1-based axis range {ndim-n+1, ndim}
   local ndim = #input:shape()
   local n = #self._normalized_shape
   local start = ndim - n + 1
@@ -230,7 +230,7 @@ GroupNorm._init = rule {
   { name = "epsilon", type = argrule.number, opt = true, default = 1e-5,
     doc = "variance epsilon (norm.py:426)" },
   { name = "affine", type = argrule.boolean, opt = true, default = true,
-        doc = "False -> do not create weight/bias" },
+    doc = "False -> do not create weight/bias" },
   { name = "weight_attr", type = argrule.any, opt = true,
     doc = "false = no scale; default Constant(1.0)" },
   { name = "bias_attr", type = argrule.any, opt = true,
@@ -254,7 +254,7 @@ GroupNorm._init = rule {
   self:super()
   self._epsilon = epsilon
   self._num_groups = num_groups
-    -- norm.py:456: by the 2nd char C -> NCHW, else NHWC
+  -- norm.py:456: by the 2nd char C -> NCHW, else NHWC
   self._data_format = "NCHW"
   if string.sub(data_format, 2, 2) ~= "C" then self._data_format = "NHWC" end
   self._dtype = paddle_core.PD_DTYPE_FLOAT32

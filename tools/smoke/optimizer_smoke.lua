@@ -62,9 +62,9 @@ end
 local function make_pair(v1, v2)
   local p = core.pd_op_full({ 2 }, 1.0, F32, CPU)
   p:set_stop_gradient(false)
-    -- overwrite elements: pd_op_full is all 1s; multiply by a scalar to get [v1,v2]? no -- full only fills a constant.
-    -- building asymmetric params with scale: [v1,v2] = add(scale(full(2,1), v1),
-    --   concat...) too convoluted; just assert with hand-computed constants [c,c] and [1,2] instead.
+  -- overwrite elements: pd_op_full is all 1s; multiply by a scalar to get [v1,v2]? no -- full only fills a constant.
+  -- building asymmetric params with scale: [v1,v2] = add(scale(full(2,1), v1),
+  --   concat...) too convoluted; just assert with hand-computed constants [c,c] and [1,2] instead.
   return p
 end
 

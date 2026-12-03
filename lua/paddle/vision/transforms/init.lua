@@ -278,7 +278,7 @@ end)
 
 RandomHorizontalFlip.__call = function(self, x)
   local ins = insight()
-    -- upstream random.random() < prob; Insight rand{1} gives a 0-based [0,1) scalar
+  -- upstream random.random() < prob; Insight rand{1} gives a 0-based [0,1) scalar
   local u = ins.rand{ 1 }
   if u:get(0) < self.prob then
     return ins.flip(x, 2)     -- HWC: W = axis 2(1-based),= cv2.flip(img,1)
@@ -324,13 +324,13 @@ RandomCrop._init = rule {
     error("RandomCrop: padding_mode '" .. tostring(padding_mode)
           .. "' not implemented in v1 (Insight pad is constant-only)", 3)
   end
-    -- size normalised: int -> (th, tw) (transforms.py:1384-1387)
+  -- size normalised: int -> (th, tw) (transforms.py:1384-1387)
   if type(size) == "table" then
     self._th, self._tw = size[1], size[2]
   else
     self._th, self._tw = size, size
   end
-    -- padding normalised: int -> same on all four sides; {4} = {l,t,r,b}
+  -- padding normalised: int -> same on all four sides; {4} = {l,t,r,b}
   if padding == nil then
     self._pad = nil
   elseif type(padding) == "number" then
@@ -350,7 +350,7 @@ RandomCrop.__call = function(self, x)
 
   -- pad first (transforms.py:1424-1425)
   if self._pad ~= nil then
-        -- Insight pad_width: {top,bottom,left,right,0,0} (three HWC axes)
+    -- Insight pad_width: {top,bottom,left,right,0,0} (three HWC axes)
     x = ins.pad(x, { self._pad[2], self._pad[4],
                      self._pad[1], self._pad[3], 0, 0 }, self._fill)
     h = h + self._pad[2] + self._pad[4]
@@ -366,7 +366,7 @@ RandomCrop.__call = function(self, x)
     j = ins.randint(0, w - tw + 1, { 1 }):get(0)
   end
 
-    -- crop: rows [i, i+th), cols [j, j+tw). ins.slice is 1-based, excludes the stop
+  -- crop: rows [i, i+th), cols [j, j+tw). ins.slice is 1-based, excludes the stop
   -- (insight_lua.cpp:3074, start-1/stop-1 -> 0-based [i, i+th)).
   x = ins.slice(x, 1, i + 1, i + th + 1)
   x = ins.slice(x, 2, j + 1, j + tw + 1)

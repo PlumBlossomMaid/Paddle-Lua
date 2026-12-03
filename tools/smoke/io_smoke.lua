@@ -128,7 +128,7 @@ eq_list(gotw, W_RAW, "WeightedRandomSampler seed42 == np weighted choice +1")
 
 -- unreproducible parameters raise an error
 local okb = pcall(function() io.RandomSampler{ dataset = ds10,
-    num_samples = 20 } end)  -- replace=false but num_samples > len
+  num_samples = 20 } end)  -- replace=false but num_samples > len
 check(not okb, "RandomSampler num_samples > len without replacement raises")
 
 -- ---------------------------------------------------------------------
@@ -219,7 +219,7 @@ local ok3 = pcall(function() io.DataLoader{ dataset = ids,
   batch_sampler = io.BatchSampler{ sampler = io.SequenceSampler(ds10),
                                    batch_size = 2 } } end)
 check(not ok1 and not ok2 and not ok3,
-    "IterableDataset excludes shuffle/sampler/batch_sampler (reader.py mutual exclusion)")
+  "IterableDataset excludes shuffle/sampler/batch_sampler (reader.py mutual exclusion)")
 
 -- ---------------------------------------------------------------------
 -- 7. random_split: absolute + ratio, disjoint, union covers everything
@@ -230,7 +230,7 @@ check(splits[1]:len() == 4 and splits[2]:len() == 6,
 local seen = {}
 for s = 1, 2 do
   for k = 1, splits[s]:len() do
-        local v = splits[s]:get(k)   -- Subset:get -> dataset:get returns the number i
+    local v = splits[s]:get(k)   -- Subset:get -> dataset:get returns the number i
     check(seen[v] == nil, "random_split: no duplicate index")
     seen[v] = true
   end

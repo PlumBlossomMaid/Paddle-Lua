@@ -33,7 +33,7 @@ M.update_padding_nd = function(padding, channel_last, ndim)
     return zeros, u
   end
   if type(padding) == "table" then
-        -- pair-list: len == 2 + ndim, first element is a table -> strip batch/channel
+    -- pair-list: len == 2 + ndim, first element is a table -> strip batch/channel
     if #padding == 2 + ndim and type(padding[1]) == "table" then
       local flat, keep, skip = {}, {}, {}
       if channel_last then
@@ -55,7 +55,7 @@ M.update_padding_nd = function(padding, channel_last, ndim)
       end
       padding = flat
     end
-        -- symmetric collapse: pairwise equal -> take the first of each pair (_is_symmetric_padding)
+    -- symmetric collapse: pairwise equal -> take the first of each pair (_is_symmetric_padding)
     if #padding == 2 * ndim and type(padding[1]) == "number" then
       local sym = true
       for i = 1, ndim do
@@ -72,7 +72,7 @@ M.update_padding_nd = function(padding, channel_last, ndim)
         :format(#padding, ndim, 2 * ndim), 3)
     end
   else
-        -- integer -> same value per dim (convert_to_list(padding, num_dims))
+    -- integer -> same value per dim (convert_to_list(padding, num_dims))
     local lst = {}
     for _ = 1, ndim do lst[#lst + 1] = padding end
     padding = lst

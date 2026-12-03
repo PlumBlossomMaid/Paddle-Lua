@@ -38,16 +38,16 @@ end
 
 -- resolve a relative href in a.html against that html's directory to the actual path
 local function resolve(page_rel, href)
-    -- only handle in-site relative links
+  -- only handle in-site relative links
   if href:match("^%a+://") or href:match("^#") or href:match("^mailto:") then
     return nil
   end
   local page_dir = page_rel:match("^(.*)/[^/]+$") or ""
   local target = href
   if target:sub(1, 1) == "/" then
-        return nil -- absolute path, left to the deploy root, not checked
+    return nil -- absolute path, left to the deploy root, not checked
   end
-    -- join page_dir + target, normalise ../
+  -- join page_dir + target, normalise ../
   local parts = {}
   if page_dir ~= "" then
     for seg in page_dir:gmatch("[^/]+") do parts[#parts + 1] = seg end
@@ -67,7 +67,7 @@ local function file_exists(rel)
   if rel == "" then return true end
   local attr = lfs.attributes(SITE .. "/" .. rel)
   if attr then return true end
-    -- directory: check index.html
+  -- directory: check index.html
   if lfs.attributes(SITE .. "/" .. rel .. "/index.html") then return true end
   return false
 end

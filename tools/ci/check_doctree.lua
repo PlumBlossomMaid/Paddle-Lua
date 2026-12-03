@@ -109,7 +109,7 @@ for line in block:gmatch("[^\n]+") do
     local ptr = line:sub(arrow + 2)
     local paths = target_paths(ptr)
     if #paths == 0 then
-            skipped = skipped + 1 -- pointer targets an action description (like 1.7.0's "go to luarocks placeholder"), skip
+      skipped = skipped + 1 -- pointer targets an action description (like 1.7.0's "go to luarocks placeholder"), skip
     else
       for _, p in ipairs(paths) do
         if st == "✅" or st == "🔵" then
@@ -119,7 +119,7 @@ for line in block:gmatch("[^\n]+") do
           if p:sub(1, #prefix) ~= prefix then full = prefix .. p end
           local fp = io.open(full, "r")
           if not fp then
-                        errors[#errors + 1] = string.format("line %d [%s] broken link -> %s", lineno, st, full)
+            errors[#errors + 1] = string.format("line %d [%s] broken link -> %s", lineno, st, full)
           else
             fp:close()
           end
@@ -133,7 +133,7 @@ end
 
 if #errors > 0 then
   for _, e in ipairs(errors) do io.stderr:write(e, "\n") end
-    io.stderr:write(string.format("doctree FAIL: %d broken links (done/in-progress checked=%d)\n", #errors, checked))
+  io.stderr:write(string.format("doctree FAIL: %d broken links (done/in-progress checked=%d)\n", #errors, checked))
   os.exit(1)
 end
 io.write(string.format("doctree OK: %d done/in-progress pointers all exist, %d todo/skipped\n", checked, skipped))
