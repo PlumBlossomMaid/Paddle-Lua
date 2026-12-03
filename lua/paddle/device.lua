@@ -85,62 +85,86 @@ function M.is_place(v)
   return type(v) == "table" and getmetatable(v) == PlaceMT
 end
 
+-- argrule contracts (2026-12-04, ③): the device module functions and place
+-- constructors are rules too. A device slot accepts the canonical name
+-- string ('cpu', 'gpu:0') or a Place value.
+local argrule = require "argrule"
+local rule = require "argrule.rule"
+
+local PlaceOrString = argrule.Union { argrule.string, M.is_place }
+
 -- ----------------------------------------------------------------------
 -- place constructors (api/dtype-device.md sec.1.2 / sec.2.2)
 -- ----------------------------------------------------------------------
-function M.CPUPlace()
+M.CPUPlace = rule {
+  doc = "the CPU place",
+}(function()
   return new_place(paddle_core.PD_PLACE_CPU, 0, nil)
-end
+end)
 
-function M.CUDAPlace(dev_id)
+M.CUDAPlace = rule {
+  { name = "dev_id", type = argrule.number, opt = true, default = -1,
+    doc = "-1 = auto-select the current card (upstream GPUPlace(-1))" },
+}(function(dev_id)
   -- dtype-device.md sec.6.3: CUDAPlace() default is -1 = auto-select
   -- (upstream GPUPlace(-1) picks the current card). Keep -1 IN THE
   -- VALUE; pd_place_new (tensor.cc:153) rejects index<0, so _to_core_place
   -- resolves -1 to the actual device (0 on this build) at the boundary.
-  if dev_id == nil then dev_id = -1 end
   return new_place(paddle_core.PD_PLACE_CUDA, dev_id, nil)
-end
+end)
 
-function M.CUDAPinnedPlace()
+M.CUDAPinnedPlace = rule {
+  doc = "a pinned (page-locked) host place",
+}(function()
   return new_place(paddle_core.PD_PLACE_CUDAPINNED, 0, nil)
-end
+end)
 
-function M.XPUPlace(dev_id)
-  if dev_id == nil then dev_id = 0 end
+M.XPUPlace = rule {
+  { name = "dev_id", type = argrule.number, opt = true, default = 0 },
+}(function(dev_id)
   return new_place(paddle_core.PD_PLACE_XPU, dev_id, nil)
-end
+end)
 
-function M.XPUPinnedPlace()
+M.XPUPinnedPlace = rule {
+  doc = "an XPU pinned host place",
+}(function()
   return new_place(paddle_core.PD_PLACE_XPUPINNED, 0, nil)
-end
+end)
 
-function M.IPUPlace(dev_id)
-  if dev_id == nil then dev_id = 0 end
+M.IPUPlace = rule {
+  { name = "dev_id", type = argrule.number, opt = true, default = 0 },
+}(function(dev_id)
   return new_place(paddle_core.PD_PLACE_IPU, dev_id, nil)
-end
+end)
 
-function M.CustomPlace(dev_type, dev_id)
+M.CustomPlace = rule {
+  { name = "dev_type", type = argrule.string,
+    doc = "custom device family identifier" },
+  { name = "dev_id", type = argrule.number, opt = true, default = 0 },
+}(function(dev_type, dev_id)
   -- upstream CustomPlace(dev_type, device_id) (place.h:197-198); the
   -- dev_type is a string identifier ("custom" device family).
-  if dev_id == nil then dev_id = 0 end
   return new_place(paddle_core.PD_PLACE_CUSTOM, dev_id, dev_type)
-end
+end)
 
 -- Accept a canonical name too: paddle.device("cpu") == paddle.CPUPlace()
 -- (upstream device constructor, device/__init__.py:2106-2146).
 local DEVICE_RE = "^([%a_]+):?(%d*)$"
-function M.device(spec)
+M.device = rule {
+  { name = "spec", type = PlaceOrString,
+    doc = "device name ('cpu', 'gpu:0') or a Place value" },
+}(function(spec)
   if type(spec) == "table" then
     return spec
   end
-  local name, idx = string.match(tostring(spec), DEVICE_RE)
+  local name, idx = string.match(spec, DEVICE_RE)
   local kind = NAME_TO_KIND[name]
   if not kind then
-    error(("paddle.device: unknown device '%s'"):format(tostring(spec)), 2)
+    error(("paddle.device: unknown device '%s'"):format(spec), 2)
   end
   if idx == "" then idx = "0" end
   return new_place(kind, tonumber(idx), nil)
-end
+end)
 
 -- ----------------------------------------------------------------------
 -- internal: value place -> C ABI LuaPlace handle (op boundary)
@@ -193,16 +217,21 @@ do
 end
 local default_device = IS_CUDA and "gpu:0" or "cpu"
 
-function M.get_device()
+M.get_device = rule {
+  doc = "the current default device string ('cpu' / 'gpu:x')",
+}(function()
   return default_device
-end
+end)
 
-function M.set_device(spec)
+M.set_device = rule {
+  { name = "spec", type = PlaceOrString,
+    doc = "device name ('cpu', 'gpu:0') or a Place value" },
+}(function(spec)
   local place
   if type(spec) == "table" then
     place = spec
   else
-    local name, idx = string.match(tostring(spec), DEVICE_RE)
+    local name, idx = string.match(spec, DEVICE_RE)
     -- pinned places are not settable devices (upstream ValueError lists
     -- cpu/gpu/dcu/xpu/npu only, device/__init__.py:414-424 area).
     local kind = name and NAME_TO_KIND[name]
@@ -227,7 +256,7 @@ function M.set_device(spec)
     default_device = nm
   end
   return place
-end
+end)
 
 function M.is_compiled_with_cuda()
   return IS_CUDA

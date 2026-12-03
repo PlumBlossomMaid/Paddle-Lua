@@ -35,14 +35,18 @@ end)
 -- paddle.heap_tracking() -> bool (current state, 14-gc.md sec.3.1 / sec.5)
 -- core.heap_tracking pushes a Lua boolean (module.cc l_heap_tracking), so
 -- returning it verbatim -- comparing to 1 would always be false.
-M.heap_tracking = function()
+M.heap_tracking = rule {
+  doc = "whether GC heap tracking is currently on",
+}(function()
   return core.heap_tracking()
-end
+end)
 
 -- paddle.tracked_bytes() -> number (sum of live tensor bytes across all
 -- lanes, gc.cc pd_gc_tracked_bytes). Diagnostic for smoke + tuning.
-M.tracked_bytes = function()
+M.tracked_bytes = rule {
+  doc = "live tensor bytes across all lanes, per the heap ledger",
+}(function()
   return core.tracked_bytes()
-end
+end)
 
 return M

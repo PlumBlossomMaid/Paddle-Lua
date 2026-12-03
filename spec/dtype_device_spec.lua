@@ -72,4 +72,28 @@ describe("paddle.dtype / paddle.device", function()
     local luaplace = P.device._to_core_place(P.CPUPlace())
     assert(type(luaplace) == "userdata", "place -> LuaPlace userdata")
   end)
+
+  -- ③ (2026-12-04): the device module functions and place constructors
+  -- are argrule contracts; the table form set_device{ "cpu" } parses too.
+  it("device contracts: slots, arity, table form", function()
+    local ok1, e1 = pcall(P.device.device, 5)
+    assert(not ok1 and tostring(e1):find("bad argument #1 'spec'", 1, true),
+      "device(5): " .. tostring(e1))
+    local ok2, e2 = pcall(P.CPUPlace, 1)
+    assert(not ok2 and tostring(e2):find("too many arguments", 1, true),
+      "CPUPlace(1): " .. tostring(e2))
+    local ok3, e3 = pcall(P.device.get_device, 1)
+    assert(not ok3 and tostring(e3):find("too many arguments", 1, true),
+      "get_device(1): " .. tostring(e3))
+    local ok4, e4 = pcall(P.device.set_device, {})
+    assert(not ok4 and tostring(e4):find("missing argument 'spec'", 1, true),
+      "set_device{}: " .. tostring(e4))
+    local p = P.device.set_device{ "cpu" }
+    assert(tostring(p) == "Place(cpu)", "table-form set_device returns Place")
+    assert(P.device.get_device() == "cpu", "set took effect")
+    local ok5, e5 = pcall(P.heap_tracking, 1)
+    assert(not ok5 and tostring(e5):find("too many arguments", 1, true),
+      "heap_tracking(1): " .. tostring(e5))
+    assert(type(P.heap_tracking()) == "boolean", "heap_tracking() -> bool")
+  end)
 end)
