@@ -132,9 +132,9 @@ describe("tensor:shape() returns a paddle.Size", function()
     assert_is_size(t:shape{}, "t:shape{}")
     assert(t:shape{} == t:shape(), "same result")
     helper.error_containing(function() return t:shape{ 2 } end,
-      "takes no arguments")
+      "too many positional table arguments")
     helper.error_containing(function() return t:shape(1) end,
-      "takes no arguments")
+      "too many arguments")
   end)
 
   it("keeps the tensor __tostring header unchanged", function()

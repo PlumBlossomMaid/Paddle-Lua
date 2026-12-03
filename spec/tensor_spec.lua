@@ -185,7 +185,7 @@ describe("paddle.Tensor lua face", function()
     assert(x:ndim() == 2, "ndim")
     assert(x:numel() == 6, "numel")
     assert(x:dtype() == core.PD_DTYPE_FLOAT32, "dtype")
-    assert(x:is_contiguous() == 1, "is_contiguous")
+    assert(x:is_contiguous() == true, "is_contiguous (bool, Python-aligned)")
   end)
 
   it("stringifies as the Python repr (braces swapped)", function()
@@ -238,10 +238,68 @@ describe("paddle.Tensor lua face", function()
     assert(#sh2 == 2 and sh2[1] == 2 and sh2[2] == 3,
       "x:shape{} == x:shape()")
     local oks, es = pcall(function() return x:shape{ 1 } end)
-    assert(not oks and tostring(es):find("takes no arguments", 1, true),
-      "x:shape{spec} rejected")
+    assert(not oks and tostring(es):find("too many positional table arguments",
+      1, true), "x:shape{spec} rejected")
     local okn, en = pcall(function() return x:shape(1) end)
-    assert(not okn and tostring(en):find("takes no arguments", 1, true),
+    assert(not okn and tostring(en):find("too many arguments", 1, true),
       "x:shape(n) rejected")
+  end)
+end)
+
+-- ③ (2026-12-04): every public Tensor method is an argrule contract with
+-- the `self` rule, so misuse gets a Lua error + usage block instead of a
+-- sol2 stack-index message, and extra arguments are no longer ignored.
+describe("Tensor method contracts (argrule self rule)", function()
+  it("rejects extra arguments on zero-parameter methods", function()
+    local ok1, e1 = pcall(function() return x:numel(1) end)
+    assert(not ok1 and tostring(e1):find("too many arguments", 1, true),
+      "x:numel(1) rejected (was silently ignored): " .. tostring(e1))
+    local ok2, e2 = pcall(function() return x:dtype{ 1 } end)
+    assert(not ok2 and tostring(e2):find(
+      "too many positional table arguments", 1, true),
+      "x:dtype{1} rejected: " .. tostring(e2))
+  end)
+
+  it("nudges ':' when '.' drops self", function()
+    local ok1, e1 = pcall(function() return x.numel(1) end)
+    assert(not ok1 and tostring(e1):find("method calls use ':'", 1, true),
+      "dot call nudges ':' : " .. tostring(e1))
+  end)
+
+  it("type-checks the argument slots before any C++ call", function()
+    local ok1, e1 = pcall(function() return x:set_stop_gradient("x") end)
+    assert(not ok1 and tostring(e1):find("bad argument #2 'value'", 1, true),
+      "set_stop_gradient type: " .. tostring(e1))
+    local ok2, e2 = pcall(function() return x:copy_from(1) end)
+    assert(not ok2 and tostring(e2):find("bad argument #2 'src'", 1, true),
+      "copy_from type: " .. tostring(e2))
+    local ok3, e3 = pcall(function() return x:item(1.5) end)
+    assert(not ok3 and tostring(e3):find("bad argument #2 'index'", 1, true),
+      "item integer check: " .. tostring(e3))
+  end)
+
+  it("accepts the table call form (self merged)", function()
+    assert(x:ndim{} == 2, "x:ndim{} == x:ndim()")
+    assert(x:dtype{} == core.PD_DTYPE_FLOAT32, "x:dtype{}")
+    x:set_stop_gradient{ value = true }
+    assert(x:stop_gradient() == true, "set via the named table")
+    x:set_stop_gradient{ value = false }
+    assert(x:stop_gradient() == false, "restored")
+  end)
+
+  it("keeps Python truthiness for 0/1 bool arguments", function()
+    x:set_stop_gradient(0)
+    assert(x:stop_gradient() == false, "0 is false (Python), not Lua-true")
+    x:set_stop_gradient(1)
+    assert(x:stop_gradient() == true, "1 is true")
+    x:set_stop_gradient(false)
+  end)
+
+  it("copy_from copies data into the existing storage", function()
+    local a = paddle.full{ { 2, 2 }, 1.0 }     -- float32, matches zeros
+    local b = paddle.zeros{ 2, 2 }
+    assert(b:item(1) == 0.0, "zeros start at 0")
+    b:copy_from(a)
+    assert(b:item(1) == 1.0 and b:item(4) == 1.0, "data copied")
   end)
 end)

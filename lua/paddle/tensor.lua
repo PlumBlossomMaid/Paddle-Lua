@@ -791,41 +791,129 @@ end
 -- public Lua-side API additions (methods table)
 -- ---------------------------------------------------------------------
 
+-- ---------------------------------------------------------------------
+-- public method contracts (2026-12-04, ③: every public Tensor method is
+-- argrule-wrapped -- D31: argrule only, no hand-rolled argument parsing)
+--
+-- The first rule is argrule's `self` convention (rule.lua
+-- parse_self_call): `t:m(args)`, `t:m{ args }` and `t.m(t, args)` all
+-- parse; `t.m(args)` (a '.' call drops self) fails the self rule and
+-- gets the "method calls use ':'" hint. A zero-parameter method now
+-- REJECTS extra arguments -- the raw sol2 closures silently ignored
+-- them (measured: t:numel(1) returned 4 before this wrapper) -- and a
+-- non-Tensor self is rejected before any C++ call, so misuse raises a
+-- Lua error with a usage block instead of a sol2 stack-index message.
+-- ---------------------------------------------------------------------
+local argrule = require "argrule"
+local rule = require "argrule.rule"
+
+local function is_tensor(v)
+  return type(v) == "userdata" and getmetatable(v) == mt
+end
+
+-- Python's bool parameters (set_stop_gradient, retain_graph) accept 0/1
+-- through pybind's implicit conversion; mirror that, but with Python's
+-- truthiness: 0 is FALSE (unlike Lua, where 0 is true).
+local BoolLike = argrule.Union { argrule.boolean, argrule.number }
+
+local function boolish(v, default)
+  if v == nil then return default end
+  if type(v) == "number" then return v ~= 0 end
+  return v == true
+end
+
+local function c_method(name)
+  return rawget(orig_index, name)
+end
+
 -- x:shape() -- the tensor's shape as a paddle.Size instance (1-based dims).
 -- Size is an honest physical array wearing a metatable (size.lua), so the
 -- hot path (#s, s[i], table.concat, the shape-as-C-argument conversion)
 -- is unchanged; what it adds is Paddle's repr ("paddle.Size([2, 3])"),
--- negative wrap and out-of-range errors on explicit indexing, and
+-- negative wrap and nil out-of-range semantics on explicit indexing, and
 -- element-wise == between two shapes. (api/README.md sec.2.3 notes the
--- hot-path exception that is NOT a pl.List.) It takes NO arguments:
--- `x:shape()` and `x:shape{}` both mean zero args (an empty table is read
--- as no argument). A non-empty table / extra argument is rejected -- index
--- the RESULT instead (x:shape()[2]); there is no `x:shape{spec}` form
--- (2026-12-02 decision: shape yields a paddle.Size instance and does not
--- do indexing itself).
+-- hot-path exception that is NOT a pl.List.) It takes NO arguments: there
+-- is no `x:shape{spec}` form -- index the RESULT instead (x:shape()[2]).
 local size_mod
 local function shape_size(t)
   if size_mod == nil then size_mod = require "paddle.size" end
-  return size_mod.wrap(rawget(orig_index, "shape")(t))
+  return size_mod.wrap(c_method("shape")(t))
 end
 
-METHODS.shape = function(t, ...)
-  local n = select("#", ...)
-  if n == 0 then
-    return shape_size(t)
-  end
-  local first = select(1, ...)
-  if n == 1 and type(first) == "table" and next(first) == nil then
-    return shape_size(t)                    -- x:shape{} == x:shape()
-  end
-  error("paddle.Tensor: shape takes no arguments -- index the result "
-    .. "instead (x:shape()[i]); write x:shape{} for no arguments", 2)
-end
+METHODS.shape = rule {
+  { name = "self", type = is_tensor, doc = "the tensor" },
+  doc = "the dimensions as paddle.Size -- index the RESULT "
+     .. "(x:shape()[i]); there is no x:shape{spec} form",
+}(function(t)
+  return shape_size(t)
+end)
 
--- x:item(i) -- 1-based flat index; the 0-d case goes straight to the C++
--- binding (tensor_binding.cc "item"), multi-element uses to_host_bytes
--- (api/tensor.md sec.2.3; coordinate form lands with P6).
-M.item = function(t, ...)
+-- t:ndim() / t:numel() / t:dtype() -- the metadata getters. Python
+-- exposes them as attributes; the Lua surface keeps the method form
+-- (Paddle's own names, Lua's call idiom), and argrule enforces the
+-- zero-argument contract.
+METHODS.ndim = rule {
+  { name = "self", type = is_tensor, doc = "the tensor" },
+}(function(t) return c_method("ndim")(t) end)
+
+METHODS.numel = rule {
+  { name = "self", type = is_tensor, doc = "the tensor" },
+}(function(t) return c_method("numel")(t) end)
+
+METHODS.dtype = rule {
+  { name = "self", type = is_tensor, doc = "the tensor" },
+}(function(t) return c_method("dtype")(t) end)
+
+-- t:is_contiguous() -- the C ABI answers 0/1; Python returns a bool, so
+-- hand Lua a bool (reads naturally in conditions).
+METHODS.is_contiguous = rule {
+  { name = "self", type = is_tensor, doc = "the tensor" },
+}(function(t) return c_method("is_contiguous")(t) ~= 0 end)
+
+-- t:stop_gradient() / t:set_stop_gradient(v) -- the Paddle-native
+-- spelling (NOT requires_grad; C12). set_stop_gradient keeps pybind's
+-- 0/1 tolerance for a bool parameter.
+METHODS.stop_gradient = rule {
+  { name = "self", type = is_tensor, doc = "the tensor" },
+}(function(t) return c_method("stop_gradient")(t) end)
+
+METHODS.set_stop_gradient = rule {
+  { name = "self", type = is_tensor, doc = "the tensor" },
+  { name = "value", type = BoolLike, doc = "true = stop gradient" },
+}(function(t, v)
+  c_method("set_stop_gradient")(t, boolish(v, false))
+end)
+
+-- t:grad() -- the accumulated gradient tensor, or nil before backward.
+METHODS.grad = rule {
+  { name = "self", type = is_tensor, doc = "the tensor" },
+}(function(t) return c_method("grad")(t) end)
+
+-- t:copy_from(src) -- deep-copy src's data into this tensor's storage
+-- (the in-place parameter update behind the optimizer; 10-optimizer.md).
+METHODS.copy_from = rule {
+  { name = "self", type = is_tensor, doc = "the tensor" },
+  { name = "src", type = is_tensor,
+    doc = "source tensor (dtype and place must match)" },
+}(function(t, src)
+  return c_method("copy_from")(t, src)
+end)
+
+-- t:free() -- GC layer 5 explicit release (14-gc.md sec.3); idempotent.
+METHODS.free = rule {
+  { name = "self", type = is_tensor, doc = "the tensor" },
+}(function(t) return c_method("free")(t) end)
+
+-- x:item(i) -- one element: no index for a 0-d tensor, a flat 1-based
+-- integer index otherwise (coordinate form lands with P6). Multi-element
+-- reads go through to_host_bytes (api/tensor.md sec.2.3).
+M.item = rule {
+  { name = "self", type = is_tensor, doc = "the tensor" },
+  { name = "index", type = argrule.number, opt = true,
+    check = function(v) return v % 1 == 0 end,
+    doc = "flat 1-based integer index; omit for a 0-d tensor" },
+  doc = "read one element value",
+}(function(t, i)
   -- 15-to-static.md sec.4 pit 3: reading a VALUE during paddle.jit.trace
   -- would silently freeze the control-flow branch taken this run. Error
   -- instead (eager-record gives a real value, which is exactly the trap).
@@ -834,56 +922,54 @@ M.item = function(t, ...)
           .. "branch taken this run -- restructure so the branch does "
           .. "not depend on tensor values", 2)
   end
-  local n = select("#", ...)
-  if n == 0 then
-    return rawget(orig_index, "item")(t)
+  if i == nil then
+    return c_method("item")(t)
   end
-  local i = select(1, ...)
-  if n == 1 and type(i) == "number" then
-    local numel = t:numel()
-    if i < 1 or i > numel then
-      error(("paddle: item(%d) out of range (numel=%d)"):format(i, numel))
-    end
-    local dt = t:dtype()
-    local esize = ESIZE[dt]
-    if not esize then
-      error("paddle: item(): dtype not decodable yet")
-    end
-    local bytes = t:to_host_bytes()
-    return decode_at(dt, bytes, (i - 1) * esize + 1)
+  local numel = c_method("numel")(t)
+  if i < 1 or i > numel then
+    error(("paddle: item(%d) out of range (numel=%d)"):format(i, numel))
   end
-  error("paddle: item() coordinate form pending (P6)")
-end
+  local dt = c_method("dtype")(t)
+  local esize = ESIZE[dt]
+  if not esize then
+    error("paddle: item(): dtype not decodable yet")
+  end
+  local bytes = c_method("to_host_bytes")(t)
+  return decode_at(dt, bytes, (i - 1) * esize + 1)
+end)
 
--- x:backward() / x:backward{grad_tensors=nil, retain_graph=false} /
--- x:backward(true) -- ONE bottom layer with paddle.autograd.backward
--- (api/autograd.md sec.6 ②): this wrapper delegates to core.backward so
--- retain-graph / accumulation semantics can never diverge.
+METHODS.item = M.item
+
+-- x:backward(grad_tensors?, retain_graph?) -- ONE bottom layer with
+-- paddle.autograd.backward (api/autograd.md sec.6 ②): this wrapper
+-- delegates to core.backward so retain-graph / accumulation semantics
+-- can never diverge. Python's Tensor.backward(grad_tensor=None,
+-- retain_graph=None) takes a single gradient tensor; a list is accepted
+-- too (the layer underneath is list-shaped).
 --
 -- NOTE: core.backward takes (tensors, grad_tensors, retain_graph). sol2
 -- treats a nil MIDDLE argument as "argument list terminator" (measured
 -- via _probe_optional, 2026-10-25): the optional param reads no value and
--- every LATER param is dropped too. So grad_tensors must NEVER be nil
--- here -- use {} (empty list == no seeds, same semantics).
-METHODS.backward = function(self, ...)
-  if select("#", ...) == 0 then
-    return paddle_core.backward({ self }, {}, false)
+-- every LATER param is dropped too. So grads must NEVER be nil here --
+-- use {} (empty list == no seeds, same semantics).
+METHODS.backward = rule {
+  { name = "self", type = is_tensor, doc = "the tensor" },
+  { name = "grad_tensors",
+    type = argrule.Union { is_tensor, argrule.List { is_tensor } },
+    opt = true, doc = "gradient tensor (or list); omit to use ones" },
+  { name = "retain_graph", type = BoolLike, opt = true, default = false,
+    doc = "keep the graph after this backward" },
+}(function(t, grad_tensors, retain_graph)
+  local grads
+  if grad_tensors == nil then
+    grads = {}
+  elseif is_tensor(grad_tensors) then
+    grads = { grad_tensors }
+  else
+    grads = grad_tensors
   end
-  local arg = select(1, ...)
-  if type(arg) == "table" then
-    return paddle_core.backward({ self }, arg.grad_tensors or {},
-                                arg.retain_graph ~= nil and arg.retain_graph or false)
-  end
-  if select("#", ...) == 1 then
-    return paddle_core.backward({ self }, {}, arg and true or false)
-  end
-  -- (grad_tensors, retain_graph) positional
-  return paddle_core.backward({ self }, arg or {}, select(2, ...))
-end
-
--- Mount the Lua-side methods so the __index dispatch finds them (the P3
--- generator appends its operator methods to this same table later).
-METHODS.item = M.item
+  return paddle_core.backward({ t }, grads, boolish(retain_graph, false))
+end)
 
 -- Expose the tables so the P3 generator can mount operator methods and
 -- 05-tensor.md spelling-error checks can reuse them.
