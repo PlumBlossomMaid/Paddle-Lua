@@ -1,7 +1,7 @@
 -- Example: paddle.jit.trace
 local paddle = require "paddle"
 
--- 记录一次前向,得到可反复调用的静态前向(推理加速,P8)
+-- record one forward pass to get a reusable static forward (inference acceleration, P8)
 local fn = function(x)
   return x * x
 end

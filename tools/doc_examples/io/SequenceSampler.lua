@@ -5,4 +5,4 @@ local io = paddle.io
 local x = paddle.ones{ 4, 2 }
 local ds = io.TensorDataset{ tensors = { x } }
 local smp = io.SequenceSampler{ data_source = ds }
-print(smp:len())                    -- 4(顺序采样 1..4)
+print(smp:len())                    -- 4 (sequential sampling 1..4)

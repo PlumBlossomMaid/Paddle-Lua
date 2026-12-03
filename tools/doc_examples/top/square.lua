@@ -1,5 +1,5 @@
 -- Example: paddle.square
--- 逐元素 square(逐元素,输入需为 Tensor)
+-- element-wise square (element-wise, input must be a Tensor)
 local paddle = require "paddle"
 
 local x = paddle.full{ {2, 2}, 3.0 }

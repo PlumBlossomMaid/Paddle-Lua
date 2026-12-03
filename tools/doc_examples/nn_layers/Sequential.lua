@@ -1,5 +1,5 @@
 -- Example: paddle.nn.Sequential
--- 位置构造:按顺序传入层(forward 依次执行),不用 add。
+-- positional construction: pass layers in order (forward runs them in sequence); no add needed.
 local paddle = require "paddle"
 local nn = paddle.nn
 

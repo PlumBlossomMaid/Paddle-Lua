@@ -1,7 +1,7 @@
 -- Example: paddle.autograd.no_grad
 local paddle = require "paddle"
 
--- 推理 / 初始化权重:关梯度追踪,省显存
+-- inference / weight init: turn off gradient tracking to save memory
 local out = paddle.autograd.no_grad(function()
   local x = paddle.ones{ 2, 2 }
   return x * x

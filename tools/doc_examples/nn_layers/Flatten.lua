@@ -2,6 +2,6 @@
 local paddle = require "paddle"
 local nn = paddle.nn
 
-local layer = nn.Flatten{}             -- 默认展平到 2 维
+local layer = nn.Flatten{}             -- flatten to 2-D by default
 local x = paddle.ones{ 2, 3, 4 }
 print(layer(x):shape())                 -- {2, 12}

@@ -1,7 +1,7 @@
 -- Example: paddle.vision.datasets.MNIST
 local paddle = require "paddle"
 
--- 本地数据存在才读;不存在时省略 image_path/label_path 会自动下载
+-- reads only when local data exists; if missing, omitting image_path/label_path downloads automatically
 local img = "build-test/mnist-data/train-images-idx3-ubyte.gz"
 local lbl = "build-test/mnist-data/train-labels-idx1-ubyte.gz"
 if not io.open(img, "rb") then

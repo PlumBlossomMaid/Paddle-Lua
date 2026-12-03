@@ -1,5 +1,5 @@
 -- Example: paddle.not_equal
--- 逐元素不等(逐元素,两侧均为 Tensor;标量操作数随 broadcast 批次)
+-- element-wise inequality (element-wise, both operands are Tensors; a scalar operand joins via broadcast)
 local paddle = require "paddle"
 
 local a = paddle.full{ {2, 2}, 5.0 }
