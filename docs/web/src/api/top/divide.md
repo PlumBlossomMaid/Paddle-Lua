@@ -15,7 +15,7 @@
 
 ```lua
 -- Example: paddle.divide
--- 逐元素相除(逐元素,两侧均为 Tensor;标量操作数随 broadcast 批次)
+-- element-wise divide (element-wise, both operands are Tensors; a scalar operand joins via broadcast)
 local paddle = require "paddle"
 
 local a = paddle.full{ {2, 2}, 5.0 }

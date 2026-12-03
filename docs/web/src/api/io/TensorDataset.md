@@ -17,8 +17,8 @@
 local paddle = require "paddle"
 local io = paddle.io
 
-local x = paddle.ones{ 4, 2 }      -- 特征
-local y = paddle.ones{ 4 }         -- 标签(同第一维大小)
+local x = paddle.ones{ 4, 2 }      -- features
+local y = paddle.ones{ 4 }         -- labels (same size as the first dim)
 local ds = io.TensorDataset{ tensors = { x, y } }
 print(#ds)                          -- 4
 ```

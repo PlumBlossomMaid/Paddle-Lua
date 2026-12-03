@@ -10,7 +10,7 @@
 |---|---|---|---|---|
 | `x` | `Tensor` | ✓ | `` | input tensor (bf16/f16/f32/f64) |
 | `normalized_shape` | `Union { number,
-    table }` | ✓ | `` | 1-based 轴范围闭区间 {start,end} 或单轴 int(归一化到末尾) |
+    table }` | ✓ | `` | 1-based axis range closed interval {start,end} or a single-axis int (normalise to the tail) |
 | `weight` | `Tensor` |  | `` | per-element gain (norm.py:356); nil = identity |
 | `bias` | `Tensor` |  | `` | per-element shift (norm.py:357); nil = zero |
 | `epsilon` | `number` |  | `1e-5` | variance epsilon (norm.py:358) |

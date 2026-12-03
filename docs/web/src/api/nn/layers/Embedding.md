@@ -12,7 +12,7 @@
 | `embedding_dim` | `number` | ✓ | `` | embedding vector size (common.py:2293) |
 | `padding_idx` | `number` |  | `` | padding token id, 1-based (C4); nil = none |
 | `sparse` | `boolean` |  | `false` | sparse gradient update (common.py:2295) |
-| `weight_attr` | `any` |  | `` | initializer (v2, 同 Linear) |
+| `weight_attr` | `any` |  | `` | initializer (v2, same as Linear) |
 | `name` | `Optional { string }` |  | `` | optional layer name |
 
 ## 代码示例
@@ -23,7 +23,7 @@ local paddle = require "paddle"
 local nn = paddle.nn
 
 local emb = nn.Embedding{ num_embeddings = 10, embedding_dim = 4 }
--- 输入是 id 张量(1-based id,C4)
+-- input is an id tensor (1-based ids, C4)
 local ids = paddle.full{ {2}, 1, "int64" }
 local y = emb(ids)
 print(y:shape())                         -- {2, 4}

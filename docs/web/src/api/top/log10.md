@@ -14,7 +14,7 @@
 
 ```lua
 -- Example: paddle.log10
--- 以 10 为底(逐元素,输入需为 Tensor)
+-- base-10 logarithm (element-wise, input must be a Tensor)
 local paddle = require "paddle"
 
 local x = paddle.full{ {2, 2}, 100.0 }

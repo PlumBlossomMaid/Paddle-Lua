@@ -269,7 +269,7 @@ local paddle = require &quot;paddle&quot;
 local F = paddle.nn.functional
 
 local x = paddle.full{ {2, 3}, 0.5 }
-local y = F.gumbel_softmax{ x = x }    -- 默认 hard=false
+local y = F.gumbel_softmax{ x = x }    -- hard=false by default
 print(y:shape())                        -- {2, 3}
 </code></pre><div class="pager"><a href="../../../api/nn/functional/gelu.html">← paddle.nn.functional.gelu</a><a href="../../../api/nn/functional/hardshrink.html">→ paddle.nn.functional.hardshrink</a></div>
 </main>

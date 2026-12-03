@@ -14,7 +14,7 @@
 
 ```lua
 -- Example: paddle.sqrt
--- 逐元素 sqrt(逐元素,输入需为 Tensor)
+-- element-wise sqrt (element-wise, input must be a Tensor)
 local paddle = require "paddle"
 
 local x = paddle.full{ {2, 2}, 9.0 }

@@ -10,7 +10,7 @@
 |---|---|---|---|---|
 | `num_parameters` | `number` |  | `1` | 1 or num_channels (activation.py:579) |
 | `init` | `number` |  | `0.25` | init value of weight (activation.py:580) |
-| `weight_attr` | `any` |  | `` | initializer (v2, 同 Linear) |
+| `weight_attr` | `any` |  | `` | initializer (v2, same as Linear) |
 | `data_format` | `string` |  | `"NCHW"` | NC/NCL/NCHW/NCDHW/NLC/NHWC/NDHWC (activation.py:581) |
 | `name` | `Optional { string }` |  | `` |  |
 

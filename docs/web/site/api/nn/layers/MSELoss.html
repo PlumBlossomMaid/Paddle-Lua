@@ -272,7 +272,7 @@ local criterion = nn.MSELoss{ reduction = &quot;mean&quot; }
 local input = paddle.full{ {2, 3}, 1.0 }
 local label = paddle.full{ {2, 3}, 0.0 }
 local loss = criterion(input, label)
-print(loss:ndim())                       -- 0(标量)
+print(loss:ndim())                       -- 0 (scalar)
 </code></pre><div class="pager"><a href="../../../api/nn/layers/LogSoftmax.html">← paddle.nn.LogSoftmax</a><a href="../../../api/nn/layers/MaxPool1D.html">→ paddle.nn.MaxPool1D</a></div>
 </main>
 <aside class="toc"><div class="toc-title">本页目录</div>

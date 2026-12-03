@@ -22,7 +22,7 @@
 local paddle = require "paddle"
 local vision = paddle.vision
 
--- 用 BasicBlock 自定义深度的 ResNet(等价 resnet18 的骨架)
+-- a ResNet of custom depth built from BasicBlock (equivalent to resnet18's skeleton)
 local net = vision.models.ResNet{
   Block = vision.models.BasicBlock,
   depth = 18,

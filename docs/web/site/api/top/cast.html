@@ -267,8 +267,8 @@
 <h1 id="paddle.cast">paddle.cast</h1><blockquote><p>由 <code>tools/gen/gen_api_docs.lua</code> 从 <code>lua/paddle/top_ops.lua</code> 的 argrule schema 自动生成。<strong>不要手改</strong> —— 改 API 请改源码再重跑生成器。</p></blockquote><p><code>paddle.cast( x, dtype )</code></p><p><strong>参数</strong></p><table><thead><tr><th>参数</th><th>类型</th><th>必填</th><th>默认</th><th>说明</th></tr></thead><tbody><tr><td><code>x</code></td><td><code>Tensor</code></td><td>✓</td><td><code></code></td><td>input tensor</td></tr><tr><td><code>dtype</code></td><td><code>string</code></td><td>✓</td><td><code></code></td><td>target dtype name</td></tr></tbody></table><h2 id="代码示例">代码示例</h2><pre data-lang="lua"><code>-- Example: paddle.cast
 local paddle = require &quot;paddle&quot;
 
-local x = paddle.full{ {2, 2}, 1.0 }             -- 默认 float32
-local y = paddle.cast{ x, &quot;float64&quot; }            -- 换 dtype
+local x = paddle.full{ {2, 2}, 1.0 }             -- float32 by default
+local y = paddle.cast{ x, &quot;float64&quot; }            -- change dtype
 print(y:dtype())                                  -- float64
 </code></pre><div class="pager"><a href="../../api/top/argsort.html">← paddle.argsort</a><a href="../../api/top/concat.html">→ paddle.concat</a></div>
 </main>

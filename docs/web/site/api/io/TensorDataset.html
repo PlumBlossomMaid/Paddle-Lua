@@ -268,8 +268,8 @@
 local paddle = require &quot;paddle&quot;
 local io = paddle.io
 
-local x = paddle.ones{ 4, 2 }      -- 特征
-local y = paddle.ones{ 4 }         -- 标签(同第一维大小)
+local x = paddle.ones{ 4, 2 }      -- features
+local y = paddle.ones{ 4 }         -- labels (same size as the first dim)
 local ds = io.TensorDataset{ tensors = { x, y } }
 print(#ds)                          -- 4
 </code></pre><div class="pager"><a href="../../api/io/Subset.html">← paddle.io.Subset</a><a href="../../api/io/WeightedRandomSampler.html">→ paddle.io.WeightedRandomSampler</a></div>

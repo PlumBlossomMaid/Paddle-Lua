@@ -270,14 +270,14 @@ local nn = paddle.nn
 
 local layer = nn.Linear{ in_features = 4, out_features = 3 }
 
--- 表内位置形态等价:nn.Linear{4, 3}
+-- in-table positional form is equivalent: nn.Linear{4, 3}
 local x = paddle.ones{ 2, 4 }     -- [batch, in_features]
-local y = layer(x)                -- 层实例可直接调用(等价 layer:forward(x))
+local y = layer(x)                -- a layer instance is directly callable (same as layer:forward(x))
 print(y:shape())                  -- {2, 3}
 
--- 权重在构造时注册为可学习参数
+-- weights are registered as learnable parameters at construction
 for _, p in layer:named_parameters() do
-  print(p)                        -- weight / bias(参数名,形状见 state_dict)
+  print(p)                        -- weight / bias (param names; shapes in state_dict)
 end
 </code></pre><div class="pager"><a href="../../../api/nn/layers/LeakyReLU.html">← paddle.nn.LeakyReLU</a><a href="../../../api/nn/layers/LogSigmoid.html">→ paddle.nn.LogSigmoid</a></div>
 </main>

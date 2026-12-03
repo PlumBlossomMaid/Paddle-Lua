@@ -265,7 +265,7 @@
 <main class="content">
 <div class="crumbs"><a href="../../api/index.html">api</a><span class="sep">/</span><a href="../../api/top/index.html">top</a><span class="sep">/</span>paddle.minimum</div>
 <h1 id="paddle.minimum">paddle.minimum</h1><blockquote><p>由 <code>tools/gen/gen_api_docs.lua</code> 从 <code>lua/paddle/top_ops.lua</code> 的 argrule schema 自动生成。<strong>不要手改</strong> —— 改 API 请改源码再重跑生成器。</p></blockquote><p><code>paddle.minimum( x, y )</code></p><p><strong>参数</strong></p><table><thead><tr><th>参数</th><th>类型</th><th>必填</th><th>默认</th><th>说明</th></tr></thead><tbody><tr><td><code>x</code></td><td><code>Tensor</code></td><td>✓</td><td><code></code></td><td>first tensor</td></tr><tr><td><code>y</code></td><td><code>Tensor</code></td><td>✓</td><td><code></code></td><td>second tensor</td></tr></tbody></table><h2 id="代码示例">代码示例</h2><pre data-lang="lua"><code>-- Example: paddle.minimum
--- 逐元素取小(逐元素,两侧均为 Tensor;标量操作数随 broadcast 批次)
+-- element-wise minimum (element-wise, both operands are Tensors; a scalar operand joins via broadcast)
 local paddle = require &quot;paddle&quot;
 
 local a = paddle.full{ {2, 2}, 5.0 }

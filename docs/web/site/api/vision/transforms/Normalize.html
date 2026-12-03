@@ -271,7 +271,7 @@ local T = paddle.vision.transforms
 
 local img = insight.Array{ 64, 128, 192, 255 }:to(insight.uint8):reshape{ 2, 2, 1 }
 local t = T.Normalize{ mean = { 128 }, std = { 64 }, data_format = &quot;HWC&quot; }(img)
-print(table.concat(t.shape, &quot;, &quot;))       -- 2, 2, 1(Insight 层运算,shape 是属性)
+print(table.concat(t.shape, &quot;, &quot;))       -- 2, 2, 1 (Insight-level op, shape is an attribute)
 </code></pre><div class="pager"><a href="../../../api/vision/transforms/Compose.html">← paddle.vision.transforms.Compose</a><a href="../../../api/vision/transforms/RandomCrop.html">→ paddle.vision.transforms.RandomCrop</a></div>
 </main>
 <aside class="toc"><div class="toc-title">本页目录</div>

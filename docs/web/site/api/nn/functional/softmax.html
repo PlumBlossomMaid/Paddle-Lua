@@ -269,7 +269,7 @@ local paddle = require &quot;paddle&quot;
 local F = paddle.nn.functional
 
 local x = paddle.full{ {2, 3}, 1.0 }
-local y = F.softmax(x)                       -- 默认沿最后一维(axis=-1)
+local y = F.softmax(x)                       -- along the last dim by default (axis=-1)
 print(y:shape())                        -- {2, 3}
 </code></pre><div class="pager"><a href="../../../api/nn/functional/smooth_l1_loss.html">← paddle.nn.functional.smooth_l1_loss</a><a href="../../../api/nn/functional/softplus.html">→ paddle.nn.functional.softplus</a></div>
 </main>

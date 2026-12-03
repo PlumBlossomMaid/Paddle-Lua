@@ -11,7 +11,7 @@
 | `num_groups` | `number` | ✓ | `` | number of groups (norm.py:426) |
 | `num_channels` | `number` | ✓ | `` | channel count C (norm.py:426) |
 | `epsilon` | `number` |  | `1e-5` | variance epsilon (norm.py:426) |
-| `affine` | `boolean` |  | `true` | False → 不创建 weight/bias |
+| `affine` | `boolean` |  | `true` | False -> do not create weight/bias |
 | `weight_attr` | `any` |  | `` | false = no scale; default Constant(1.0) |
 | `bias_attr` | `any` |  | `` | false = no shift; default Constant(0.0) |
 | `data_format` | `string` |  | `"NCHW"` | 'NCL'/'NCHW'/'NCDHW'/'NLC'/'NHWC'/'NDHWC' |

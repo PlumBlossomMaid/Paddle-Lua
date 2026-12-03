@@ -267,7 +267,7 @@
 <h1 id="paddle.utils.download">paddle.utils.download</h1><blockquote><p>由 <code>tools/gen/gen_api_docs.lua</code> 从 <code>lua/paddle/utils/download.lua</code> 的 argrule schema 自动生成。<strong>不要手改</strong> —— 改 API 请改源码再重跑生成器。</p></blockquote><p><code>paddle.utils.download( url, path, [md5] )</code></p><p><strong>参数</strong></p><table><thead><tr><th>参数</th><th>类型</th><th>必填</th><th>默认</th><th>说明</th></tr></thead><tbody><tr><td><code>url</code></td><td><code>string</code></td><td>✓</td><td><code></code></td><td>remote URL (http/https)</td></tr><tr><td><code>path</code></td><td><code>string</code></td><td>✓</td><td><code></code></td><td>local file path to write</td></tr><tr><td><code>md5</code></td><td><code>string</code></td><td></td><td><code></code></td><td>expected MD5 hex; nil skips verification</td></tr></tbody></table><h2 id="代码示例">代码示例</h2><pre data-lang="lua"><code>-- Example: paddle.utils.download
 local paddle = require &quot;paddle&quot;
 
--- 守卫:示例默认不联网;设 PADDLE_DOCEX_NET=1 才真实下载
+-- guard: examples do not go online by default; set PADDLE_DOCEX_NET=1 to really download
 if not os.getenv(&quot;PADDLE_DOCEX_NET&quot;) then
   print(&quot;skip: network example (set PADDLE_DOCEX_NET=1 to run)&quot;)
   return
@@ -276,9 +276,9 @@ end
 local path = paddle.utils.download{
   url = &quot;https://dataset.bj.bcebos.com/mnist/train-images-idx3-ubyte.gz&quot;,
   path = &quot;build-test/docex-download.bin&quot;,
-  -- md5 = &quot;...&quot;,  -- 可选校验
+  -- md5 = &quot;...&quot;,  -- optional verification
 }
-print(path)   -- 已存在且校验通过时直接返回缓存路径
+print(path)   -- returns the cached path directly if it exists and verifies
 </code></pre><div class="pager"><a href="../../api/top/zeros_like.html">← paddle.zeros_like</a><a href="../../api/utils/index.html">→ paddle.utils</a></div>
 </main>
 <aside class="toc"><div class="toc-title">本页目录</div>

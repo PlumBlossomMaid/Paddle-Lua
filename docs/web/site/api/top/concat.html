@@ -269,7 +269,7 @@ local paddle = require &quot;paddle&quot;
 
 local a = paddle.full{ {2, 2}, 1.0 }
 local b = paddle.full{ {2, 2}, 2.0 }
-local c = paddle.concat{ { a, b } }               -- 沿 axis=1(默认,第一维)拼接
+local c = paddle.concat{ { a, b } }               -- concatenate along axis=1 (default, the first dim)
 print(c:shape())                                   -- {4, 2}
 </code></pre><div class="pager"><a href="../../api/top/cast.html">← paddle.cast</a><a href="../../api/top/divide.html">→ paddle.divide</a></div>
 </main>

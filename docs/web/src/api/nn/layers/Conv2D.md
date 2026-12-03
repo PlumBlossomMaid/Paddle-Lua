@@ -12,11 +12,11 @@
 | `out_channels` | `number` | ✓ | `` | output channels |
 | `kernel_size` | `IntOrList` | ✓ | `` | kernel (int or list) |
 | `stride` | `IntOrList` |  | `1` |  |
-| `padding` | `any` |  | `0` | int / list / 'SAME' / 'VALID'(空间偏移,非索引) |
+| `padding` | `any` |  | `0` | int / list / 'SAME' / 'VALID' (spatial offset, not an index) |
 | `dilation` | `IntOrList` |  | `1` |  |
 | `groups` | `number` |  | `1` |  |
-| `padding_mode` | `string` |  | `"zeros"` | 'zeros' only (reflect 等 F.pad 链后续批) |
-| `weight_attr` | `any` |  | `` | initializer (v2, 同 Linear) |
+| `padding_mode` | `string` |  | `"zeros"` | 'zeros' only (reflect etc. via the F.pad chain in a later batch) |
+| `weight_attr` | `any` |  | `` | initializer (v2, same as Linear) |
 | `bias_attr` | `any` |  | `` | false = no bias |
 | `data_format` | `string` |  | `valid_fmts[1]` |  |
 | `output_padding` | `IntOrList` |  | `0` | transpose only; ignored for conv |
