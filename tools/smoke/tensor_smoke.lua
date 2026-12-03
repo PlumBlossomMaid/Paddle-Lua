@@ -256,4 +256,18 @@ local ok3, err3 = pcall(function() return x[5] end)
 assert(not ok3 and tostring(err3):find("5", 1, true) ~= nil,
        "out-of-range guard reports 1-based 5")
 
+-- --- shape() takes no arguments: x:shape() == x:shape{} == the Size-like
+-- 1-based dim sequence (hot-path bare table, api/README.md sec.2.3); a spec
+-- form or positional arg is rejected (index the RESULT instead)
+local sh1 = x:shape()
+assert(#sh1 == 2 and sh1[1] == 2 and sh1[2] == 3, "x:shape() {2,3}")
+local sh2 = x:shape{}
+assert(#sh2 == 2 and sh2[1] == 2 and sh2[2] == 3, "x:shape{} == x:shape()")
+local oks, es = pcall(function() return x:shape{ 1 } end)
+assert(not oks and tostring(es):find("takes no arguments", 1, true),
+       "x:shape{spec} rejected")
+local okn, en = pcall(function() return x:shape(1) end)
+assert(not okn and tostring(en):find("takes no arguments", 1, true),
+       "x:shape(n) rejected")
+
 print("TENSOR_SMOKE PASS")

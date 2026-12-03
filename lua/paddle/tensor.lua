@@ -791,6 +791,27 @@ end
 -- public Lua-side API additions (methods table)
 -- ---------------------------------------------------------------------
 
+-- x:shape() -- the tensor's Size-like int sequence (1-based dims). It is
+-- the hot-path exception that stays a BARE table (api/README.md sec.2.3:
+-- every other user-facing collection returns pl.List; shape does not).
+-- It takes NO arguments: `x:shape()` and `x:shape{}` both mean zero args
+-- (an empty table is read as no argument). A non-empty table / extra
+-- argument is rejected -- index the RESULT instead (x:shape()[2]); there
+-- is no `x:shape{spec}` form (2026-12-02 decision: shape yields a
+-- paddle.Size instance and does not do indexing itself).
+METHODS.shape = function(t, ...)
+  local n = select("#", ...)
+  if n == 0 then
+    return rawget(orig_index, "shape")(t)
+  end
+  local first = select(1, ...)
+  if n == 1 and type(first) == "table" and next(first) == nil then
+    return rawget(orig_index, "shape")(t)     -- x:shape{} == x:shape()
+  end
+  error("paddle.Tensor: shape takes no arguments -- index the result "
+    .. "instead (x:shape()[i]); write x:shape{} for no arguments", 2)
+end
+
 -- x:item(i) -- 1-based flat index; the 0-d case goes straight to the C++
 -- binding (tensor_binding.cc "item"), multi-element uses to_host_bytes
 -- (api/tensor.md sec.2.3; coordinate form lands with P6).
