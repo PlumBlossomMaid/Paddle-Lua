@@ -271,7 +271,7 @@ local nn = paddle.nn
 local pool = nn.MaxPool2D{ kernel_size = 2 }
 local x = paddle.ones{ 1, 1, 4, 4 }
 local y = pool(x)
-print(y:shape())                         -- {1, 1, 2, 2}
+print(y:shape())                         -- paddle.Size([1, 1, 2, 2])
 </code></pre><div class="pager"><a href="../../../api/nn/layers/MaxPool1D.html">← paddle.nn.MaxPool1D</a><a href="../../../api/nn/layers/MaxPool3D.html">→ paddle.nn.MaxPool3D</a></div>
 </main>
 <aside class="toc"><div class="toc-title">本页目录</div>

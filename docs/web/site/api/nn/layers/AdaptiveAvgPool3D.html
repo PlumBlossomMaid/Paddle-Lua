@@ -270,7 +270,7 @@ local nn = paddle.nn
 
 local layer = nn.AdaptiveAvgPool3D{ output_size = 2 }
 local x = paddle.ones{ 1, 1, 4, 4, 4 }
-print(layer(x):shape())                   -- {1, 1, 2, 2, 2}
+print(layer(x):shape())                   -- paddle.Size([1, 1, 2, 2, 2])
 </code></pre><div class="pager"><a href="../../../api/nn/layers/AdaptiveAvgPool2D.html">← paddle.nn.AdaptiveAvgPool2D</a><a href="../../../api/nn/layers/AdaptiveMaxPool1D.html">→ paddle.nn.AdaptiveMaxPool1D</a></div>
 </main>
 <aside class="toc"><div class="toc-title">本页目录</div>

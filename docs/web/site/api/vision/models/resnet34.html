@@ -271,7 +271,7 @@ local vision = paddle.vision
 local net = vision.models.resnet34{ num_classes = 10 }
 local x = paddle.ones{ 1, 3, 64, 64 }
 local y = net(x)
-print(y:shape())                         -- {1, 10}
+print(y:shape())                         -- paddle.Size([1, 10])
 </code></pre><div class="pager"><a href="../../../api/vision/models/resnet18.html">← paddle.vision.models.resnet18</a><a href="../../../api/vision/models/resnet50.html">→ paddle.vision.models.resnet50</a></div>
 </main>
 <aside class="toc"><div class="toc-title">本页目录</div>

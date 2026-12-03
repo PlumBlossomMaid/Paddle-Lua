@@ -24,6 +24,6 @@ local net = nn.Sequential{
 }
 
 local x = paddle.ones{ 2, 4 }
-print(net(x):shape())                   -- {2, 2}
+print(net(x):shape())                   -- paddle.Size([2, 2])
 ```
 

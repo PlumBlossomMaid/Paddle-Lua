@@ -315,11 +315,16 @@ paddle.sum{x, axis=1, keepdim=true}     -- Paddle-Lua:( -> { ,别的一个字没
 | 场景 | 返回 |
 |---|---|
 | 集合、要给用户遍历的 | **`pl.List`**(D-R21) |
-| 与 Python 的 generator 对应 | **迭代器函数**(`named_parameters()` 一类) |
-| **热路径 / 框架内部 / 生成代码** | **裸表**(`x:shape()`、`_wrap` 的解析结果) |
+| 与 Python 的 generator 对应 | 迭代器函数(`named_parameters()` 一类) |
+| `x:shape()` | **`paddle.Size`**(2026-12-04,对齐 Python `Tensor.shape` 的返回类型) |
+| **热路径 / 框架内部 / 生成代码** | **裸表**(`_wrap` 的解析结果) |
 
 边界在 `foundations.md` §2.3。**这条最容易在模块文档里写反** ——
 判据是"用户会不会拿它做集合操作",不是"它是不是数组"。
+`paddle.Size`(size.lua)是**带元表的物理数组**:`#s` / `s[i]` / `table.concat` /
+作为 shape 参数传 C 侧全部照旧(热路径零变化),多出来的是 Paddle repr
+(`"paddle.Size([2, 3])"`)、显式索引的负数回绕与越界报错、两个 Size 之间的
+元素级 `==`。构造:`paddle.Size{2, 3}` / `paddle.Size()` / `paddle.Size(t:shape())`。
 
 ### 2.4 稳定性标记
 

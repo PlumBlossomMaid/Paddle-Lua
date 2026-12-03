@@ -270,7 +270,7 @@ local nn = paddle.nn
 
 local layer = nn.LogSoftmax{ axis = -1 }
 local x = paddle.full{ {2, 3}, 1.0 }
-print(layer(x):shape())                  -- {2, 3}
+print(layer(x):shape())                  -- paddle.Size([2, 3])
 </code></pre><div class="pager"><a href="../../../api/nn/layers/LogSigmoid.html">← paddle.nn.LogSigmoid</a><a href="../../../api/nn/layers/MSELoss.html">→ paddle.nn.MSELoss</a></div>
 </main>
 <aside class="toc"><div class="toc-title">本页目录</div>

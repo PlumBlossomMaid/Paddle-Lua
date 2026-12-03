@@ -11,7 +11,7 @@ local w = paddle.ones{3, 4}
 local y = paddle.multiply(x, w)      -- 逐元素
 local s = paddle.sum{ x = y }         -- 全量归约
 
-print(y:shape())          -- {3, 4}
+print(y:shape())          -- paddle.Size([3, 4])
 print(s:ndim())           -- 0(标量)
 print(paddle.float32)     -- "float32"
 ```

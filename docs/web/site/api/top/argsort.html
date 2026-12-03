@@ -269,7 +269,7 @@ local paddle = require &quot;paddle&quot;
 
 local x = paddle.full{ {1, 3}, 2.0 }
 local sorted = paddle.argsort{ x = x, axis = -1, descending = false }
-print(sorted:shape())                              -- {1, 3}
+print(sorted:shape())                              -- paddle.Size([1, 3])
 </code></pre><div class="pager"><a href="../../api/top/argmax.html">← paddle.argmax</a><a href="../../api/top/cast.html">→ paddle.cast</a></div>
 </main>
 <aside class="toc"><div class="toc-title">本页目录</div>

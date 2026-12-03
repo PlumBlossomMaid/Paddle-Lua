@@ -270,7 +270,7 @@ local F = paddle.nn.functional
 
 local x = paddle.full{ {2, 2}, 1.0 }   -- positive input, avoids log/sqrt domain issues
 local y = F.selu(x)                       -- or table call F.selu{ x = x }
-print(y:shape())                        -- {2, 2}
+print(y:shape())                        -- paddle.Size([2, 2])
 </code></pre><div class="pager"><a href="../../../api/nn/functional/rrelu.html">← paddle.nn.functional.rrelu</a><a href="../../../api/nn/functional/sigmoid.html">→ paddle.nn.functional.sigmoid</a></div>
 </main>
 <aside class="toc"><div class="toc-title">本页目录</div>

@@ -22,6 +22,6 @@ local F = paddle.nn.functional
 
 local x = paddle.full{ {2, 3}, 0.5 }
 local y = F.gumbel_softmax{ x = x }    -- hard=false by default
-print(y:shape())                        -- {2, 3}
+print(y:shape())                        -- paddle.Size([2, 3])
 ```
 

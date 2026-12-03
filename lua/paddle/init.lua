@@ -64,6 +64,13 @@ for name, fn in pairs(top_ops) do
   M[name] = fn
 end
 
+-- ---- paddle.Size (tensor:shape() returns one; size.lua is the truth) --
+-- paddle.Size{2, 3} / paddle.Size() build one directly. It is a tiny
+-- pure-Lua table, so an eager require adds no load cost, the same way
+-- paddle.CPUPlace is eagerly available.
+local size_mod = require "paddle.size"
+M.Size = size_mod.new
+
 -- ---- P5 place constructors (dtype-device.md sec.1.2) -----------------
 M.CPUPlace = device.CPUPlace
 M.CUDAPlace = device.CUDAPlace

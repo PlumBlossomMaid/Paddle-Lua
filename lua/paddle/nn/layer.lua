@@ -412,7 +412,7 @@ end
 
 -- ---------------------------------------------------------------------
 -- collection returns (api/README.md sec.2.3: user-facing collections ->
--- pl.List; the hot-path exceptions like x:shape() stay bare tables)
+-- pl.List; the hot-path exception is x:shape() -> paddle.Size)
 -- ---------------------------------------------------------------------
 
 function Layer:parameters()

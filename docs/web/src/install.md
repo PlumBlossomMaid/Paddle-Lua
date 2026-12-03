@@ -33,7 +33,7 @@ luarocks make rockspecs/paddle-lua-scm-1.rockspec
 local paddle = require "paddle"
 print(paddle._version)
 local x = paddle.zeros{2, 3}
-print(x:shape())    -- {2, 3}
+print(x:shape())    -- paddle.Size([2, 3])
 ```
 
 ## 构建 libpaddle(无 Python)

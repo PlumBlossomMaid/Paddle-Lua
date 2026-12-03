@@ -26,6 +26,6 @@ print(s:item())                        -- 6.0 (every element is 1)
 
 -- with an axis (1-based): sum over dim 1 -> shape {3}
 local r = paddle.sum{ x = x, axis = 1, keepdim = false }
-print(r:shape())                       -- {3}
+print(r:shape())                       -- paddle.Size([3])
 ```
 

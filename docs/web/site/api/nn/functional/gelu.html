@@ -270,7 +270,7 @@ local F = paddle.nn.functional
 
 local x = paddle.full{ {2, 2}, 1.0 }   -- positive input, avoids log/sqrt domain issues
 local y = F.gelu(x)                       -- or table call F.gelu{ x = x }
-print(y:shape())                        -- {2, 2}
+print(y:shape())                        -- paddle.Size([2, 2])
 </code></pre><div class="pager"><a href="../../../api/nn/functional/elu.html">← paddle.nn.functional.elu</a><a href="../../../api/nn/functional/gumbel_softmax.html">→ paddle.nn.functional.gumbel_softmax</a></div>
 </main>
 <aside class="toc"><div class="toc-title">本页目录</div>

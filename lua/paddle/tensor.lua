@@ -359,7 +359,7 @@ end
 -- ---------------------------------------------------------------------
 
 local function shape_of(t)
-  return t:shape()   -- Lua table, 1-based dims (tensor_binding.cc)
+  return t:shape()   -- paddle.Size, 1-based dims (tensor.lua METHODS.shape)
 end
 
 -- x[n] (number key): first-dim index, 1-based. Negative from the end.
@@ -791,22 +791,32 @@ end
 -- public Lua-side API additions (methods table)
 -- ---------------------------------------------------------------------
 
--- x:shape() -- the tensor's Size-like int sequence (1-based dims). It is
--- the hot-path exception that stays a BARE table (api/README.md sec.2.3:
--- every other user-facing collection returns pl.List; shape does not).
--- It takes NO arguments: `x:shape()` and `x:shape{}` both mean zero args
--- (an empty table is read as no argument). A non-empty table / extra
--- argument is rejected -- index the RESULT instead (x:shape()[2]); there
--- is no `x:shape{spec}` form (2026-12-02 decision: shape yields a
--- paddle.Size instance and does not do indexing itself).
+-- x:shape() -- the tensor's shape as a paddle.Size instance (1-based dims).
+-- Size is an honest physical array wearing a metatable (size.lua), so the
+-- hot path (#s, s[i], table.concat, the shape-as-C-argument conversion)
+-- is unchanged; what it adds is Paddle's repr ("paddle.Size([2, 3])"),
+-- negative wrap and out-of-range errors on explicit indexing, and
+-- element-wise == between two shapes. (api/README.md sec.2.3 notes the
+-- hot-path exception that is NOT a pl.List.) It takes NO arguments:
+-- `x:shape()` and `x:shape{}` both mean zero args (an empty table is read
+-- as no argument). A non-empty table / extra argument is rejected -- index
+-- the RESULT instead (x:shape()[2]); there is no `x:shape{spec}` form
+-- (2026-12-02 decision: shape yields a paddle.Size instance and does not
+-- do indexing itself).
+local size_mod
+local function shape_size(t)
+  if size_mod == nil then size_mod = require "paddle.size" end
+  return size_mod.wrap(rawget(orig_index, "shape")(t))
+end
+
 METHODS.shape = function(t, ...)
   local n = select("#", ...)
   if n == 0 then
-    return rawget(orig_index, "shape")(t)
+    return shape_size(t)
   end
   local first = select(1, ...)
   if n == 1 and type(first) == "table" and next(first) == nil then
-    return rawget(orig_index, "shape")(t)     -- x:shape{} == x:shape()
+    return shape_size(t)                    -- x:shape{} == x:shape()
   end
   error("paddle.Tensor: shape takes no arguments -- index the result "
     .. "instead (x:shape()[i]); write x:shape{} for no arguments", 2)

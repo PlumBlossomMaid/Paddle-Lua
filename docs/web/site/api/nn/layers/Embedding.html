@@ -272,7 +272,7 @@ local emb = nn.Embedding{ num_embeddings = 10, embedding_dim = 4 }
 -- input is an id tensor (1-based ids, C4)
 local ids = paddle.full{ {2}, 1, &quot;int64&quot; }
 local y = emb(ids)
-print(y:shape())                         -- {2, 4}
+print(y:shape())                         -- paddle.Size([2, 4])
 </code></pre><div class="pager"><a href="../../../api/nn/layers/ELU.html">← paddle.nn.ELU</a><a href="../../../api/nn/layers/Flatten.html">→ paddle.nn.Flatten</a></div>
 </main>
 <aside class="toc"><div class="toc-title">本页目录</div>

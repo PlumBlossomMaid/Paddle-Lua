@@ -270,7 +270,7 @@ local F = paddle.nn.functional
 
 local x = paddle.full{ {2, 2}, 1.0 }   -- positive input, avoids log/sqrt domain issues
 local y = F.leaky_relu(x)                       -- or table call F.leaky_relu{ x = x }
-print(y:shape())                        -- {2, 2}
+print(y:shape())                        -- paddle.Size([2, 2])
 </code></pre><div class="pager"><a href="../../../api/nn/functional/layer_norm.html">← paddle.nn.functional.layer_norm</a><a href="../../../api/nn/functional/log_sigmoid.html">→ paddle.nn.functional.log_sigmoid</a></div>
 </main>
 <aside class="toc"><div class="toc-title">本页目录</div>

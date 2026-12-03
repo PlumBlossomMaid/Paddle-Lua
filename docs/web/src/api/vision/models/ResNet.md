@@ -30,6 +30,6 @@ local net = vision.models.ResNet{
 }
 local x = paddle.ones{ 1, 3, 64, 64 }
 local y = net(x)
-print(y:shape())                         -- {1, 10}
+print(y:shape())                         -- paddle.Size([1, 10])
 ```
 

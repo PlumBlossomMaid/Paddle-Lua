@@ -4,4 +4,4 @@ local nn = paddle.nn
 
 local layer = nn.AdaptiveMaxPool2D{ output_size = 2 }
 local x = paddle.ones{ 1, 1, 4, 4 }
-print(layer(x):shape())                   -- {1, 1, 2, 2}
+print(layer(x):shape())                   -- paddle.Size([1, 1, 2, 2])

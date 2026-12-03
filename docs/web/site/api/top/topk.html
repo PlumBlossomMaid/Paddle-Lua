@@ -269,7 +269,7 @@ local paddle = require &quot;paddle&quot;
 
 local x = paddle.full{ {1, 4}, 1.0 }
 local topk = paddle.topk{ x = x, k = 2, axis = -1, sorted = true }
-print(topk:shape())                                -- {1, 2}
+print(topk:shape())                                -- paddle.Size([1, 2])
 </code></pre><div class="pager"><a href="../../api/top/to_tensor.html">← paddle.to_tensor</a><a href="../../api/top/tril_indices.html">→ paddle.tril_indices</a></div>
 </main>
 <aside class="toc"><div class="toc-title">本页目录</div>

@@ -8,4 +8,4 @@ local vision = paddle.vision
 local blk = vision.models.BottleneckBlock{ inplanes = 32, planes = 8 }
 local x = paddle.ones{ 1, 32, 8, 8 }
 local y = blk(x)
-print(y:shape())                         -- {1, 32, 8, 8}(planes*4)
+print(y:shape())                         -- paddle.Size([1, 32, 8, 8])(planes*4)
