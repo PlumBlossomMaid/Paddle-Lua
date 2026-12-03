@@ -129,6 +129,75 @@ assert(not okm and tostring(em):find("mixed index table", 1, true),
 local pnum = x[{1, 2}]
 assert(#pnum:shape() == 0, "x[{1,2}] pure-number table still 0-d")
 
+-- --- Tensor index (bool mask / integer index): x[tensor], the Python
+-- __getitem__ tensor branches (base/variable_index.py:116). Index
+-- CONTENTS are 1-based (C4): nonzero returns +1, gather_nd/index_select
+-- subtract 1 (measured).
+local paddle = require "paddle"
+local xv = paddle.to_tensor{ {1.5, 2.5, 3.5}, {4.5, 5.5, 6.5} }
+local F32, BOOL = core.PD_DTYPE_FLOAT32, core.PD_DTYPE_BOOL
+local function full(shape, v, dt) return core.pd_op_full(shape, v, dt, cpu) end
+
+-- bool mask, same rank: true where xv == 5.5 -> element (2,2)
+local bm = core.pd_op_equal(xv, full({2, 3}, 5.5, F32))
+local sel = xv[bm]
+assert(#sel:shape() == 1 and sel:shape()[1] == 1 and sel:item(1) == 5.5,
+       "x[bool mask] same-rank -> masked_select 5.5")
+
+-- bool mask, lower rank (row mask) [true,false] picks row 1
+local rowmask = core.pd_op_equal(paddle.to_tensor{ 1, 0 },
+                                 paddle.to_tensor{ 1, 1 })
+local rsel = xv[rowmask]
+assert(#rsel:shape() == 2 and rsel:shape()[1] == 1 and rsel:shape()[2] == 3,
+       "x[1-D bool mask] shape {1,3}")
+assert(rsel:item(1) == 1.5 and rsel:item(3) == 3.5,
+       "x[1-D bool mask] -> gather_nd(nonzero) picks row 1")
+
+-- integer 1-D index, 1-based contents: {2} picks row 2 (value 4.5) --
+-- a 0-based reading would be out of range, so the value proves the offset
+local picked = xv[paddle.to_tensor{ 2 }]
+assert(#picked:shape() == 2 and picked:shape()[1] == 1
+   and picked:item(1) == 4.5, "x[tensor{2}] is 1-based -> row 2")
+local both = xv[paddle.to_tensor{ 1, 2 }]
+assert(both:shape()[1] == 2 and both:item(1) == 1.5 and both:item(4) == 4.5,
+       "x[tensor{1,2}] keeps 1-based order")
+
+-- integer 0-d index behaves like a plain integer row pick
+local zidx = core.pd_op_full({}, 1, core.PD_DTYPE_INT64, cpu)  -- 0-d value 1
+local zsel = xv[zidx]
+assert(#zsel:shape() == 1 and zsel:shape()[1] == 3 and zsel:item(1) == 1.5,
+       "x[0-d int tensor] -> row 1")
+
+-- integer N-D index: result shape = idx.shape + x.shape[2..]
+local nd = paddle.to_tensor{ { 1, 2 }, { 2, 1 } }
+local ndsel = xv[nd]
+assert(#ndsel:shape() == 3 and ndsel:shape()[1] == 2
+   and ndsel:shape()[2] == 2 and ndsel:shape()[3] == 3,
+       "x[2-D int index] shape {2,2,3}")
+assert(ndsel:item(1) == 1.5 and ndsel:item(4) == 4.5,
+       "x[2-D int index] values follow the 1-based coords")
+
+-- guards: a float index tensor and a bool mask with a mismatched dim
+local okf, ef = pcall(function() return xv[full({1}, 0, F32)] end)
+assert(not okf and tostring(ef):find("must be a bool mask", 1, true),
+       "float index tensor rejected")
+local okb, eb = pcall(function() return xv[full({3}, 1, BOOL)] end)
+assert(not okb and tostring(eb):find("bool mask dim", 1, true),
+       "bool mask dim mismatch rejected")
+
+-- insight.Array as an index (soft dep D26): converted via DLPack, then the
+-- same tensor path. An int64 Array {1,2} picks both rows.
+local ok_ins, ins = pcall(require, "insight")
+if ok_ins then
+  local b = string.char(1, 0, 0, 0, 0, 0, 0, 0)
+         .. string.char(2, 0, 0, 0, 0, 0, 0, 0)
+  local arr = ins.from_dlpack({ 2 }, "i8", b)
+  local asel = xv[arr]
+  assert(#asel:shape() == 2 and asel:shape()[1] == 2
+     and asel:item(1) == 1.5 and asel:item(4) == 4.5,
+         "x[insight.Array int64 {1,2}] -> both rows")
+end
+
 -- --- arithmetic operators
 local sum = x + x
 assert(sum:numel() == 6 and sum[1]:item(1) == 4.0, "x+x element 4.0")

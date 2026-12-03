@@ -466,6 +466,89 @@ local function index_string(t, spec)
   return paddle_core.pd_op_strided_slice(t, axes, starts, ends, strides)
 end
 
+-- x[tensor] (a Tensor key): Python __getitem__'s tensor branches
+-- (base/variable_index.py:116 get_value_for_bool_tensor + the advanced
+-- integer-index path). Index-tensor CONTENTS are 1-based (C4): the C ABI
+-- layer subtracts 1 for gather_nd / index_select (index_semantics.lua),
+-- and nonzero returns its coordinates +1, so nonzero -> gather_nd
+-- round-trips exactly (the +1 and -1 cancel).
+--
+--   bool Tensor, same rank    -> masked_select(x, mask)
+--   bool Tensor, lower rank   -> gather_nd(x, nonzero(mask))
+--       (variable_index.py:116-137: a bool index's dims must not exceed
+--        the tensor's, and each shared dim's size must match)
+--   integer Tensor (0-d)      -> a scalar row number, like x[n]
+--   integer Tensor (1-D)      -> index_select on axis 0 (row pick)
+--   integer Tensor (N-D)      -> gather_nd along axis 0 with an appended
+--       coordinate dim; numpy x[idx] (idx (a,b,...)) has result shape
+--       idx.shape + x.shape[2..]
+local function index_tensor(t, idx)
+  local ishape = idx:shape()
+  local xshape = shape_of(t)
+  local dname = dtype_mod.to_name(idx:dtype()) or "?"
+  if dname == "bool" then
+    if #ishape > #xshape then
+      error(("paddle.Tensor: bool mask has %d dims, more than the tensor's "
+        .. "%d"):format(#ishape, #xshape), 2)
+    end
+    for d = 1, #ishape do
+      if ishape[d] ~= -1 and xshape[d] ~= -1 and ishape[d] ~= xshape[d] then
+        error(("paddle.Tensor: bool mask dim %d is %d, tensor dim is %d")
+          :format(d, ishape[d], xshape[d]), 2)
+      end
+    end
+    if #ishape == #xshape then
+      return paddle_core.pd_op_masked_select(t, idx)
+    end
+    -- lower-rank mask (e.g. a 1-D row mask on a matrix): the true
+    -- entries' coordinates pick whole slices
+    local coords = paddle_core.pd_op_nonzero(idx)
+    return paddle_core.pd_op_gather_nd(t, coords)
+  end
+  if dname ~= "int32" and dname ~= "int64" then
+    error("paddle.Tensor: a Tensor index must be a bool mask or an integer "
+      .. "tensor (int32/int64), got " .. dname, 2)
+  end
+  if #ishape == 0 then
+    return index_number(t, idx:item())
+  end
+  if #ishape == 1 then
+    local isel = require("paddle._ops.index_select").index_select
+    return isel(t, idx, 1)             -- Lua axis 1 -> C++ axis 0
+  end
+  local unsq = require("paddle._ops.unsqueeze").unsqueeze
+  local col = unsq(idx, { #ishape + 1 })  -- append the coordinate dim
+  return paddle_core.pd_op_gather_nd(t, col)
+end
+
+-- insight.Array as an index: convert to a Tensor first (the ToTensor
+-- pattern, vision/transforms/init.lua:123 -- DLPack bytes ->
+-- from_host_bytes). A bool/uint8 mask becomes a bool tensor, int32/int64
+-- pass through; anything else is not a valid index. Lazy: Insight7 is a
+-- soft dep (D26), only touched when an Array actually appears.
+local function array_index_to_tensor(a)
+  local ok, ins = pcall(require, "insight")
+  if not ok then return nil end
+  local dt = a.dtype
+  local pd_dt
+  if dt == ins.bool or dt == ins.uint8 then
+    pd_dt = paddle_core.PD_DTYPE_BOOL
+  elseif dt == ins.int32 then
+    pd_dt = paddle_core.PD_DTYPE_INT32
+  elseif dt == ins.int64 then
+    pd_dt = paddle_core.PD_DTYPE_INT64
+  else
+    return nil
+  end
+  a = a:contiguous()
+  local dlm = ins.to_dlpack(a)
+  local bytes = dlm:bytes()          -- method (insight_lua.cpp:1108)
+  local dims = {}
+  for d = 1, a.ndim do dims[d] = a.shape[d] end
+  local place = paddle_core.pd_place_new(paddle_core.PD_PLACE_CPU, 0)
+  return paddle_core.from_host_bytes(bytes, dims, pd_dt, place)
+end
+
 -- ---------------------------------------------------------------------
 -- __index dispatch (02-binding.md sec.3.5): methods/attrs BEAT slicing
 -- ---------------------------------------------------------------------
@@ -508,23 +591,28 @@ local function tensor_index(t, k)
       return index_string(t, table.concat(pieces, ","))
     end
     return index_table(t, k)
-  end
-  -- Any key type other than number / table / string (nil, boolean,
-  -- function, or userdata such as a Tensor or an insight.Array) used to
-  -- fall into the string path and die at string.find with "bad argument
-  -- #1 to 'find' (string expected, got <type>)". Python only accepts
-  -- int / slice / list / ndarray / Tensor indices, so surface the same
-  -- refusal here as a readable Lua error -- a bad index must raise, it
-  -- must not sink the interpreter.
-  if type(k) ~= "string" then
-    local kind = type(k)
-    if kind == "userdata" then
-      kind = "tensor/array"
+  elseif type(k) == "userdata" then
+    -- Tensor / insight.Array index (bool mask or integer index), the
+    -- Python __getitem__ tensor branches. A paddle Tensor is identified
+    -- by the shared usertype metatable; any other userdata is offered to
+    -- the Insight Array converter (a numpy-position ndarray).
+    if getmetatable(k) == mt then
+      return index_tensor(t, k)
     end
+    local conv = array_index_to_tensor(k)
+    if conv ~= nil then
+      return index_tensor(t, conv)
+    end
+    error("paddle.Tensor: unsupported userdata index (expected a paddle "
+      .. "Tensor mask/index or an insight.Array mask/index)", 2)
+  end
+  -- Remaining key types (nil, boolean, function, thread) are not valid
+  -- indices in Python either; a bad index must raise a readable Lua
+  -- error, it must not sink the interpreter.
+  if type(k) ~= "string" then
     error(("paddle.Tensor: unsupported index type '%s' (expected an "
-      .. "integer, a 'a:b' slice string, or a table); tensor/array "
-      .. "subscripting is not supported yet -- take a scalar with "
-      .. "x:item() first"):format(kind), 2)
+      .. "integer, a 'a:b' slice string, a table, or a Tensor/Array "
+      .. "mask or index)"):format(type(k)), 2)
   end
   -- string key: Lua methods first (may override C++), then sol2 methods,
   -- then attributes, then slicing -- 02-binding.md sec.3.5.
