@@ -262,4 +262,41 @@ describe("paddle.nn.Layer base", function()
            ("explicit reg names == w,sub.w got %s")
              :format(table.concat(enames, ",")))
   end)
+
+  -- ③ (2026-12-04): the inherited Layer methods are argrule contracts;
+  -- misuse gets a Lua error with a usage block, and a '.' call is nudged.
+  it("method contracts: type checks, dot nudge, named forms", function()
+    local net = MyNet()
+    local ok1, e1 = pcall(function() return net:train("x") end)
+    assert(not ok1 and tostring(e1):find("bad argument #2 'mode'", 1, true),
+      "train('x'): " .. tostring(e1))
+    local ok2, e2 = pcall(function() return net:apply(5) end)
+    assert(not ok2 and tostring(e2):find("bad argument #2 'fn'", 1, true),
+      "apply(5): " .. tostring(e2))
+    local ok3, e3 = pcall(function() return net:named_parameters(5) end)
+    assert(not ok3 and tostring(e3):find("bad argument #2 'prefix'", 1, true),
+      "named_parameters(5): " .. tostring(e3))
+    local ok4, e4 = pcall(function() return net.named_parameters(5) end)
+    assert(not ok4 and tostring(e4):find("method calls use ':'", 1, true),
+      "dot call nudge: " .. tostring(e4))
+    -- set_state_dict: first rule is NOT "self", so a dict argument parses
+    -- positionally (the parse_self_call misread documented in layer.lua)
+    local sd = net:state_dict()
+    net:set_state_dict(sd)
+    local ok5, e5 = pcall(function() return net:set_state_dict(5) end)
+    assert(not ok5 and tostring(e5):find("bad argument #2 'dict'", 1, true),
+      "set_state_dict(5): " .. tostring(e5))
+    -- named table forms
+    net:train{ mode = false }
+    net:train{}
+    assert(net.training == true, "train{} defaults to true")
+    local names = {}
+    for name in net:named_parameters{ prefix = "p" } do
+      names[#names + 1] = name
+    end
+    assert(#names > 0 and names[1]:sub(1, 2) == "p.",
+      "named table prefix: " .. tostring(names[1]))
+    -- to() accepts a device string now
+    assert(pcall(function() return net:to("cpu") end), "to('cpu') string")
+  end)
 end)

@@ -72,6 +72,16 @@ end
 local IntList = argrule.List { argrule.number }
 local TensorContract = argrule.alias { function(v) return is_tensor(v) end }
 local LayerContract = argrule.alias { function(v) return is_layer(v) end }
+local BoolLike = argrule.Union { argrule.boolean, argrule.number }
+
+-- Python's bool parameters (train's mode, remove_duplicate) accept 0/1
+-- through pybind's implicit conversion; mirror that, but with Python's
+-- truthiness: 0 is FALSE (unlike Lua, where 0 is true).
+local function boolish(v, default)
+  if v == nil then return default end
+  if type(v) == "number" then return v ~= 0 end
+  return v == true
+end
 
 -- ---------------------------------------------------------------------
 -- order book: insertion order of registered names (Python dict is
@@ -259,11 +269,12 @@ end
 -- recursion.
 -- ---------------------------------------------------------------------
 
-function Layer:train(mode)
-  local m = (mode == nil) and true or mode
-  if type(m) ~= "boolean" then
-    error("paddle.nn: training mode is expected to be boolean", 2)
-  end
+Layer.train = rule {
+  { name = "self", type = Layer },
+  { name = "mode", type = BoolLike, opt = true, default = true,
+    doc = "true = training behavior (dropout etc.)" },
+}(function(self, mode)
+  local m = boolish(mode, true)
   local stack = { self }
   while #stack > 0 do
     local l = table.remove(stack)
@@ -281,20 +292,23 @@ function Layer:train(mode)
     end
   end
   return self
-end
+end)
 
-function Layer:eval()
+Layer.eval = rule {
+  { name = "self", type = Layer },
+}(function(self)
   return self:train(false)
-end
+end)
 
 -- ---------------------------------------------------------------------
 -- apply(fn): call fn on self and every sublayer (layers.py:872)
 -- ---------------------------------------------------------------------
 
-function Layer:apply(fn)
-  if type(fn) ~= "function" then
-    error("paddle.nn: apply() expects a function", 2)
-  end
+Layer.apply = rule {
+  { name = "self", type = Layer },
+  { name = "fn", type = argrule.func,
+    doc = "called on self and every sublayer (layers.py:872)" },
+}(function(self, fn)
   local stack = { self }
   while #stack > 0 do
     local l = table.remove(stack)
@@ -308,7 +322,7 @@ function Layer:apply(fn)
     end
   end
   return self
-end
+end)
 
 -- ---------------------------------------------------------------------
 -- full_name (layers.py:929). Upstream builds name_scope/class paths;
@@ -318,9 +332,11 @@ end
 -- touch the interchange contract.
 -- ---------------------------------------------------------------------
 
-function Layer:full_name()
+Layer.full_name = rule {
+  { name = "self", type = Layer },
+}(function(self)
   return getmetatable(self)._name or "Layer"
-end
+end)
 
 -- ---------------------------------------------------------------------
 -- named_* iterators (api/README.md sec.2.3: generators -> iterator
@@ -398,46 +414,73 @@ function Layer:_named_iter_factory(slots, prefix, remove_duplicate)
   return named_iter(slots, stack, seen)
 end
 
-function Layer:named_parameters(prefix, remove_duplicate)
-  return self:_named_iter_factory({ "params" }, prefix, remove_duplicate)
-end
+Layer.named_parameters = rule {
+  { name = "self", type = Layer },
+  { name = "prefix", type = argrule.string, opt = true, default = "",
+    doc = "prepended to every yielded name" },
+  { name = "remove_duplicate", type = BoolLike, opt = true, default = true,
+    doc = "yield a shared sublayer only once" },
+}(function(self, prefix, remove_duplicate)
+  return self:_named_iter_factory({ "params" }, prefix,
+                                  boolish(remove_duplicate, true))
+end)
 
-function Layer:named_buffers(prefix, remove_duplicate)
-  return self:_named_iter_factory({ "buffers" }, prefix, remove_duplicate)
-end
+Layer.named_buffers = rule {
+  { name = "self", type = Layer },
+  { name = "prefix", type = argrule.string, opt = true, default = "",
+    doc = "prepended to every yielded name" },
+  { name = "remove_duplicate", type = BoolLike, opt = true, default = true,
+    doc = "yield a shared sublayer only once" },
+}(function(self, prefix, remove_duplicate)
+  return self:_named_iter_factory({ "buffers" }, prefix,
+                                  boolish(remove_duplicate, true))
+end)
 
-function Layer:named_sublayers(prefix, remove_duplicate)
-  return self:_named_iter_factory({ "sublayers" }, prefix, remove_duplicate)
-end
+Layer.named_sublayers = rule {
+  { name = "self", type = Layer },
+  { name = "prefix", type = argrule.string, opt = true, default = "",
+    doc = "prepended to every yielded name" },
+  { name = "remove_duplicate", type = BoolLike, opt = true, default = true,
+    doc = "yield a shared sublayer only once" },
+}(function(self, prefix, remove_duplicate)
+  return self:_named_iter_factory({ "sublayers" }, prefix,
+                                  boolish(remove_duplicate, true))
+end)
 
 -- ---------------------------------------------------------------------
 -- collection returns (api/README.md sec.2.3: user-facing collections ->
 -- pl.List; the hot-path exception is x:shape() -> paddle.Size)
 -- ---------------------------------------------------------------------
 
-function Layer:parameters()
+Layer.parameters = rule {
+  { name = "self", type = Layer },
+}(function(self)
   local lst = List()
   for _, p in self:named_parameters() do
     lst:append(p)
   end
   return lst
-end
+end)
 
-function Layer:buffers()
+Layer.buffers = rule {
+  { name = "self", type = Layer },
+}(function(self)
   local lst = List()
   for _, b in self:named_buffers() do
     lst:append(b)
   end
   return lst
-end
+end)
 
-function Layer:sublayers()
+Layer.sublayers = rule {
+  { name = "self", type = Layer },
+}(function(self)
   local lst = List()
   for _, s in self:named_sublayers() do
     lst:append(s)
   end
   return lst
-end
+end)
 
 -- ---------------------------------------------------------------------
 -- state_dict (layers.py _state_dict_impl:2709). KEY FORMAT MUST MATCH
@@ -450,7 +493,9 @@ end
 -- Explicit-stack traversal: no recursion, 200-layer safe (09-nn.md ③).
 -- ---------------------------------------------------------------------
 
-function Layer:state_dict()
+Layer.state_dict = rule {
+  { name = "self", type = Layer },
+}(function(self)
   local d = {}
   local stack = { { "", self } }
   while #stack > 0 do
@@ -475,7 +520,7 @@ function Layer:state_dict()
     end
   end
   return d
-end
+end)
 
 -- set_state_dict(d): overwrite parameters/buffers from a dict produced
 -- by state_dict() (or loaded from a Python-saved .pdparams). v1 assigns
@@ -483,10 +528,19 @@ end
 -- trainability (parameter -> stop_gradient=false). Missing keys error:
 -- silent misses hide a broken interchange (09-nn.md pitfall, and the same
 -- discipline as load-time strictness).
-function Layer:set_state_dict(d)
-  if type(d) ~= "table" then
-    error("paddle.nn: set_state_dict() expects a dict", 2)
-  end
+--
+-- The first rule is deliberately NOT named "self": this method's FIRST
+-- explicit argument is a plain table, and argrule's parse_self_call (a
+-- "self"-named first rule + a bare plain table as the second argument)
+-- would misread net:set_state_dict(sd) as a construction-style table
+-- call and splatter the dict's keys into the argument slot table
+-- (containers.lua measured the same family: "too many positional table
+-- arguments", 2026-10-26).
+Layer.set_state_dict = rule {
+  { name = "layer", type = Layer, doc = "the layer itself" },
+  { name = "dict", type = argrule.table,
+    doc = "a state_dict() (or Python .pdparams) mapping" },
+}(function(self, d)
   local stack = { { "", self } }
   local nset = 0
   while #stack > 0 do
@@ -518,7 +572,7 @@ function Layer:set_state_dict(d)
     end
   end
   return nset
-end
+end)
 
 -- ---------------------------------------------------------------------
 -- to(place) / cpu(): move parameters and buffers to a place (layers.py
@@ -526,9 +580,10 @@ end
 -- place (sol binding gen_ops_c.cc:319-323; the C ABI pd_tensor_copy_to
 -- exists but is not sol-exposed); slots are swapped in place.
 --
--- place is the PUBLIC value type (device.lua PlaceMT table), so it must
--- become a LuaPlace handle at the op boundary -- same conversion ops do
--- at the creation APIs (device.lua sec.3.3 _to_core_place).
+-- place is the PUBLIC value type (device.lua PlaceMT table) or a device
+-- STRING ("gpu:0"), so it must become a LuaPlace handle at the op
+-- boundary -- same conversion ops do at the creation APIs (device.lua
+-- sec.3.3 _to_core_place).
 -- ---------------------------------------------------------------------
 
 local device_mod = require "paddle.device"
@@ -538,7 +593,15 @@ local function to_one(v, place)
   return paddle_core.pd_op_copy_to(v, ph, 1)
 end
 
-function Layer:to(place)
+Layer.to = rule {
+  { name = "self", type = Layer },
+  { name = "place", type = argrule.Union { argrule.string, device_mod.is_place },
+    doc = "device string ('gpu:0') or a Place value" },
+}(function(self, place)
+  local pv = place
+  if type(pv) == "string" then
+    pv = device_mod.device(pv)
+  end
   local stack = { self }
   while #stack > 0 do
     local l = table.remove(stack)
@@ -546,9 +609,9 @@ function Layer:to(place)
     if f ~= nil then
       for _, name in ipairs(f.order) do
         local p = f.params[name]
-        if p ~= nil then f.params[name] = to_one(p, place) end
+        if p ~= nil then f.params[name] = to_one(p, pv) end
         local b = f.buffers[name]
-        if b ~= nil then f.buffers[name] = to_one(b, place) end
+        if b ~= nil then f.buffers[name] = to_one(b, pv) end
       end
       for _, name in ipairs(f.order) do
         local sub = f.sublayers[name]
@@ -557,11 +620,13 @@ function Layer:to(place)
     end
   end
   return self
-end
+end)
 
-function Layer:cpu()
+Layer.cpu = rule {
+  { name = "self", type = Layer },
+}(function(self)
   return self:to(device_mod.CPUPlace())
-end
+end)
 
 -- ---------------------------------------------------------------------
 -- explicit registration APIs (09-nn.md sec.3.2 "add_sublayer /
