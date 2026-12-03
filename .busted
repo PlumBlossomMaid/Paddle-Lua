@@ -3,5 +3,14 @@ return {
     pattern = "_spec%.lua$",
     root = "spec",
     helper = "spec.spec_helper",
+    -- Insulation gives every spec file its OWN package.loaded, so
+    -- paddle_core's luaopen (sol2 usertype registration) re-runs once per
+    -- file. Two registrations in one process leave stale usertype handles
+    -- that any full collectgarbage() then invalidates (sol2 class_check
+    -- fails on pre-existing place/tensor userdata; diagnosed 2026-12-03
+    -- via spec/diag_spec.lua, A/B: --no-auto-insulate green). Real user
+    -- code cannot hit this (require caches), so the fix is harness-side:
+    -- load paddle_core exactly once per busted process, like a user.
+    ["auto-insulate"] = false,
   },
 }
