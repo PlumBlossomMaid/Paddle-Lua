@@ -91,4 +91,28 @@ describe("paddle.save / paddle.load", function()
     local w = paddle.load{ path = TMP .. "_a.tensor" }
     assert(math.abs(item(w) - 8.5) < 1e-6, "load fine after errors")
   end)
+
+  -- ③ (2026-12-04): the module-level save/load are argrule contracts; the
+  -- state_dict hint survives as a Lua error, and the positional Python
+  -- forms (save(obj, path) / load(path)) parse too.
+  it("contracts: missing slots, unknown keys, and the state_dict hint",
+  function()
+    local x = core.pd_op_full({1}, 1.0, F32, cpu)
+    local ok1, e1 = pcall(paddle.save, { obj = x })
+    assert(not ok1 and tostring(e1):find("missing argument 'path'", 1, true),
+      "save missing path: " .. tostring(e1))
+    local ok2, e2 = pcall(paddle.load, {})
+    assert(not ok2 and tostring(e2):find("missing argument 'path'", 1, true),
+      "load missing path: " .. tostring(e2))
+    local ok3, e3 = pcall(paddle.save, { obj = { 1 }, path = TMP .. "_t.tensor" })
+    assert(not ok3 and tostring(e3):find("lua-pickle lands with P9/M2", 1, true),
+      "state_dict hint kept: " .. tostring(e3))
+    local ok4, e4 = pcall(paddle.load, 5)
+    assert(not ok4 and tostring(e4):find("bad argument #1 'path'", 1, true),
+      "load(5): " .. tostring(e4))
+    local ok5, e5 = pcall(paddle.save,
+                          { obj = x, path = TMP .. "_t.tensor", junk = 1 })
+    assert(not ok5 and tostring(e5):find("unknown argument 'junk'", 1, true),
+      "unknown key: " .. tostring(e5))
+  end)
 end)
