@@ -1,0 +1,11 @@
+return {
+  _all = {
+    root = "spec-cuda",
+    pattern = "_spec%.lua$",
+    -- Same reasoning as .busted (see there): insulation re-loads the C
+    -- extension per spec file, which invalidates usertype handles after a
+    -- full collect. Run via build-test/dl-deps/busted64_cuda.bat
+    -- (CUDA-host LuaJIT + the GPU build's paddle_core + nvcc env).
+    ["auto-insulate"] = false,
+  },
+}
