@@ -78,6 +78,13 @@ function M.from_kind(kind, index)
   return new_place(kind, index, nil)
 end
 
+-- Structural predicate for the Place VALUE this module hands out
+-- (new_place). Used as an argrule type contract (e.g. Tensor:to's
+-- device slot); a duck-typed {kind=...} copy is NOT a Place value.
+function M.is_place(v)
+  return type(v) == "table" and getmetatable(v) == PlaceMT
+end
+
 -- ----------------------------------------------------------------------
 -- place constructors (api/dtype-device.md sec.1.2 / sec.2.2)
 -- ----------------------------------------------------------------------

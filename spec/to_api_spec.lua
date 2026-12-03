@@ -73,6 +73,31 @@ describe("paddle Tensor.to / device", function()
       "error names the attr: " .. tostring(erro))
   end)
 
+  it("takes the named options table (argrule self form)", function()
+    local a = P.ones{ 2, 2 }
+    local c = a:to{ dtype = "float64" }
+    assert(tostring(c):match("float64"), "to{dtype}: " .. tostring(c))
+    local d = a:to{ device = "cpu", dtype = "int32" }
+    assert(tostring(d):match("int32"), "to{device,dtype}: " .. tostring(d))
+    assert(a:to{ device = "cpu" } == a, "to{device} on cpu is self")
+    -- mixed table: positional target + named blocking
+    local e = a:to{ "float32", blocking = false }
+    assert(tostring(e):match("float32"), "mixed table: " .. tostring(e))
+  end)
+
+  it("type-checks to() slots and nudges ':' on a dot call", function()
+    local a = P.ones{ 2, 2 }
+    local ok1, e1 = pcall(function() return a:to(42) end)
+    assert(not ok1 and tostring(e1):find("bad argument #2 'device'", 1, true),
+      "to(42) type check: " .. tostring(e1))
+    local ok2, e2 = pcall(function() return a:to("float64", "x") end)
+    assert(not ok2 and tostring(e2):find("blocking (a bool)", 1, true),
+      "to(dtype, 'x') blocking check: " .. tostring(e2))
+    local ok3, e3 = pcall(function() return a.to("cpu") end)
+    assert(not ok3 and tostring(e3):find("method calls use ':'", 1, true),
+      "dot call nudges ':': " .. tostring(e3))
+  end)
+
   it("creates zeros/ones/full on the default device", function()
     local z = P.zeros{ 2, 2 }
     assert(tostring(z):find("Place(cpu)", 1, true),

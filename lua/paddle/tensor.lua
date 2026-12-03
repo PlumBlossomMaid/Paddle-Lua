@@ -52,6 +52,43 @@ local METHODS = {}
 local ATTRS = {}
 
 -- ---------------------------------------------------------------------
+-- argrule contract machinery for the public method surface (2026-12-04,
+-- ③: every public Tensor method is an argrule rule -- D31, argrule only,
+-- no hand-rolled argument parsing)
+--
+-- The first rule is argrule's `self` convention (rule.lua
+-- parse_self_call): `t:m(args)`, `t:m{ args }` and `t.m(t, args)` all
+-- parse; `t.m(args)` (a '.' call drops self) fails the self rule and
+-- gets the "method calls use ':'" hint. A zero-parameter method now
+-- REJECTS extra arguments -- the raw sol2 closures silently ignored
+-- them (measured: t:numel(1) returned 4 before this wrapper) -- and a
+-- non-Tensor self is rejected before any C++ call, so misuse raises a
+-- Lua error with a usage block instead of a sol2 stack-index message.
+-- ---------------------------------------------------------------------
+local argrule = require "argrule"
+local rule = require "argrule.rule"
+
+local function is_tensor(v)
+  return type(v) == "userdata" and getmetatable(v) == mt
+end
+
+-- Python's bool parameters (blocking, copy, retain_graph,
+-- set_stop_gradient) accept 0/1 through pybind's implicit conversion;
+-- mirror that, but with Python's truthiness: 0 is FALSE (unlike Lua,
+-- where 0 is true).
+local BoolLike = argrule.Union { argrule.boolean, argrule.number }
+
+local function boolish(v, default)
+  if v == nil then return default end
+  if type(v) == "number" then return v ~= 0 end
+  return v == true
+end
+
+local function c_method(name)
+  return rawget(orig_index, name)
+end
+
+-- ---------------------------------------------------------------------
 -- device/dtype conversion: Tensor.to / :cpu / :cuda / :pin_memory and the
 -- place / dtype attributes. Python refs (verified 2026-11-27 against the
 -- installed paddle 3.5.0.dev): base/dygraph/tensor_patch_methods.py:599
@@ -67,36 +104,6 @@ local VALID_DTYPES = {
 local cast_op = require("paddle._ops.cast").cast
 local copy_to_op = require("paddle._ops.copy_to").copy_to
 
--- to(device=None, dtype=None, blocking=True, copy=False)
--- to(dtype, blocking, copy)
--- to(otherTensor, blocking, copy)
-local function parse_to_args(...)
-  local n = select("#", ...)
-  local device, dtype, blocking, copy = nil, nil, true, false
-  if n > 0 then
-    local first = select(1, ...)
-    if type(first) == "userdata" then          -- Tensor instance
-      device = first.place
-      dtype = first:dtype()   -- C++ enum getter (ATTRS.dtype is NOT defined:
-                              -- "dtype" already means the C++ method here)
-      if n >= 2 then blocking = select(2, ...) end
-      if n >= 3 then copy = select(3, ...) end
-    elseif type(first) == "string"
-        and VALID_DTYPES[string.lower(first)] then
-      dtype = first
-      if n >= 2 then blocking = select(2, ...) end
-      if n >= 3 then copy = select(3, ...) end
-    else
-      device = first
-      if n >= 2 then dtype = select(2, ...) end
-      if n >= 3 then blocking = select(3, ...) end
-      if n >= 4 then copy = select(4, ...) end
-    end
-  end
-  if blocking == nil then blocking = true end
-  return device, dtype, blocking, copy == true
-end
-
 local function to_place_value(dev)
   if dev == nil then return nil end
   if type(dev) == "table" then return dev end
@@ -109,11 +116,59 @@ local function to_dtype_enum(dt)
   return dtype_mod.to_pd_dtype(tostring(dt))
 end
 
-function METHODS.to(t, ...)
-  local device, dtype, blocking, copy = parse_to_args(...)
+-- to(device|dtype|other, ...) -- Python's OVERLOADED to()
+-- (tensor_patch_methods.py:599 _to, :759 to): one positional target may be
+-- a device string, a Place value, a dtype string or another tensor, and
+-- what the later slots mean depends on that target (Python's overloads):
+--   to(device, dtype, blocking, copy) / to(dtype, blocking, copy) /
+--   to(other, blocking, copy)
+-- The rule names follow the dominant (device) branch; the impl shifts the
+-- slots exactly like Python's _to. The named form is the natural Lua
+-- spelling: t:to{ dtype = "float64", blocking = false }.
+METHODS.to = rule {
+  { name = "self", type = is_tensor, doc = "the tensor" },
+  { name = "device", opt = true,
+    type = argrule.Union { argrule.string, device_mod.is_place, is_tensor },
+    doc = "device string / Place / dtype string / another tensor "
+       .. "(overloaded, like Python to())" },
+  { name = "dtype", opt = true,
+    type = argrule.Union { argrule.string, BoolLike },
+    doc = "dtype string after a device target, else blocking" },
+  { name = "blocking", type = BoolLike, opt = true, default = true,
+    doc = "copy synchronously" },
+  { name = "copy", type = BoolLike, opt = true, default = false,
+    doc = "force a fresh tensor even when nothing changes" },
+}(function(t, target, second, third, fourth)
+  local device, dtype, blocking, copy
+  if target ~= nil and (is_tensor(target)
+      or (type(target) == "string"
+          and VALID_DTYPES[string.lower(target)])) then
+    -- Python's to(dtype, blocking, copy) / to(other, blocking, copy)
+    if is_tensor(target) then
+      device = ATTRS.place(target)
+      dtype = c_method("dtype")(target)
+    else
+      dtype = target
+    end
+    if second ~= nil and type(second) ~= "boolean"
+        and type(second) ~= "number" then
+      error("paddle.Tensor: to(): after a "
+        .. (is_tensor(target) and "tensor" or "dtype")
+        .. " target, argument 2 is blocking (a bool), got "
+        .. type(second), 2)
+    end
+    blocking = boolish(second, true)
+    copy = boolish(third, false)
+  else
+    -- Python's to(device, dtype, blocking, copy), or the named-only form
+    device = target
+    dtype = second
+    blocking = boolish(third, true)
+    copy = boolish(fourth, false)
+  end
   local cur = t
   local want_dt = to_dtype_enum(dtype)
-  if want_dt ~= nil and want_dt ~= cur:dtype() then
+  if want_dt ~= nil and want_dt ~= c_method("dtype")(cur) then
     cur = cast_op(cur, want_dt)
   end
   local want_dev = to_place_value(device)
@@ -127,18 +182,29 @@ function METHODS.to(t, ...)
   -- (Python copy.deepcopy at tensor_patch_methods.py:718). No clone op is
   -- generated yet, so the no-op path returns self for now.
   return cur
-end
+end)
 
-function METHODS.cpu(t, blocking)
-  if blocking == nil then blocking = true end
+METHODS.cpu = rule {
+  { name = "self", type = is_tensor, doc = "the tensor" },
+  { name = "blocking", type = BoolLike, opt = true, default = true,
+    doc = "copy synchronously" },
+}(function(t, blocking)
   local kind = select(1, t:place_kind_index())
   if kind == paddle_core.PD_PLACE_CPU then return t end
   return copy_to_op(t, device_mod._to_core_place(device_mod.CPUPlace()),
-                    blocking ~= false)
-end
+                    boolish(blocking, true))
+end)
 
-function METHODS.cuda(t, device_id, blocking)
-  if blocking == nil then blocking = true end
+-- cuda(device_id=None, blocking=True) (tensor_patch_methods.py:1135):
+-- device_id is a gpu id, a device string or a Place value.
+METHODS.cuda = rule {
+  { name = "self", type = is_tensor, doc = "the tensor" },
+  { name = "device_id", opt = true,
+    type = argrule.Union { argrule.number, argrule.string, device_mod.is_place },
+    doc = "gpu id / device string / Place; default = this card" },
+  { name = "blocking", type = BoolLike, opt = true, default = true,
+    doc = "copy synchronously" },
+}(function(t, device_id, blocking)
   if not device_mod.is_compiled_with_cuda() then
     error("paddle.Tensor.cuda: No available device found.", 2)
   end
@@ -149,22 +215,23 @@ function METHODS.cuda(t, device_id, blocking)
     place = device_mod.CUDAPlace(device_id)
   elseif type(device_id) == "string" then
     place = device_mod.device(device_id)
-  elseif type(device_id) == "table" then
-    place = device_id
   else
-    error("paddle.Tensor.cuda: device_id must be None, int, str or Place", 2)
+    place = device_id
   end
-  return copy_to_op(t, device_mod._to_core_place(place), blocking ~= false)
-end
+  return copy_to_op(t, device_mod._to_core_place(place), boolish(blocking, true))
+end)
 
-function METHODS.pin_memory(t, blocking)
-  if blocking == nil then blocking = true end
+METHODS.pin_memory = rule {
+  { name = "self", type = is_tensor, doc = "the tensor" },
+  { name = "blocking", type = BoolLike, opt = true, default = true,
+    doc = "copy synchronously" },
+}(function(t, blocking)
   if not device_mod.is_compiled_with_cuda() then
     error("paddle.Tensor.pin_memory: No CUDA support.", 2)
   end
   return copy_to_op(t, device_mod._to_core_place(device_mod.CUDAPinnedPlace()),
-                    blocking ~= false)
-end
+                    boolish(blocking, true))
+end)
 
 function ATTRS.place(t)
   local kind, idx = t:place_kind_index()
@@ -792,39 +859,12 @@ end
 -- ---------------------------------------------------------------------
 
 -- ---------------------------------------------------------------------
--- public method contracts (2026-12-04, ③: every public Tensor method is
--- argrule-wrapped -- D31: argrule only, no hand-rolled argument parsing)
---
--- The first rule is argrule's `self` convention (rule.lua
--- parse_self_call): `t:m(args)`, `t:m{ args }` and `t.m(t, args)` all
--- parse; `t.m(args)` (a '.' call drops self) fails the self rule and
--- gets the "method calls use ':'" hint. A zero-parameter method now
--- REJECTS extra arguments -- the raw sol2 closures silently ignored
--- them (measured: t:numel(1) returned 4 before this wrapper) -- and a
--- non-Tensor self is rejected before any C++ call, so misuse raises a
--- Lua error with a usage block instead of a sol2 stack-index message.
+-- public method contracts (2026-12-04, ③): the metadata getters, the
+-- shape/item/backward faces and to/cpu/cuda/pin_memory are argrule
+-- rules built on the machinery defined at the top of this file. The
+-- internals (place_kind_index, to_host_bytes) stay raw sol2 closures:
+-- they are plumbing for this very file, not user-facing API.
 -- ---------------------------------------------------------------------
-local argrule = require "argrule"
-local rule = require "argrule.rule"
-
-local function is_tensor(v)
-  return type(v) == "userdata" and getmetatable(v) == mt
-end
-
--- Python's bool parameters (set_stop_gradient, retain_graph) accept 0/1
--- through pybind's implicit conversion; mirror that, but with Python's
--- truthiness: 0 is FALSE (unlike Lua, where 0 is true).
-local BoolLike = argrule.Union { argrule.boolean, argrule.number }
-
-local function boolish(v, default)
-  if v == nil then return default end
-  if type(v) == "number" then return v ~= 0 end
-  return v == true
-end
-
-local function c_method(name)
-  return rawget(orig_index, name)
-end
 
 -- x:shape() -- the tensor's shape as a paddle.Size instance (1-based dims).
 -- Size is an honest physical array wearing a metatable (size.lua), so the
