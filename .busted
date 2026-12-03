@@ -1,0 +1,7 @@
+return {
+  _all = {
+    pattern = "_spec%.lua$",
+    root = "spec",
+    helper = "spec.spec_helper",
+  },
+}

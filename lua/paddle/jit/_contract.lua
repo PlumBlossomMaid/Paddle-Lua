@@ -103,12 +103,18 @@ local function wrap_source(text, linedefined)
    return pad .. "return " .. text:sub(at)
 end
 
+-- 5.1 vs 5.2+ chunk loading: 5.1's load() only takes a function reader
+-- (loadstring takes a string); 5.2+ load() takes the string directly.
+-- This file must run on every target interpreter (C5), so pick whichever
+-- accepts a string.
+local load_chunk = loadstring or load
+
 local function build_loader(text, linedefined, chunkname)
    local wrapped = wrap_source(text, linedefined)
    if not wrapped then
       return nil, "no `function` keyword found in the extracted lines"
    end
-   return load(wrapped, chunkname)
+   return load_chunk(wrapped, chunkname)
 end
 
 -- Verify that the function's on-disk source still produces the same bytecode.

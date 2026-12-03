@@ -45,6 +45,12 @@ ensure_vendor_path()
 local parser = require "luacheck.parser"
 local decoder = require "luacheck.decoder"
 local printer = require "paddle.jit._printer"
+
+-- 5.1 vs 5.2+ chunk loading: 5.1's load() only takes a function reader
+-- (loadstring takes a string); 5.2+ load() takes the string directly.
+-- This file must run on every target interpreter (C5), so pick whichever
+-- accepts a string.
+local load_chunk = loadstring or load
 local subset = require "paddle.jit._subset"
 local transform = require "paddle.jit._transform"
 local contract = require "paddle.jit._contract"
@@ -140,7 +146,7 @@ function M.to_static(fn)
    local src2 = printer.print(ast)
 
    -- (7) load and call to obtain the scripted function.
-   local loader, lerr = load(src2, chunkname)
+   local loader, lerr = load_chunk(src2, chunkname)
    if not loader then
       error("paddle.jit.to_static: re-load of the compiled source failed: "
          .. tostring(lerr), 0)
