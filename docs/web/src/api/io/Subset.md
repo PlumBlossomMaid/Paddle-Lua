@@ -11,6 +11,25 @@
 | `dataset` | `Dataset` | ✓ | `` | the whole Dataset |
 | `indices` | `table` | ✓ | `` | list/pl.List of 1-based indices into the whole set |
 
+## get
+
+`paddle.io.Subset:get( i )`
+
+**参数**
+
+| 参数 | 类型 | 必填 | 默认 | 说明 |
+|---|---|---|---|---|
+| `i` | `number` | ✓ | `` | 1-based sample index within the subset |
+
+## len
+
+`paddle.io.Subset:len(  )`
+
+**参数**
+
+| 参数 | 类型 | 必填 | 默认 | 说明 |
+|---|---|---|---|---|
+
 ## 代码示例
 
 ```lua

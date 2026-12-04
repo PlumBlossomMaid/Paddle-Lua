@@ -809,4 +809,17 @@ function M.to_tensor(...)
   return to_tensor_rule(...)
 end
 
+-- ---------------------------------------------------------------------
+-- clone(x) -- creation.py:3606: paddle.clone(x) is literally x.clone().
+-- Eager Tensor.clone IS assign_ad_func (eager_method.cc:917), and our
+-- pd_op_assign calls the same function, so the copy keeps gradient
+-- propagation. No `name` slot: the static-graph name argument is dropped
+-- in the eager surface, the same way zeros/full drop theirs (D35).
+-- ---------------------------------------------------------------------
+M.clone = rule {
+  { name = "x", type = Tensor, doc = "the tensor to copy" },
+}(function(x)
+  return x:clone()
+end)
+
 return M

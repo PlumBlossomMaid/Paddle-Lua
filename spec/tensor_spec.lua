@@ -303,3 +303,55 @@ describe("Tensor method contracts (argrule self rule)", function()
     assert(b:item(1) == 1.0 and b:item(4) == 1.0, "data copied")
   end)
 end)
+
+-- 2026-12-04 (clone batch): Python's Tensor.clone IS assign_ad_func
+-- (eager_method.cc:917), and pd_op_assign is the same function, so the copy
+-- is deep (own storage) and gradient-propagating (the Python doc's
+-- clone_x**2 -> both grads == 2x example flows through untouched).
+describe("Tensor clone (== assign, stays in the graph)", function()
+  it("is a deep copy with independent storage", function()
+    local a = paddle.full{ { 2, 2 }, 4.0 }     -- float32
+    local c = a:clone()
+    assert(tostring(c) == tostring(a), "same contents: " .. tostring(c))
+    local one = paddle.full{ { 2, 2 }, 9.0 }   -- float32, matches
+    c:copy_from(one)
+    assert(a:item(1) == 4.0, "source unchanged after mutating the clone")
+    assert(c:item(1) == 9.0, "clone took the new data")
+  end)
+
+  it("keeps gradient propagation (Python doc example)", function()
+    local x0 = core.pd_op_full({2}, 1.0, F32, cpu)
+    x0:set_stop_gradient(false)
+    local cx = x0:clone()
+    assert(cx:stop_gradient() == false, "clone inherits stop_gradient=false")
+    -- y = cx^2 -> y.backward() -> the gradient must flow THROUGH the clone
+    -- back to the source (x0.grad == 2x, creation.py). cx:grad() stays nil
+    -- because retain_grads is not ported (intermediates need it in Paddle);
+    -- the source's populated grad is the proof the clone is in the graph.
+    local y = core.pd_op_sum(core.pd_op_multiply(cx, cx), {}, 0, 0)
+    y:backward()
+    local gx = x0:grad()
+    assert(gx ~= nil and gx:item(1) == 2.0, "source grad flows: " ..
+      tostring(gx and gx:item(1)))
+  end)
+
+  it("top-level paddle.clone(x) and the to(copy=true) path", function()
+    local a = paddle.to_tensor{ { 5.0, 6.0 } }
+    local c = paddle.clone(a)
+    assert(tostring(c) == tostring(a), "paddle.clone mirrors x:clone()")
+    local d = a:to{ copy = true }
+    assert(d ~= a, "to{copy=true} returns a fresh tensor")
+    assert(d:item(1) == 5.0 and d:item(2) == 6.0, "same values")
+    local e = a:to{ dtype = "float32", copy = true }
+    assert(e ~= a, "copy=true with matching dtype still clones")
+  end)
+
+  it("keeps the zero-argument contract", function()
+    local ok1, e1 = pcall(function() return x:clone(1) end)
+    assert(not ok1 and tostring(e1):find("too many arguments", 1, true),
+      "clone(1) rejected: " .. tostring(e1))
+    local ok2, e2 = pcall(paddle.clone, 5)
+    assert(not ok2 and tostring(e2):find("bad argument #1 'x'", 1, true),
+      "paddle.clone(5): " .. tostring(e2))
+  end)
+end)

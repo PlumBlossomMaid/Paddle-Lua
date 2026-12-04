@@ -10,6 +10,25 @@
 |---|---|---|---|---|
 | `datasets` | `table` | ✓ | `` | list/pl.List of Dataset (no IterableDataset) |
 
+## len
+
+`paddle.io.ConcatDataset:len(  )`
+
+**参数**
+
+| 参数 | 类型 | 必填 | 默认 | 说明 |
+|---|---|---|---|---|
+
+## get
+
+`paddle.io.ConcatDataset:get( i )`
+
+**参数**
+
+| 参数 | 类型 | 必填 | 默认 | 说明 |
+|---|---|---|---|---|
+| `i` | `number` | ✓ | `` | 1-based sample index |
+
 ## 代码示例
 
 ```lua

@@ -10,6 +10,25 @@
 |---|---|---|---|---|
 | `tensors` | `table` | ✓ | `` | list/pl.List of Tensors, same 1st-dim size |
 
+## get
+
+`paddle.io.TensorDataset:get( i )`
+
+**参数**
+
+| 参数 | 类型 | 必填 | 默认 | 说明 |
+|---|---|---|---|---|
+| `i` | `number` | ✓ | `` | 1-based sample index |
+
+## len
+
+`paddle.io.TensorDataset:len(  )`
+
+**参数**
+
+| 参数 | 类型 | 必填 | 默认 | 说明 |
+|---|---|---|---|---|
+
 ## 代码示例
 
 ```lua

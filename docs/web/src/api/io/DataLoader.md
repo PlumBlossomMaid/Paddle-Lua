@@ -21,6 +21,24 @@
 | `prefetch` | `number` |  | `2` | reserved for P13 (Lanes) |
 | `seed` | `number` |  | `` | reproducible shuffle seed (Insight/numpy aligned) |
 
+## len
+
+`paddle.io.DataLoader:len(  )`
+
+**参数**
+
+| 参数 | 类型 | 必填 | 默认 | 说明 |
+|---|---|---|---|---|
+
+## iter
+
+`paddle.io.DataLoader:iter(  )`
+
+**参数**
+
+| 参数 | 类型 | 必填 | 默认 | 说明 |
+|---|---|---|---|---|
+
 ## 代码示例
 
 ```lua

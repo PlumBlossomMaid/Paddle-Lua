@@ -30,6 +30,7 @@
 <a href="../api/io/WeightedRandomSampler.html">paddle.io.WeightedRandomSampler</a>
 </details>
 <details><summary><a href="../api/jit/index.html">jit</a></summary>
+<a href="../api/jit/load.html">paddle.jit.load</a>
 <a href="../api/jit/trace.html">paddle.jit.trace</a>
 </details>
 <details><summary><a href="../api/nn/index.html">nn</a></summary>
@@ -178,6 +179,7 @@
 <a href="../api/top/argmax.html">paddle.argmax</a>
 <a href="../api/top/argsort.html">paddle.argsort</a>
 <a href="../api/top/cast.html">paddle.cast</a>
+<a href="../api/top/clone.html">paddle.clone</a>
 <a href="../api/top/concat.html">paddle.concat</a>
 <a href="../api/top/divide.html">paddle.divide</a>
 <a href="../api/top/empty.html">paddle.empty</a>
@@ -288,10 +290,13 @@ print(x)
 -- Tensor(shape={2, 3}, dtype=float32, place=Place(cpu), stop_gradient=True,
 --        {{1., 1., 1.},
 --         {1., 1., 1.}})
-</code></pre><h2 id="完整契约面随阶段落地">完整契约面(随阶段落地)</h2><p><code>to{place/dtype}</code> / <code>clone</code> / <code>detach</code> / <code>to_insight</code> / <code>clear_grad</code> /
+</code></pre><h2 id="完整契约面随阶段落地">完整契约面(随阶段落地)</h2><p><code>to{place/dtype}</code> / <code>clone</code> ✅ / <code>detach</code> / <code>to_insight</code> / <code>clear_grad</code> /
 <code>register_hook</code> / <code>name</code> / <code>T</code> 等在契约文档
 <code>docs/migration/plan/api/tensor.md</code> 中定义,随 P5+/P9 阶段落地;
-算子方法(<code>x:abs()</code> / <code>x:sum()</code> 等)由生成器批量挂载。</p><div class="pager"><a href="../api/serialization.html">← paddle.save / paddle.load</a><a href="../api/top/abs.html">→ paddle.abs</a></div>
+算子方法(<code>x:abs()</code> / <code>x:sum()</code> 等)由生成器批量挂载。
+<code>x:clone()</code> 是留在计算图里的深拷贝(等价 <code>assign</code>,梯度可回传一阶)——
+Python 侧同一个 <code>assign_ad_func</code>(<code>eager_method.cc:917</code>);顶层
+<code>paddle.clone(x)</code> 亦可用。</p><div class="pager"><a href="../api/serialization.html">← paddle.save / paddle.load</a><a href="../api/top/abs.html">→ paddle.abs</a></div>
 </main>
 <aside class="toc"><div class="toc-title">本页目录</div>
 <a href="#核心方法已落地">核心方法(已落地)</a>

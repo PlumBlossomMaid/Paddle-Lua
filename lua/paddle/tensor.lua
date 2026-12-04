@@ -179,8 +179,11 @@ METHODS.to = rule {
     end
   end
   -- copy=True asks for a fresh tensor even when dtype/place already match
-  -- (Python copy.deepcopy at tensor_patch_methods.py:718). No clone op is
-  -- generated yet, so the no-op path returns self for now.
+  -- (Python to()'s copy_tensor path returns a deepcopy,
+  -- tensor_patch_methods.py:739). t:clone() == assign, same as Python.
+  if copy and cur == t then
+    cur = t:clone()
+  end
   return cur
 end)
 
@@ -937,6 +940,19 @@ METHODS.copy_from = rule {
     doc = "source tensor (dtype and place must match)" },
 }(function(t, src)
   return c_method("copy_from")(t, src)
+end)
+
+-- t:clone() -- a deep copy that STAYS IN THE GRAPH (gradients flow back
+-- through it). Python's Tensor.clone is literally assign_ad_func
+-- (paddle/fluid/pybind/eager_method.cc:917 tensor_method_clone), and our
+-- pd_op_assign (csrc/capi_gen/ops_a.cc:679, generated) calls the SAME
+-- assign_ad_func, so clone == assign with no C-side work and no separate
+-- clone op. Zero-parameter contract like the other getters.
+METHODS.clone = rule {
+  { name = "self", type = is_tensor, doc = "the tensor" },
+  doc = "a deep copy that keeps gradient propagation (clone == assign)",
+}(function(t)
+  return paddle_core.pd_op_assign(t)
 end)
 
 -- t:free() -- GC layer 5 explicit release (14-gc.md sec.3); idempotent.

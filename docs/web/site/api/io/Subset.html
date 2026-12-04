@@ -30,6 +30,7 @@
 <a href="../../api/io/WeightedRandomSampler.html">paddle.io.WeightedRandomSampler</a>
 </details>
 <details><summary><a href="../../api/jit/index.html">jit</a></summary>
+<a href="../../api/jit/load.html">paddle.jit.load</a>
 <a href="../../api/jit/trace.html">paddle.jit.trace</a>
 </details>
 <details><summary><a href="../../api/nn/index.html">nn</a></summary>
@@ -178,6 +179,7 @@
 <a href="../../api/top/argmax.html">paddle.argmax</a>
 <a href="../../api/top/argsort.html">paddle.argsort</a>
 <a href="../../api/top/cast.html">paddle.cast</a>
+<a href="../../api/top/clone.html">paddle.clone</a>
 <a href="../../api/top/concat.html">paddle.concat</a>
 <a href="../../api/top/divide.html">paddle.divide</a>
 <a href="../../api/top/empty.html">paddle.empty</a>
@@ -264,7 +266,7 @@
 <div class="wrap">
 <main class="content">
 <div class="crumbs"><a href="../../api/index.html">api</a><span class="sep">/</span><a href="../../api/io/index.html">io</a><span class="sep">/</span>paddle.io.Subset</div>
-<h1 id="paddle.io.subset">paddle.io.Subset</h1><blockquote><p>由 <code>tools/gen/gen_api_docs.lua</code> 从 <code>lua/paddle/io.lua</code> 的 argrule schema 自动生成。<strong>不要手改</strong> —— 改 API 请改源码再重跑生成器。</p></blockquote><p><code>paddle.io.Subset{ dataset, indices }</code></p><p><strong>参数</strong></p><table><thead><tr><th>参数</th><th>类型</th><th>必填</th><th>默认</th><th>说明</th></tr></thead><tbody><tr><td><code>dataset</code></td><td><code>Dataset</code></td><td>✓</td><td><code></code></td><td>the whole Dataset</td></tr><tr><td><code>indices</code></td><td><code>table</code></td><td>✓</td><td><code></code></td><td>list/pl.List of 1-based indices into the whole set</td></tr></tbody></table><h2 id="代码示例">代码示例</h2><pre data-lang="lua"><code>-- Example: paddle.io.Subset
+<h1 id="paddle.io.subset">paddle.io.Subset</h1><blockquote><p>由 <code>tools/gen/gen_api_docs.lua</code> 从 <code>lua/paddle/io.lua</code> 的 argrule schema 自动生成。<strong>不要手改</strong> —— 改 API 请改源码再重跑生成器。</p></blockquote><p><code>paddle.io.Subset{ dataset, indices }</code></p><p><strong>参数</strong></p><table><thead><tr><th>参数</th><th>类型</th><th>必填</th><th>默认</th><th>说明</th></tr></thead><tbody><tr><td><code>dataset</code></td><td><code>Dataset</code></td><td>✓</td><td><code></code></td><td>the whole Dataset</td></tr><tr><td><code>indices</code></td><td><code>table</code></td><td>✓</td><td><code></code></td><td>list/pl.List of 1-based indices into the whole set</td></tr></tbody></table><h2 id="get">get</h2><p><code>paddle.io.Subset:get( i )</code></p><p><strong>参数</strong></p><table><thead><tr><th>参数</th><th>类型</th><th>必填</th><th>默认</th><th>说明</th></tr></thead><tbody><tr><td><code>i</code></td><td><code>number</code></td><td>✓</td><td><code></code></td><td>1-based sample index within the subset</td></tr></tbody></table><h2 id="len">len</h2><p><code>paddle.io.Subset:len(  )</code></p><p><strong>参数</strong></p><table><thead><tr><th>参数</th><th>类型</th><th>必填</th><th>默认</th><th>说明</th></tr></thead><tbody></tbody></table><h2 id="代码示例">代码示例</h2><pre data-lang="lua"><code>-- Example: paddle.io.Subset
 local paddle = require &quot;paddle&quot;
 local io = paddle.io
 
@@ -276,6 +278,8 @@ print(#sub)                          -- 3
 </code></pre><div class="pager"><a href="../../api/io/SequenceSampler.html">← paddle.io.SequenceSampler</a><a href="../../api/io/TensorDataset.html">→ paddle.io.TensorDataset</a></div>
 </main>
 <aside class="toc"><div class="toc-title">本页目录</div>
+<a href="#get">get</a>
+<a href="#len">len</a>
 <a href="#代码示例">代码示例</a>
 </aside></div>
 </div>

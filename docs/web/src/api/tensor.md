@@ -61,7 +61,10 @@ print(x)
 
 ## 完整契约面(随阶段落地)
 
-`to{place/dtype}` / `clone` / `detach` / `to_insight` / `clear_grad` /
+`to{place/dtype}` / `clone` ✅ / `detach` / `to_insight` / `clear_grad` /
 `register_hook` / `name` / `T` 等在契约文档
 `docs/migration/plan/api/tensor.md` 中定义,随 P5+/P9 阶段落地;
 算子方法(`x:abs()` / `x:sum()` 等)由生成器批量挂载。
+`x:clone()` 是留在计算图里的深拷贝(等价 `assign`,梯度可回传一阶)——
+Python 侧同一个 `assign_ad_func`(`eager_method.cc:917`);顶层
+`paddle.clone(x)` 亦可用。

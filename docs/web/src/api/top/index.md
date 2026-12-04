@@ -39,6 +39,7 @@
 | [paddle.greater_equal](greater_equal.html) | `greater_equal( x, y )` |
 | [paddle.less_equal](less_equal.html) | `less_equal( x, y )` |
 | [paddle.not_equal](not_equal.html) | `not_equal( x, y )` |
+| [paddle.clone](clone.html) | `clone( x )` |
 | [paddle.abs](abs.html) | `abs( x )` |
 | [paddle.sqrt](sqrt.html) | `sqrt( x )` |
 | [paddle.square](square.html) | `square( x )` |
