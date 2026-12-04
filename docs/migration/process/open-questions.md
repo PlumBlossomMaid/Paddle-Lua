@@ -248,15 +248,15 @@
 | 排查中暴露的**真问题**(已修/已记) | ①`Cifar10: dataset` 的 degraded 分支按 "raw bytes" 写、实际拿到嵌套 table,把"insight 未加载"误报成 `rows 3 != labels 10000` —— **已修**:data 非 string 时明确报"需要 Insight7 且其 DLL 依赖在 PATH"(lua/paddle/vision/datasets/cifar10.lua);②Insight7 侧(`_find_and_load_backends` 依赖 PATH 定位后端依赖)属跨仓健壮性,只记不擅自改;③**自身纪律**:环境敏感命令一律写 .bat 或 `cmd /v:on` + `!VAR!` 延迟展开,永远不要 `set X=..&& set PATH=%X%;..` 内联 |
 | 关前会诊 | 2026-11-28 下午 1 小时:归档/pickle/insight 三链路逐层排除;位置相关(16:42 原路径成功 vs 16:53 拷贝失败)最后被反例推翻——**内联跑原路径同样失败**,唯一变量是启动方式(bat vs 内联) |
 
-### Q-30 · `pd_tensor_to_host_buffer` 忽略 strides——非连续视图的 item()/print 静默错值
+### ✅ Q-30 · `pd_tensor_to_host_buffer` 忽略 strides——非连续视图的 item()/print 静默错值（2026-12-05 已修，用户拍板）
 
 | | |
 |---|---|
-| 现象 | `pd_tensor_to_host_buffer`(`csrc/capi/tensor.cc:364`)按 `numel*sizeof` 线性 memcpy `src.data()`,不问 strides。**任何非连续(non-contiguous)张量的 `item(i)` 与 `__tostring` 都会静默打出错值**。2026-12-05 做 `x.T` 时实测暴露:`pd_op_transpose` 返回 strided 视图(`is_contiguous()==false`),`print` 出 reshape 而非转置(Python 对拍:transpose([1,0]) 应为 `{{1.5,4.5},{2.5,5.5},{3.5,6.5}}`,我们打出 `{{1.5,2.5},{3.5,4.5},{5.5,6.5}}`) |
-| **波及面(2026-12-05 探针实测)** | ✗ `x.T`/transpose、✗ **列切片 `a["1:2, 2:3"]`**、✗ **反向切片 `a["::-1"]`(打出 `{{4,5,6},{0,0,0}}`——反向视图的 data() 指向末行,正向读 numel 个元素**越过缓冲**读到 0;clone 后正确值 `{{4,5,6},{1,2,3}}`)、✗ `a["1:2, ::-1"]`(打出 `{{3,4,5}}`,正确 `{{3,2,1}}`);✓ 行切片 `a[1]`、✓ concat/stack/reshape/gather(均连续)。**反向切片是 D14 文档化的字符串索引面 ⇒ 已发布功能在 print/item 上静默给错值,不是新功能的边角** |
-| 已排查 | ① 数据本身是对的(strides 正确),错在读取层——`assign`(clone)能正确物化(`at:clone()` 打印正确且 contig=true),`cast` 同;② Python 侧对拍确认语义;③ sol 层(gen_ops_t.cc lambda)与 C ABI 参数类型匹配(int vector 无 int64 错读) |
-| 修法(待授权) | C 侧:`!src.is_contiguous()` 时走 `src.copy_to(phi::CPUPlace(), true)` 物化后再 memcpy(与非 CPU 分支同款模式,~3 行);需重编 paddle_core。**改 C 侧需用户拍板**(clone 授权不覆盖此项)。修后 `x.T` 可回退为不物化的直通视图 |
-| 过渡方案(已落) | `x.T` 在 Lua 层 transpose 后 `:clone()` 物化(值与 Python 全等,仅 aliasing 有差——我们没有 view 语义面,偏差已写进 tensor.lua 注释);**其余口子(用户直接用 `a["::-1"]` / 列切片 / pd_op_transpose)仍会错值**——这是要修 C 的核心理由 |
+| **结论** | **已修**（`csrc/capi/tensor.cc` `pd_tensor_to_host_buffer`）：非连续张量（`!src.is_contiguous()`，`tensor.h:675`）在 memcpy 前先 `paddle::experimental::assign(src)` 物化——与紧邻的"非 CPU 张量走 copy_to"同款；assign 正是 Python `Tensor.clone` 用的 `assign_ad_func`，strided 物化已被验证。修后实测：`a.T`={{1,4},{2,5},{3,6}}、`a["::-1"]`={{4,5,6},{1,2,3}}（原越界读 0）、列切片/反向列全对。`x.T` 随之恢复为**不物化的直通视图**（Python 别名语义） |
+| 波及面(修前实测) | ✗ `x.T`/transpose、✗ 列切片、✗ 反向切片（打出 OOB 0）、✗ 反向列切片；✓ 行切片/concat/stack/reshape/gather（连续）。反向切片是 D14 文档化面 ⇒ 已发布功能静默错值，故必须修 |
+| **★ 重建踩坑（必读，复发概率高）** | 重编时 `FindLibPaddle.cmake` 的 `file(GLOB "${PADDLE_ROOT}/build-*")` **按字母序**——`build-cuda` < `build-nopy`，build-cuda 存在后**静默切到 GPU 库**（CPU `paddle_core` 导入 811 个 GPU 符号 + NCCL flags，运行时 WinError 127 入口点缺失）。**正确重编配方**：`vcvars64` → `set PADDLE_LUA_LIBPADDLE=E:\code\Paddle\build-nopy\libonednn.lib`（env 钉法优先于 glob；**DIRECTORY 必须是构建根**，phi.lib/单库不行）→ `set PADDLE_ROOT=E:\code\Paddle` → `cmake -S . -B build-test`（**必须显式 configure**，`cmake --build` 不因 env 变化重跑）→ `cmake --build build-test --target paddle_core -j6`。脚本在 `build-test\dl-deps\rebuild_core_cpu.bat`（本地启动器，不入库） |
+| 遗留 | GPU 版 `build-test-cuda\paddle_core.dll` 仍是旧代码，需用同款流程（CUDA 构建环境）重编才吃到此修复；CUDA 套件按用户裁定搁置 |
+
 
 ### Q-31 · GPU 版 CUDA 全量 busted 同进程退出崩(批 15 后出现)
 

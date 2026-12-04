@@ -297,8 +297,7 @@ print(x)
 <code>x:clone()</code> 是留在计算图里的深拷贝(等价 <code>assign</code>,梯度可回传一阶)——
 Python 侧同一个 <code>assign_ad_func</code>(<code>eager_method.cc:917</code>);顶层
 <code>paddle.clone(x)</code> 亦可用。<code>x.T</code> 返回维度反转的转置(1-D 返回自身;
-Python 同语义)——<strong>实现上经过物化</strong>,因底层 to_host_buffer 忽略 strides
-(open-questions Q-30);值与 Python 全等。</p><div class="pager"><a href="../api/serialization.html">← paddle.save / paddle.load</a><a href="../api/top/abs.html">→ paddle.abs</a></div>
+Python 同语义,返回 strided 视图)。</p><div class="pager"><a href="../api/serialization.html">← paddle.save / paddle.load</a><a href="../api/top/abs.html">→ paddle.abs</a></div>
 </main>
 <aside class="toc"><div class="toc-title">本页目录</div>
 <a href="#核心方法已落地">核心方法(已落地)</a>

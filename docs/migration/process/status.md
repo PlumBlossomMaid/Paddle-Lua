@@ -236,6 +236,8 @@ G3  ✅ 已通过(2026-10-31)  M2 验收:CIFAR + 吞吐 3×(P12 acc > 0.78 判�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-05 | **✅ Q-30 修复（用户「你修吧」授权）：`pd_tensor_to_host_buffer` 非连续物化**。`csrc/capi/tensor.cc`：`!src.is_contiguous()` 时先 `paddle::experimental::assign(src)` 物化再 memcpy（与紧邻的"非 CPU 走 copy_to"同款；assign == Python clone 的 `assign_ad_func`）。**实测**：`a.T`={{1,4},{2,5},{3,6}}、`a["::-1"]`={{4,5,6},{1,2,3}}（原越界读 0）、列/反向列切片全对；`x.T` 随之恢复为**不物化的直通视图**（Python 别名语义，tensor.lua 已改回）。**★ 重编踩坑（Q-30 条目已记）**：`FindLibPaddle` 的 `GLOB build-*` 字母序让 `build-cuda` 赢得选择——CPU 版 paddle_core 导入 811 个 GPU 符号、运行时 WinError 127；正解 = env `PADDLE_LUA_LIBPADDLE=build-nopy\libonednn.lib`（根下库）+ `PADDLE_ROOT` + **显式 `cmake -S . -B`** 再 build（脚本 `build-test\dl-deps\rebuild_core_cpu.bat`，本地）。**验收**：tensor_spec 30/30；全量 **41 文件/281 it 全绿**（65.4s）；docex **189/189**；站点 203 页/55130 链绿；lint 绿。**遗留**：GPU 版 `build-test-cuda` 的 paddle_core 仍是旧代码，需同款流程在 CUDA 环境重编 |
+
 | 2026-12-05 | **loop 关停（`epyncq4j` 已删，`cron_list` 空）**：clone 任务与其后三个自主增量（`to()` stop_gradient 传播 `cb8baca`、`x.T` + Q-30 发现 `1dec9c2`/`4d0788c`、Q-30 回归锚 `7518f85`）全部落地，**授权范围内再无待办**（其余契约项 detach/clear_gradient/to_insight/register_hook/name 均需新 C 绑定，clone 授权不覆盖）。**阻塞点 = Q-30 的 C 修复待用户拍板**；CUDA 崩按裁定搁置。全量 **281 it 全绿** |
 
 | 2026-12-05 | **Q-30 回归锚（提交 `7518f85`）**——反向行切片 / 列切片 / 反向列切片三例用 `:clone()` 物化断言**正确值**（反向行 `{{4,5,6},{1,2,3}}`、`"1:2, 2:3"`→{1,1}/2.0、`"1:2, ::-1"`→{3,2,1}）。锚点在 Q-30 修前后都成立（修前靠 clone 物化、修后直通视图），把 stride 语义钉死。**查过：docs/examples/spec 里无 `::-1` 旧用例，没有在教错值**（波及面限于用户自己写反向切片时）。全量 **41 文件/281 it 全绿**（55.0s）；lint 绿。**Q-30 C 修复仍待拍板** |

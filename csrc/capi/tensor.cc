@@ -372,10 +372,20 @@ int64_t pd_tensor_to_host_buffer(const pd_tensor t, void* data, size_t nbytes) {
   // host faults (0xC0000005, the GPU-build crash). Route any non-CPU
   // source through Paddle's own copy machinery first -- the same host
   // round-trip Python's repr does (tensor.cc:364 fix, GPU init crash).
+  //
+  // A strided view (transpose / slice output) carries its logical element
+  // order in its STRIDES, not in the linear buffer data() points at:
+  // memcpy'ing that buffer returns the unpermuted (or out-of-bounds)
+  // bytes (Q-30: x.T printed a reshape, x["::-1"] printed OOB zeros).
+  // assign() materializes strided data into a fresh contiguous tensor --
+  // the same copy path Python's Tensor.clone uses (assign_ad_func).
   paddle::Tensor host;
   const void* p = src.data();  // tensor.h:397 -- a device pointer unless src is_cpu()
   if (!src.is_cpu()) {         // tensor.h:299
     host = src.copy_to(phi::CPUPlace(), /*blocking=*/true);  // tensor.h:501
+    p = host.data();
+  } else if (!src.is_contiguous()) {  // tensor.h:675
+    host = paddle::experimental::assign(src);
     p = host.data();
   }
   if (p == nullptr) {

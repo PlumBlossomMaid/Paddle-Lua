@@ -68,5 +68,4 @@ print(x)
 `x:clone()` 是留在计算图里的深拷贝(等价 `assign`,梯度可回传一阶)——
 Python 侧同一个 `assign_ad_func`(`eager_method.cc:917`);顶层
 `paddle.clone(x)` 亦可用。`x.T` 返回维度反转的转置(1-D 返回自身;
-Python 同语义)——**实现上经过物化**,因底层 to_host_buffer 忽略 strides
-(open-questions Q-30);值与 Python 全等。
+Python 同语义,返回 strided 视图)。
