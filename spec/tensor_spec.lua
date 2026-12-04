@@ -365,3 +365,36 @@ describe("Tensor clone (== assign, stays in the graph)", function()
     assert(a:to{}:stop_gradient() == false, "no-op to() keeps it too")
   end)
 end)
+
+-- 2026-12-05: x.T -- reversed-dimension transpose (framework.py:2589; 1-D
+-- returns itself), served as a Tensor ATTRIBUTE, not a method.
+describe("Tensor.T (reversed dims)", function()
+  it("transposes shape and values", function()
+    local a = paddle.to_tensor{ { 1.5, 2.5, 3.5 }, { 4.5, 5.5, 6.5 } }
+    local at = a.T
+    assert(at:shape()[1] == 3 and at:shape()[2] == 2,
+      "shape reversed: " .. tostring(at))
+    assert(at:item(1) == 1.5 and at:item(2) == 4.5 and at:item(4) == 5.5,
+      "values transposed")
+  end)
+
+  it("3-D reverses all dims", function()
+    local a = paddle.to_tensor{ { { 1.0, 2.0 } }, { { 3.0, 4.0 } } } -- {2,1,2}
+    local at = a.T
+    assert(at:shape()[1] == 2 and at:shape()[2] == 1 and at:shape()[3] == 2,
+      "3-D dims reversed: " .. tostring(at))
+  end)
+
+  it("1-D returns itself", function()
+    local a = paddle.to_tensor{ 1.0, 2.0, 3.0 }
+    assert(a.T == a, "1-D T returns the same tensor")
+  end)
+
+  it("double transpose recovers the original values", function()
+    local a = paddle.to_tensor{ { 1.0, 2.0 }, { 3.0, 4.0 } }
+    local at = a.T.T
+    assert(at:shape()[1] == 2 and at:shape()[2] == 2, "back to {2,2}")
+    assert(at:item(1) == 1.0 and at:item(2) == 2.0 and at:item(3) == 3.0
+      and at:item(4) == 4.0, "values back in original order")
+  end)
+end)

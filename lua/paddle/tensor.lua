@@ -245,6 +245,26 @@ function ATTRS.place(t)
   return device_mod.from_kind(kind, idx)
 end
 
+-- x.T -- the dimensions reversed (Python Tensor.T, framework.py:2589: a
+-- 1-D tensor returns itself, otherwise transpose with perm n-1..0). The
+-- eager Tensor property is served by the transpose op (gen_ops_t.cc:151).
+--
+-- DELIBERATE DEVIATION: the transpose op returns a NON-CONTIGUOUS VIEW
+-- (x.T shares storage in Python), but pd_tensor_to_host_buffer (capi/
+-- tensor.cc:364) copies src.data() linearly and ignores strides, so our
+-- item()/__tostring would print the UNPERMUTED buffer for a view. Until
+-- that C bug is fixed (needs a C-side change), T materializes the view
+-- through assign (:clone()), which copies strided data correctly. Values
+-- are identical to Python's x.T; only the aliasing differs, and no other
+-- tensor surface here exposes views.
+function ATTRS.T(t)
+  local n = c_method("ndim")(t)
+  if n <= 1 then return t end
+  local perm = {}
+  for i = 1, n do perm[i] = n - i end
+  return paddle_core.pd_op_transpose(t, perm):clone()
+end
+
 -- ---------------------------------------------------------------------
 -- scalar decode (__tostring / item printing)
 -- little-endian host layout, phi stores raw host bytes (float16.h:1107

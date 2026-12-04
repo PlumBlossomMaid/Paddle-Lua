@@ -248,6 +248,24 @@
 | 排查中暴露的**真问题**(已修/已记) | ①`Cifar10: dataset` 的 degraded 分支按 "raw bytes" 写、实际拿到嵌套 table,把"insight 未加载"误报成 `rows 3 != labels 10000` —— **已修**:data 非 string 时明确报"需要 Insight7 且其 DLL 依赖在 PATH"(lua/paddle/vision/datasets/cifar10.lua);②Insight7 侧(`_find_and_load_backends` 依赖 PATH 定位后端依赖)属跨仓健壮性,只记不擅自改;③**自身纪律**:环境敏感命令一律写 .bat 或 `cmd /v:on` + `!VAR!` 延迟展开,永远不要 `set X=..&& set PATH=%X%;..` 内联 |
 | 关前会诊 | 2026-11-28 下午 1 小时:归档/pickle/insight 三链路逐层排除;位置相关(16:42 原路径成功 vs 16:53 拷贝失败)最后被反例推翻——**内联跑原路径同样失败**,唯一变量是启动方式(bat vs 内联) |
 
+### Q-30 · `pd_tensor_to_host_buffer` 忽略 strides——非连续视图的 item()/print 静默错值
+
+| | |
+|---|---|
+| 现象 | `pd_tensor_to_host_buffer`(`csrc/capi/tensor.cc:364`)按 `numel*sizeof` 线性 memcpy `src.data()`,不问 strides。**任何非连续(non-contiguous)张量的 `item(i)` 与 `__tostring` 都会静默打出未置换的原始内存**。2026-12-05 做 `x.T` 时实测暴露:`pd_op_transpose` 返回 strided 视图(`is_contiguous()==false`),`print` 出 reshape 而非转置(Python 对拍:transpose([1,0]) 应为 `{{1.5,4.5},{2.5,5.5},{3.5,6.5}}`,我们打出 `{{1.5,2.5},{3.5,4.5},{5.5,6.5}}`);列切片 `a["1:2, 2:3"]` 也是非连续视图 |
+| 已排查 | ① 数据本身是对的(strides 正确),错在读取层——`assign`(clone)能正确物化(`at:clone()` 打印正确且 contig=true),`cast` 同;② Python 侧对拍确认语义;③ sol 层(gen_ops_t.cc lambda)与 C ABI 参数类型匹配(int vector 无 int64 错读) |
+| 修法(待授权) | C 侧:`!src.is_contiguous()` 时走 `src.copy_to(phi::CPUPlace(), true)` 物化后再 memcpy(与非 CPU 分支同款模式,~3 行);需重编 paddle_core。**改 C 侧需用户拍板**(本轮仅授权 clone) |
+| 过渡方案(已落) | `x.T` 在 Lua 层 transpose 后 `:clone()` 物化(值与 Python 全等,仅 aliasing 有差——我们没有 view 语义面,偏差已写进 tensor.lua 注释);其余直读非连续视图的口子(用户直接调 `pd_op_transpose` 等)仍会错值 |
+
+### Q-31 · GPU 版 CUDA 全量 busted 同进程退出崩(批 15 后出现)
+
+| | |
+|---|---|
+| 现象 | `busted64_cuda.bat` 全量(两 spec 同进程)4 连崩 0xC0000005、零输出;单跑 `cuda_spec`(5/5)与 `custom_gpu_spec`(1/1)各自全绿。批 15(同日早些)全量绿过两次 |
+| 已排查 | A/B:临时回退到裸表 shape() 版全量同崩同签名 ⇒ **与 Size/argrule 化改动无关**;缓冲输出随崩丢失,是否全过不可见 |
+| 裁定 | 用户 2026-12-04:「环境问题先放着」。待安静机复跑确认;若复现,再按 Q-25 收尾竞态族深挖(两 spec 各自末尾已带 settle) |
+
+
 ## 2. 已关闭
 
 | # | 问题 | 结论 | 关闭时间 |
