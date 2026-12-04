@@ -354,4 +354,14 @@ describe("Tensor clone (== assign, stays in the graph)", function()
     assert(not ok2 and tostring(e2):find("bad argument #1 'x'", 1, true),
       "paddle.clone(5): " .. tostring(e2))
   end)
+
+  it("to() propagates stop_gradient across the cast/move", function()
+    local a = paddle.full{ { 2, 2 }, 3.0 }
+    a:set_stop_gradient(false)
+    local c = a:to{ dtype = "float64" }          -- cast path
+    assert(c:dtype() ~= a:dtype(), "dtype changed")
+    assert(c:stop_gradient() == false,
+      "cast keeps stop_gradient=false (tensor_patch_methods.py:738)")
+    assert(a:to{}:stop_gradient() == false, "no-op to() keeps it too")
+  end)
 end)

@@ -178,6 +178,10 @@ METHODS.to = rule {
       cur = copy_to_op(cur, device_mod._to_core_place(want_dev), blocking)
     end
   end
+  -- Python propagates stop_gradient explicitly across the cast/move
+  -- (tensor_patch_methods.py:738: new_t.stop_gradient = t.stop_gradient);
+  -- a copy_to output would otherwise not necessarily carry it.
+  cur:set_stop_gradient(t:stop_gradient())
   -- copy=True asks for a fresh tensor even when dtype/place already match
   -- (Python to()'s copy_tensor path returns a deepcopy,
   -- tensor_patch_methods.py:739). t:clone() == assign, same as Python.
