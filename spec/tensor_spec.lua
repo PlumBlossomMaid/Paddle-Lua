@@ -398,3 +398,32 @@ describe("Tensor.T (reversed dims)", function()
       and at:item(4) == 4.0, "values back in original order")
   end)
 end)
+
+-- Q-30 regression anchors: strided views carry the right data (strides are
+-- correct); only the read layer (to_host_buffer) is stride-blind. These
+-- assert the CORRECT values through clone (which materializes strides), so
+-- they hold today AND after the Q-30 C fix removes the materialization.
+describe("strided views carry correct data (Q-30 anchors)", function()
+  local a = paddle.to_tensor{ { 1.0, 2.0, 3.0 }, { 4.0, 5.0, 6.0 } }
+
+  it("reverse-row slice holds the reversed rows", function()
+    local r = a["::-1"]:clone()          -- clone materializes the strides
+    assert(r:shape()[1] == 2 and r:shape()[2] == 3, "shape kept")
+    assert(r:item(1) == 4.0 and r:item(2) == 5.0 and r:item(3) == 6.0,
+      "row 0 is the source row 1")
+    assert(r:item(4) == 1.0 and r:item(6) == 3.0,
+      "row 1 is the source row 0 (not OOB zeros)")
+  end)
+
+  it("column slice holds the picked column", function()
+    local s = a[{ "1:2, 2:3" }]:clone()
+    assert(s:shape()[1] == 1 and s:shape()[2] == 1, "shape {1,1}")
+    assert(s:item(1) == 2.0, "element at row 0, col 1")
+  end)
+
+  it("reverse-column slice holds reversed columns", function()
+    local s = a[{ "1:2, ::-1" }]:clone()
+    assert(s:item(1) == 3.0 and s:item(2) == 2.0 and s:item(3) == 1.0,
+      "reversed columns: " .. tostring(s))
+  end)
+end)
