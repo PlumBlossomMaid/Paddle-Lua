@@ -236,6 +236,8 @@ G3  ✅ 已通过(2026-10-31)  M2 验收:CIFAR + 吞吐 3×(P12 acc > 0.78 判�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-05 | **Q-30 回归锚（提交 `7518f85`）**——反向行切片 / 列切片 / 反向列切片三例用 `:clone()` 物化断言**正确值**（反向行 `{{4,5,6},{1,2,3}}`、`"1:2, 2:3"`→{1,1}/2.0、`"1:2, ::-1"`→{3,2,1}）。锚点在 Q-30 修前后都成立（修前靠 clone 物化、修后直通视图），把 stride 语义钉死。**查过：docs/examples/spec 里无 `::-1` 旧用例，没有在教错值**（波及面限于用户自己写反向切片时）。全量 **41 文件/281 it 全绿**（55.0s）；lint 绿。**Q-30 C 修复仍待拍板** |
+
 | 2026-12-05 | **`x.T` 属性落地（提交 `1dec9c2`）+ 发现底层 Q-30**。Python `Tensor.T`（`framework.py:2589`：1-D 返自身，其余 perm 反转）→ Lua 侧为 **ATTRS 属性**（`x.T`，非方法），底层 `pd_op_transpose`（已绑）。**★ 过程中实测暴露既有 C 缺陷（Q-30）**：transpose 返回**非连续视图**，而 `pd_tensor_to_host_buffer`（`capi/tensor.cc:364`）线性 memcpy `src.data()` **忽略 strides**——非连续张量的 `item()`/`__tostring` 静默错值（`print(x.T)` 打出 reshape；列切片同样是视图）。**对拍 Python 确认语义**、`assign`/`cast` 能正确物化。**过渡**：`x.T` 转置后 `:clone()` 物化（值与 Python 全等，aliasing 有差——repo 无 view 面，注释已写）；**Q-30 的 C 修复（~3 行、需重编 paddle_core）待拍板**。**验收**：tensor_spec +4 it（27/27：2-D/3-D/1-D/双转置）；全量 **41 文件/278 it 全绿**（52.2s）；站点重生成 203 页/55130 链绿；lint 绿；CJK 0。**Q-31** 同步记账 CUDA 全量崩（用户裁定环境问题先放着） |
 
 | 2026-12-05 | **③ 补遗：`to()` 传播 stop_gradient（提交 `cb8baca`）**。Python `to()` 在 cast/device-move 后显式 `new_t.stop_gradient = t.stop_gradient`（`tensor_patch_methods.py:738`），我们的 `to` 漏了这步——搬到别处的张量带的是算子顺手留下的标志而非源的张量。修后 cast 路径与 no-op `to{}` 都保留源标志。**验收**：tensor_spec +1 it（23/23）；全量 **41 文件/274 it 全绿**（55.2s）；lint 绿。clone 批（`b79e9b5`/`1f48b1b`）之后 loop 首个自主增量 |
