@@ -290,13 +290,15 @@ print(x)
 -- Tensor(shape={2, 3}, dtype=float32, place=Place(cpu), stop_gradient=True,
 --        {{1., 1., 1.},
 --         {1., 1., 1.}})
-</code></pre><h2 id="完整契约面随阶段落地">完整契约面(随阶段落地)</h2><p><code>to{place/dtype}</code> / <code>clone</code> ✅ / <code>detach</code> / <code>to_insight</code> / <code>clear_grad</code> /
-<code>register_hook</code> / <code>name</code> / <code>T</code> 等在契约文档
+</code></pre><h2 id="完整契约面随阶段落地">完整契约面(随阶段落地)</h2><p><code>to{place/dtype}</code> ✅ / <code>clone</code> ✅ / <code>T</code> ✅ / <code>detach</code> / <code>to_insight</code> /
+<code>clear_grad</code> / <code>register_hook</code> / <code>name</code> 等在契约文档
 <code>docs/migration/plan/api/tensor.md</code> 中定义,随 P5+/P9 阶段落地;
 算子方法(<code>x:abs()</code> / <code>x:sum()</code> 等)由生成器批量挂载。
 <code>x:clone()</code> 是留在计算图里的深拷贝(等价 <code>assign</code>,梯度可回传一阶)——
 Python 侧同一个 <code>assign_ad_func</code>(<code>eager_method.cc:917</code>);顶层
-<code>paddle.clone(x)</code> 亦可用。</p><div class="pager"><a href="../api/serialization.html">← paddle.save / paddle.load</a><a href="../api/top/abs.html">→ paddle.abs</a></div>
+<code>paddle.clone(x)</code> 亦可用。<code>x.T</code> 返回维度反转的转置(1-D 返回自身;
+Python 同语义)——<strong>实现上经过物化</strong>,因底层 to_host_buffer 忽略 strides
+(open-questions Q-30);值与 Python 全等。</p><div class="pager"><a href="../api/serialization.html">← paddle.save / paddle.load</a><a href="../api/top/abs.html">→ paddle.abs</a></div>
 </main>
 <aside class="toc"><div class="toc-title">本页目录</div>
 <a href="#核心方法已落地">核心方法(已落地)</a>
