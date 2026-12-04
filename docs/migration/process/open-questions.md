@@ -252,10 +252,11 @@
 
 | | |
 |---|---|
-| 现象 | `pd_tensor_to_host_buffer`(`csrc/capi/tensor.cc:364`)按 `numel*sizeof` 线性 memcpy `src.data()`,不问 strides。**任何非连续(non-contiguous)张量的 `item(i)` 与 `__tostring` 都会静默打出未置换的原始内存**。2026-12-05 做 `x.T` 时实测暴露:`pd_op_transpose` 返回 strided 视图(`is_contiguous()==false`),`print` 出 reshape 而非转置(Python 对拍:transpose([1,0]) 应为 `{{1.5,4.5},{2.5,5.5},{3.5,6.5}}`,我们打出 `{{1.5,2.5},{3.5,4.5},{5.5,6.5}}`);列切片 `a["1:2, 2:3"]` 也是非连续视图 |
+| 现象 | `pd_tensor_to_host_buffer`(`csrc/capi/tensor.cc:364`)按 `numel*sizeof` 线性 memcpy `src.data()`,不问 strides。**任何非连续(non-contiguous)张量的 `item(i)` 与 `__tostring` 都会静默打出错值**。2026-12-05 做 `x.T` 时实测暴露:`pd_op_transpose` 返回 strided 视图(`is_contiguous()==false`),`print` 出 reshape 而非转置(Python 对拍:transpose([1,0]) 应为 `{{1.5,4.5},{2.5,5.5},{3.5,6.5}}`,我们打出 `{{1.5,2.5},{3.5,4.5},{5.5,6.5}}`) |
+| **波及面(2026-12-05 探针实测)** | ✗ `x.T`/transpose、✗ **列切片 `a["1:2, 2:3"]`**、✗ **反向切片 `a["::-1"]`(打出 `{{4,5,6},{0,0,0}}`——反向视图的 data() 指向末行,正向读 numel 个元素**越过缓冲**读到 0;clone 后正确值 `{{4,5,6},{1,2,3}}`)、✗ `a["1:2, ::-1"]`(打出 `{{3,4,5}}`,正确 `{{3,2,1}}`);✓ 行切片 `a[1]`、✓ concat/stack/reshape/gather(均连续)。**反向切片是 D14 文档化的字符串索引面 ⇒ 已发布功能在 print/item 上静默给错值,不是新功能的边角** |
 | 已排查 | ① 数据本身是对的(strides 正确),错在读取层——`assign`(clone)能正确物化(`at:clone()` 打印正确且 contig=true),`cast` 同;② Python 侧对拍确认语义;③ sol 层(gen_ops_t.cc lambda)与 C ABI 参数类型匹配(int vector 无 int64 错读) |
-| 修法(待授权) | C 侧:`!src.is_contiguous()` 时走 `src.copy_to(phi::CPUPlace(), true)` 物化后再 memcpy(与非 CPU 分支同款模式,~3 行);需重编 paddle_core。**改 C 侧需用户拍板**(本轮仅授权 clone) |
-| 过渡方案(已落) | `x.T` 在 Lua 层 transpose 后 `:clone()` 物化(值与 Python 全等,仅 aliasing 有差——我们没有 view 语义面,偏差已写进 tensor.lua 注释);其余直读非连续视图的口子(用户直接调 `pd_op_transpose` 等)仍会错值 |
+| 修法(待授权) | C 侧:`!src.is_contiguous()` 时走 `src.copy_to(phi::CPUPlace(), true)` 物化后再 memcpy(与非 CPU 分支同款模式,~3 行);需重编 paddle_core。**改 C 侧需用户拍板**(clone 授权不覆盖此项)。修后 `x.T` 可回退为不物化的直通视图 |
+| 过渡方案(已落) | `x.T` 在 Lua 层 transpose 后 `:clone()` 物化(值与 Python 全等,仅 aliasing 有差——我们没有 view 语义面,偏差已写进 tensor.lua 注释);**其余口子(用户直接用 `a["::-1"]` / 列切片 / pd_op_transpose)仍会错值**——这是要修 C 的核心理由 |
 
 ### Q-31 · GPU 版 CUDA 全量 busted 同进程退出崩(批 15 后出现)
 
