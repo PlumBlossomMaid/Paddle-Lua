@@ -258,7 +258,7 @@ end
 local Maxout = act_layer("Maxout", {
   { name = "groups", type = argrule.number, doc = "channel groups" },
   { name = "axis", type = argrule.number, opt = true, default = 2,
-    doc = "channel axis, 1-based; Python default 1 (activation.py:1753)" },
+    doc = "channel axis, 1-based (default 1)" },
 }, function(self, x)
   return functional.maxout(x, self.groups, self.axis)
 end)

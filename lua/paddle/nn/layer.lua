@@ -539,7 +539,7 @@ end)
 Layer.set_state_dict = rule {
   { name = "layer", type = Layer, doc = "the layer itself" },
   { name = "dict", type = argrule.table,
-    doc = "a state_dict() (or Python .pdparams) mapping" },
+    doc = "a state_dict() mapping (or a .pdparams file)" },
 }(function(self, d)
   local stack = { { "", self } }
   local nset = 0

@@ -130,7 +130,7 @@ METHODS.to = rule {
   { name = "device", opt = true,
     type = argrule.Union { argrule.string, device_mod.is_place, is_tensor },
     doc = "device string / Place / dtype string / another tensor "
-       .. "(overloaded, like Python to())" },
+       .. "(overloaded)" },
   { name = "dtype", opt = true,
     type = argrule.Union { argrule.string, BoolLike },
     doc = "dtype string after a device target, else blocking" },
@@ -430,6 +430,22 @@ local function spec_to_strided(spec, shape)
     if parsed == nil then
       -- whole-dim (":") is skipped entirely (upstream continue)
     else
+      if parsed.bare then
+        -- a bare integer is an ELEMENT index (upstream basic indexing):
+        -- out of range must ERROR like the reference does -- a clamped
+        -- strided_slice would silently yield an empty tensor (measured:
+        -- "2,44" on a 2x3 returned {1, 0}). slice_spec already rewrote a
+        -- positive 1-based number to 0-based; negatives stay as written.
+        local n = parsed.start
+        local s0 = n
+        if s0 < 0 then s0 = s0 + dim end
+        if s0 < 0 or s0 >= dim then
+          local shown = n >= 0 and (n + 1) or n   -- display 1-based (C4)
+          error(("paddle: index %d out of range for axis %d (size %d)")
+            :format(shown, d, dim), 2)
+        end
+        parsed.start, parsed.stop = s0, s0 + 1
+      end
       -- skip whole-dim slices (start==0 && end==dim && step==1)
       if not (parsed.start == 0 and parsed.stop == dim and parsed.step == 1) then
         axes[#axes + 1] = d - 1
@@ -469,7 +485,7 @@ local function index_number(t, n)
   end
   if n == 0 then
     error("paddle.Tensor: indices are 1-based, there is no element 0 "
-      .. "(the first is x[1]; Python's x[0] is x[1] here)", 2)
+      .. "(the first is x[1])", 2)
   end
   local shape = shape_of(t)
   if #shape == 0 then
@@ -481,7 +497,7 @@ local function index_number(t, n)
   if start > 0 then start = start - 1 end           -- 1-based -> 0-based
   if start < 0 then start = start + dim0 end        -- negative from the end
   if start < 0 or start >= dim0 then
-    error(("paddle: index %d out of range for axis 0 (size %d)"):format(
+    error(("paddle: index %d out of range for axis 1 (size %d)"):format(
       i, dim0))
   end
   return paddle_core.pd_op_slice(t, {0}, {start}, {start + 1}, {1}, {0})

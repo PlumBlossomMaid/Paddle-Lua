@@ -87,7 +87,7 @@ function M.new(...)
   end
   if n > 1 then
     error("paddle.Size takes ONE list of ints, e.g. paddle.Size{2, 3} "
-      .. "(Python Size(__list) has no multi-argument form)", 2)
+      .. "(there is no multi-argument form)", 2)
   end
   local v = select(1, ...)
   if type(v) ~= "table" then

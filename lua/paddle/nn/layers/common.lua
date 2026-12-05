@@ -36,7 +36,7 @@ Flatten._name = "Flatten"
 Flatten._init = rule {
   { name = "self", type = Layer },
   { name = "start_axis", type = argrule.number, opt = true, default = 2,
-    doc = "first dim to flatten, 1-based (C4; default 2 ≡ Python 1)" },
+    doc = "first dim to flatten, 1-based (default 2)" },
   { name = "stop_axis", type = argrule.number, opt = true, default = -1,
     doc = "last dim to flatten, 1-based (C4; default -1 = last)" },
 }(function(self, start_axis, stop_axis)

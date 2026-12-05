@@ -70,7 +70,7 @@ end)
 M.leaky_relu = rule {
   { name = "x", type = Tensor, doc = "input tensor" },
   { name = "negative_slope", type = argrule.number, opt = true, default = 0.01,
-    doc = "slope for x < 0 (Python default 0.01, activation.py:475)" },
+    doc = "slope for x < 0 (default 0.01)" },
   { name = "inplace", type = argrule.boolean, opt = true, default = false,
     doc = "in-place variant (generator M2)" },
 }(function(x, negative_slope, inplace)
@@ -301,7 +301,7 @@ end)
 M.softshrink = rule {
   { name = "x", type = Tensor, doc = "input tensor" },
   { name = "threshold", type = argrule.number, opt = true, default = 0.5,
-    doc = "shrink threshold, Python default 0.5 (activation.py:1399)" },
+    doc = "shrink threshold (default 0.5)" },
 }(function(x, threshold)
   return paddle_core.pd_op_softshrink(x, threshold)  -- ops_gen.h:462
 end)
@@ -310,7 +310,7 @@ end)
 M.hardshrink = rule {
   { name = "x", type = Tensor, doc = "input tensor" },
   { name = "threshold", type = argrule.number, opt = true, default = 0.5,
-    doc = "shrink threshold, Python default 0.5 (activation.py:306)" },
+    doc = "shrink threshold (default 0.5)" },
 }(function(x, threshold)
   return paddle_core.pd_op_hardshrink(x, threshold)  -- gen_ops_h.cc:17
 end)
@@ -322,7 +322,7 @@ M.maxout = rule {
   { name = "x", type = Tensor, doc = "input 4-D tensor [N,C,H,W]" },
   { name = "groups", type = argrule.number, doc = "channel groups (required)" },
   { name = "axis", type = argrule.number, opt = true, default = 2,
-    doc = "channel axis, 1-based; Python default 1 (activation.py:905)" },
+    doc = "channel axis, 1-based (default 2)" },
 }(function(x, groups, axis)
   -- axis is index semantics: must go through the output for 1-based->0-based (maxout only
   -- accepts 1/-1/3, measured: calling pd_op directly with 2 errors at unary.cc:2825)

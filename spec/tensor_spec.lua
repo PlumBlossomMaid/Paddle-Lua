@@ -71,8 +71,34 @@ describe("paddle.Tensor lua face", function()
       and up3:shape()[2] == 3, "x[\":3, :\"] clamps to all rows")
   end)
 
-  it("indexes by a mixed spec table (max-freedom rule)", function()
-    -- a table containing a STRING element concatenates spec pieces: numbers
+  it("out-of-range element indices error with 1-based axis and index",
+    function()
+    -- Reference: all out-of-range integer indices raise (no empty tensor),
+    -- and the numbers a user sees are 1-based (C4). Verified against the
+    -- reference implementation: both the first and a later axis raise.
+    local ok1, e1 = pcall(function() return x[3] end)   -- x is 2x3
+    assert(not ok1 and tostring(e1):find("index 3 out of range for axis 1",
+      1, true), "x[3]: " .. tostring(e1))
+    local ok2, e2 = pcall(function() return x["2,44"] end)
+    assert(not ok2 and tostring(e2):find("index 44 out of range for axis 2",
+      1, true), "x['2,44']: " .. tostring(e2))
+    local ok3, e3 = pcall(function() return x["444,44"] end)
+    assert(not ok3 and tostring(e3):find("index 444 out of range for axis 1",
+      1, true), "x['444,44']: " .. tostring(e3))
+    local ok4, e4 = pcall(function() return x["1,-4"] end)
+    assert(not ok4 and tostring(e4):find("index -4 out of range for axis 2",
+      1, true), "x['1,-4']: " .. tostring(e4))
+    -- a slice is lenient (out-of-range clamps to empty, like the reference)
+    local s = x["2,44:45"]
+    assert(#s:shape() == 2 and s:shape()[1] == 1 and s:shape()[2] == 0,
+      "out-of-range slice clamps to empty")
+     -- negative bare index in a string spec resolves from the end
+    local last = x["2,-1"]
+    assert(last:shape()[1] == 1 and last:item(1) == 2.0,
+      "x['2,-1'] last column of row 2")
+  end)
+
+  it("indexes by a mixed spec table (max-freedom rule)", function()    -- a table containing a STRING element concatenates spec pieces: numbers
     -- become literal text, strings pass verbatim, joined by ",".
     local mixed1 = x[{1, "1:3"}]
     local str1 = x["1,1:3"]
