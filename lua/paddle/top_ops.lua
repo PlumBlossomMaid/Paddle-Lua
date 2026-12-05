@@ -513,6 +513,23 @@ M.subtract = rule {
   return gen("subtract")(x, scaled)
 end)
 
+-- matmul{x, y, transpose_x, transpose_y} -- paddle.matmul IS _C_ops.matmul
+-- in this tree (tensor/linalg.py:34 imports it straight from _C_ops; the
+-- signature is _paddle_docs.py:1097-1102). The generated wrapper already
+-- does the transpose flags; this layer adds the argrule contract (Tensor
+-- checks + unknown-key rejection + usage) the dispatch-only output lacks.
+-- `name` is dropped (D35: no static-graph name in the eager surface).
+M.matmul = rule {
+  { name = "x", type = Tensor, doc = "first tensor (>= 1-D)" },
+  { name = "y", type = Tensor, doc = "second tensor (>= 1-D)" },
+  { name = "transpose_x", type = argrule.boolean, opt = true, default = false,
+    doc = "transpose the last two dims of x (default false)" },
+  { name = "transpose_y", type = argrule.boolean, opt = true, default = false,
+    doc = "transpose the last two dims of y (default false)" },
+}(function(x, y, transpose_x, transpose_y)
+  return gen("matmul")(x, y, transpose_x, transpose_y)
+end)
+
 -- ---------------------------------------------------------------------
 -- more (4.4 metrics second batch): index/sort top.md sec.2.4 -- argmax / argsort /
 -- topk. the 1-based axis is converted by the output; the +/-1 semantics of the returned index tensor live in the C ABI layer

@@ -62,6 +62,7 @@
 | `paddle.add{x, y, alpha}` | 直接绑定 | `alpha` 缩放 y(`math.py:802`) |
 | `paddle.subtract{x, y, alpha}` | 直接绑定 | 同上(`math.py:988`) |
 | `paddle.multiply{x, y}` / `maximum{x, y}` / `minimum{x, y}` | 直接绑定 | 纯 re-export(`math.py:90-92`) |
+| `paddle.matmul{x, y, transpose_x, transpose_y}` | 直接绑定 | 顶层 = `_C_ops.matmul` 直通(`tensor/linalg.py:34`;签名 `_paddle_docs.py:1097-1102`);`name` 不移植(D35) |
 | `paddle.divide{x, y}` / `floor_divide{x, y}` / `remainder{x, y}` | 直接绑定 | LEGACY 桶(`math.py:1093/1118/1305`) |
 | `paddle.pow{x, y}` | 直接绑定 + Lua 适配 | 标量→`_C_ops.pow`、Tensor→`_C_ops.elementwise_pow`(`math.py:601-603`) |
 | `paddle.exp` / `log` / `log2` / `log10` / `sqrt` / `square` / `abs` | 直接绑定 | 纯 re-export(`math.py:27`) |

@@ -29,6 +29,7 @@
 | [paddle.mean](mean.html) | `mean( x, axis, keepdim )` |
 | [paddle.add](add.html) | `add( x, y, alpha )` |
 | [paddle.subtract](subtract.html) | `subtract( x, y, alpha )` |
+| [paddle.matmul](matmul.html) | `matmul( x, y, transpose_x, transpose_y )` |
 | [paddle.argmax](argmax.html) | `argmax( x, axis, keepdims, flatten, dtype )` |
 | [paddle.argsort](argsort.html) | `argsort( x, axis, descending, stable )` |
 | [paddle.topk](topk.html) | `topk( x, k, axis, largest, sorted )` |

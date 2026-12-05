@@ -8,7 +8,7 @@
 
 | 参数 | 类型 | 必填 | 默认 | 说明 |
 |---|---|---|---|---|
-| `start_axis` | `number` |  | `2` | first dim to flatten, 1-based (C4; default 2 ≡ Python 1) |
+| `start_axis` | `number` |  | `2` | first dim to flatten, 1-based (default 2) |
 | `stop_axis` | `number` |  | `-1` | last dim to flatten, 1-based (C4; default -1 = last) |
 
 ## 代码示例

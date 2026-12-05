@@ -155,6 +155,15 @@ GPU 张量直接读指针是错的。
 **先清空静态注册表**(state 还活着,unref 安全)。任何"静态容器装 sol 对象"
 的设计都要走这条路。
 
+**⑥ host 缓冲永远先进 CPU 张量再 `copy_to` 目标设备(2026-12-05 GPU 实测崩)。**
+`pd_tensor_from_host_buffer`(MNIST 管线 / `paddle.to_tensor` 的底座)原先
+在**目标 place** 上 `empty()` 然后 `memcpy` 进 `data<T>()` —— place 是 CUDA 时
+那是**设备指针**,host 侧 `memcpy` 直接 0xC0000005(sm_61 上默认设备创建后的
+第一个 `to_tensor` 就崩)。这是 Q-30(to_host 方向)的镜像:读方向修过
+(copy_to CPU / assign 物化),写方向漏了。修法 = 常驻先填 CPU 张量,
+非 CPU 目标再 `Tensor::copy_to(target, blocking=true)`(tensor.h:501)。
+**判据:任何拿到裸指针直接 memcpy 的路径,都要先问这个指针在哪个设备上。**
+
 ---
 
 ## 5. 验收

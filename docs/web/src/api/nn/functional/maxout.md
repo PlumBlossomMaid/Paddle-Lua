@@ -10,7 +10,7 @@
 |---|---|---|---|---|
 | `x` | `Tensor` | ✓ | `` | input 4-D tensor [N,C,H,W] |
 | `groups` | `number` | ✓ | `` | channel groups (required) |
-| `axis` | `number` |  | `2` | channel axis, 1-based; Python default 1 (activation.py:905) |
+| `axis` | `number` |  | `2` | channel axis, 1-based (default 2) |
 
 ## 代码示例
 

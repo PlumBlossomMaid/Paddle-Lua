@@ -118,7 +118,7 @@
 | 参数 | 类型 | 必填 | 默认 | 说明 |
 |---|---|---|---|---|
 | `layer` | `Layer` | ✓ | `` | the layer itself |
-| `dict` | `table` | ✓ | `` | a state_dict() (or Python .pdparams) mapping |
+| `dict` | `table` | ✓ | `` | a state_dict() mapping (or a .pdparams file) |
 
 ## to
 

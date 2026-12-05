@@ -9,7 +9,7 @@
 | 参数 | 类型 | 必填 | 默认 | 说明 |
 |---|---|---|---|---|
 | `x` | `Tensor` | ✓ | `` | input tensor |
-| `threshold` | `number` |  | `0.5` | shrink threshold, Python default 0.5 (activation.py:1399) |
+| `threshold` | `number` |  | `0.5` | shrink threshold (default 0.5) |
 
 ## 代码示例
 

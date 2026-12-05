@@ -227,6 +227,23 @@ describe("paddle top-level operators", function()
            "subtract alpha=2 -> 2 - 2*1 == 0")
   end)
 
+  it("matmul multiplies, transpose flags honored (linalg.py:34)", function()
+    local a = paddle.to_tensor{ { 1.0, 2.0 }, { 3.0, 4.0 } }
+    local b = paddle.to_tensor{ { 5.0, 6.0 }, { 7.0, 8.0 } }
+    local c = paddle.matmul(a, b)
+    local l = c:tolist()
+    assert(l[1][1] == 19 and l[1][2] == 22 and l[2][1] == 43
+           and l[2][2] == 50, "matmul [[1,2],[3,4]]x[[5,6],[7,8]]")
+    local ct = paddle.matmul{ a, b, transpose_y = true }
+    local lt = ct:tolist()
+    assert(lt[1][1] == 17 and lt[1][2] == 23 and lt[2][1] == 39
+           and lt[2][2] == 53, "matmul transpose_y=b^T")
+    assert(paddle.matmul{ a, b }:shape()[1] == 2, "matmul table form shape")
+    assert(not pcall(paddle.matmul, a), "matmul without y errors")
+    assert(not pcall(paddle.matmul, { a, b, bogus = 1 }),
+           "matmul unknown key errors")
+  end)
+
   it("to_tensor: Lua table -> tensor (creation.py:1675)", function()
     -- 2-D float table f32 byte by byte; all-int -> int64; ragged raises
     local tt = paddle.to_tensor{ { 1.5, -2.0 }, { 0.25, 4.0 } }

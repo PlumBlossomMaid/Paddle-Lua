@@ -9,7 +9,7 @@
 | 参数 | 类型 | 必填 | 默认 | 说明 |
 |---|---|---|---|---|
 | `parameters` | `ParamList` | ✓ | `` | net:parameters() -- pl.List of Tensor |
-| `learning_rate` | `number` |  | `0.001` | learning rate (Python Momentum default 0.001, momentum.py:151) |
+| `learning_rate` | `number` |  | `0.001` | learning rate (default 0.001) |
 | `momentum` | `number` |  | `0.9` | momentum factor (momentum.py:152) |
 | `weight_decay` | `number` |  | `` | L2 coefficient (coupled) |
 | `use_nesterov` | `boolean` |  | `false` | nesterov momentum (momentum.py:154) |

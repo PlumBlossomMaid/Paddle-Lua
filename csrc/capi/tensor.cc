@@ -218,12 +218,22 @@ pd_tensor pd_tensor_from_host_buffer(pd_place place,
   // tensor.h:135 declares Tensor(const Place&, shape) but upstream NEVER
   // implements it (same ghost-ctor issue as tensor.h:121) -- use the
   // exported factory instead (api.h:384).
+  //
+  // A host memcpy cannot target a DEVICE buffer (data() would be a device
+  // pointer, 0xC0000005 on sm_61) -- the mirror of the to_host_buffer fix
+  // below (Q-30). Fill a CPU tensor (api.h:384 with CPUPlace), then let
+  // Paddle's own copy machinery do the H2D move (tensor.h:501
+  // copy_to(place, blocking)); the caller's bytes are host-side by contract
+  // (paddle_c.h:126 "COPYING host data").
+  const phi::Place& target = reinterpret_cast<pd_place_t*>(place)->value;
   paddle::Tensor t = paddle::experimental::empty(
-      shape, static_cast<phi::DataType>(dtype),
-      reinterpret_cast<pd_place_t*>(place)->value);
+      shape, static_cast<phi::DataType>(dtype), phi::CPUPlace());
   void* dst = copy_into_by_dtype(&t, static_cast<pd_dtype>(dtype), data);
   if (dst == nullptr) {
     return nullptr;
+  }
+  if (target.GetType() != phi::AllocationType::CPU) {  // place.h:32-43
+    t = t.copy_to(target, /*blocking=*/true);          // tensor.h:501
   }
   return reinterpret_cast<pd_tensor>(new pd_tensor_t{std::move(t)});
   PD_GUARD_END(nullptr);

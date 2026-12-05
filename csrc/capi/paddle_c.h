@@ -124,7 +124,9 @@ void       pd_place_free(pd_place p);
 pd_tensor  pd_tensor_new_empty(pd_place place);
 
 /* Create by COPYING host data (a copy, never a borrow -- sec.4: data()
- * pointers must not be held long-term). */
+ * pointers must not be held long-term). A non-CPU place stages through a
+ * CPU fill + copy_to: host bytes can never be memcpy'd straight onto a
+ * device buffer. */
 pd_tensor  pd_tensor_from_host_buffer(pd_place place,
                                       const int64_t* dims, int ndim,
                                       int dtype,

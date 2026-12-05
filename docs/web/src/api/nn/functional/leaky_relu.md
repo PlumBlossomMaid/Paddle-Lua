@@ -9,7 +9,7 @@
 | 参数 | 类型 | 必填 | 默认 | 说明 |
 |---|---|---|---|---|
 | `x` | `Tensor` | ✓ | `` | input tensor |
-| `negative_slope` | `number` |  | `0.01` | slope for x < 0 (Python default 0.01, activation.py:475) |
+| `negative_slope` | `number` |  | `0.01` | slope for x < 0 (default 0.01) |
 | `inplace` | `boolean` |  | `false` | in-place variant (generator M2) |
 
 ## 代码示例

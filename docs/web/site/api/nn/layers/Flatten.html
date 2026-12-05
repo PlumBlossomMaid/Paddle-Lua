@@ -197,6 +197,7 @@
 <a href="../../../api/top/log.html">paddle.log</a>
 <a href="../../../api/top/log10.html">paddle.log10</a>
 <a href="../../../api/top/logspace.html">paddle.logspace</a>
+<a href="../../../api/top/matmul.html">paddle.matmul</a>
 <a href="../../../api/top/maximum.html">paddle.maximum</a>
 <a href="../../../api/top/mean.html">paddle.mean</a>
 <a href="../../../api/top/minimum.html">paddle.minimum</a>
@@ -266,7 +267,7 @@
 <div class="wrap">
 <main class="content">
 <div class="crumbs"><a href="../../../api/index.html">api</a><span class="sep">/</span><a href="../../../api/nn/index.html">nn</a><span class="sep">/</span><a href="../../../api/nn/layers/index.html">layers</a><span class="sep">/</span>paddle.nn.Flatten</div>
-<h1 id="paddle.nn.flatten">paddle.nn.Flatten</h1><blockquote><p>由 <code>tools/gen/gen_api_docs.lua</code> 从 <code>lua/paddle/nn/layers/common.lua</code> 的 argrule schema 自动生成。<strong>不要手改</strong> —— 改 API 请改源码再重跑生成器。</p></blockquote><p><code>paddle.nn.Flatten{ [start_axis], [stop_axis] }</code></p><p><strong>参数</strong></p><table><thead><tr><th>参数</th><th>类型</th><th>必填</th><th>默认</th><th>说明</th></tr></thead><tbody><tr><td><code>start_axis</code></td><td><code>number</code></td><td></td><td><code>2</code></td><td>first dim to flatten, 1-based (C4; default 2 ≡ Python 1)</td></tr><tr><td><code>stop_axis</code></td><td><code>number</code></td><td></td><td><code>-1</code></td><td>last dim to flatten, 1-based (C4; default -1 = last)</td></tr></tbody></table><h2 id="代码示例">代码示例</h2><pre data-lang="lua"><code>-- Example: paddle.nn.Flatten
+<h1 id="paddle.nn.flatten">paddle.nn.Flatten</h1><blockquote><p>由 <code>tools/gen/gen_api_docs.lua</code> 从 <code>lua/paddle/nn/layers/common.lua</code> 的 argrule schema 自动生成。<strong>不要手改</strong> —— 改 API 请改源码再重跑生成器。</p></blockquote><p><code>paddle.nn.Flatten{ [start_axis], [stop_axis] }</code></p><p><strong>参数</strong></p><table><thead><tr><th>参数</th><th>类型</th><th>必填</th><th>默认</th><th>说明</th></tr></thead><tbody><tr><td><code>start_axis</code></td><td><code>number</code></td><td></td><td><code>2</code></td><td>first dim to flatten, 1-based (default 2)</td></tr><tr><td><code>stop_axis</code></td><td><code>number</code></td><td></td><td><code>-1</code></td><td>last dim to flatten, 1-based (C4; default -1 = last)</td></tr></tbody></table><h2 id="代码示例">代码示例</h2><pre data-lang="lua"><code>-- Example: paddle.nn.Flatten
 local paddle = require &quot;paddle&quot;
 local nn = paddle.nn
 

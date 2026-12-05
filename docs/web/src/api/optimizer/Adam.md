@@ -9,7 +9,7 @@
 | 参数 | 类型 | 必填 | 默认 | 说明 |
 |---|---|---|---|---|
 | `parameters` | `ParamList` | ✓ | `` | net:parameters() -- pl.List of Tensor |
-| `learning_rate` | `number` |  | `0.001` | learning rate (Python Adam default 0.001, adam.py:201) |
+| `learning_rate` | `number` |  | `0.001` | learning rate (default 0.001) |
 | `beta1` | `number` |  | `0.9` | first moment decay (adam.py:204) |
 | `beta2` | `number` |  | `0.999` | second moment decay (adam.py:205) |
 | `epsilon` | `number` |  | `1e-8` | denominator epsilon (adam.py:206) |
