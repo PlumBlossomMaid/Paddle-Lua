@@ -16,6 +16,12 @@
 | `x:place_kind_index()` | 所在设备(kind + 0-based 设备号) |
 | `x:item([i])` | 取元素为 Lua 标量;0-d 直接取,带 1-based 平铺下标 `x:item(i)` |
 | `x:to_host_bytes()` | 原始字节(Lua 字符串) |
+| `x:clone()` | 深拷贝,**留在计算图里**(等价 `assign`,梯度可回传) |
+| `x:detach()` | **共享存储**的新张量,切断计算图(新 autograd 元,`stop_gradient=true`) |
+| `x:clear_gradient([set_to_zero])` / `x:clear_grad()` | 释放累积梯度;`set_to_zero=true`(默认)就地置零,`false` 释放缓冲 |
+| `x:name()` / `x:set_name(s)` | 调试用名字(getter/setter 对) |
+| `x:element_size()` | 该 dtype 单元素字节数(float32=4,bool=1) |
+| `x:tolist()` | 嵌套 Lua 表(0-d 解包为标量;strided 视图走物化布局) |
 | `x:backward()` | 反向传播;与 `paddle.autograd.backward` 同底层,支持 `x:backward{grad_tensors=, retain_graph=}` |
 
 > 📌 `item` 在 `paddle.jit.trace` 期间会报错而不是取值——用张量值
@@ -52,6 +58,22 @@ local cols = x[{"1:2", ":"}]   -- 前两行
 local y = x * x
 local z = x + 5              -- 标量按 x 的 shape/dtype 广播
 
+-- detach:共享存储、切断计算图(梯度不回传)
+local d = x:detach()
+print(d:stop_gradient())     -- true(新 autograd 元)
+
+-- clear_gradient:就地清零累积梯度(set_to_zero=false 则释放缓冲)
+local w = paddle.ones{ 2 }
+w:set_stop_gradient(false)
+local loss = paddle.sum{ w * w }
+loss:backward()              -- w.grad 累积
+w:clear_gradient()           -- w.grad 变为 0
+w:clear_gradient{ set_to_zero = false }  -- 释放 grad 缓冲
+
+-- tolist:嵌套 Lua 表
+local a = paddle.to_tensor{ { 1.5, 2.5 }, { 3.5, 4.5 } }
+print(a:tolist()[2][1])      -- 3.5
+
 -- print 输出 Python 同款 repr([] 换成 {})
 print(x)
 -- Tensor(shape={2, 3}, dtype=float32, place=Place(cpu), stop_gradient=True,
@@ -61,11 +83,14 @@ print(x)
 
 ## 完整契约面(随阶段落地)
 
-`to{place/dtype}` ✅ / `clone` ✅ / `T` ✅ / `detach` / `to_insight` /
-`clear_grad` / `register_hook` / `name` 等在契约文档
+`to{place/dtype}` ✅ / `clone` ✅ / `T` ✅ / `detach` ✅ / `clear_grad` ✅ /
+`name` ✅ / `element_size` ✅ / `tolist` ✅ / `to_insight` /
+`register_hook`(P6 autograd 一起做)等在契约文档
 `docs/migration/plan/api/tensor.md` 中定义,随 P5+/P9 阶段落地;
 算子方法(`x:abs()` / `x:sum()` 等)由生成器批量挂载。
 `x:clone()` 是留在计算图里的深拷贝(等价 `assign`,梯度可回传一阶)——
 Python 侧同一个 `assign_ad_func`(`eager_method.cc:917`);顶层
-`paddle.clone(x)` 亦可用。`x.T` 返回维度反转的转置(1-D 返回自身;
+`paddle.clone(x)` 亦可用。`x:detach()` 走 `eager_method.cc:1441` 的语义
+(共享存储 + 新 autograd 元,不再传播梯度);`x:clear_gradient()` 走
+`eager_method.cc:1066`。`x.T` 返回维度反转的转置(1-D 返回自身;
 Python 同语义,返回 strided 视图)。

@@ -160,6 +160,14 @@ int        pd_tensor_is_contiguous(const pd_tensor t);   /* 0/1 */
 /* Unpacks place: *kind gets pd_place_kind, *index gets device id. */
 void       pd_tensor_place(const pd_tensor t, int* kind, int* index);
 
+/* Debugging name (paddle::Tensor::name / set_name, phi tensor.h:463/472).
+ * Two-phase read, same pattern as pd_tensor_shape: name==NULL or bufsz==0
+ * returns the length (excluding NUL); otherwise copies and NUL-terminates
+ * into buf (capacity bufsz >= len+1) and returns the length. <0 => error
+ * (status set). A null tensor reads as the empty name (0). */
+int        pd_tensor_name(const pd_tensor t, char* buf, int bufsz);
+pd_status  pd_tensor_set_name(pd_tensor t, const char* name);
+
 /* ------------------------------------------------------------------ */
 /* Group 3: data movement (8 fns)                                     */
 /* ------------------------------------------------------------------ */
@@ -218,6 +226,19 @@ pd_status  pd_tensor_set_stop_gradient(pd_tensor t, int stop);
 
 /* Get grad (NULL if none). Caller does NOT own it -- retain() to keep. */
 pd_tensor  pd_tensor_grad(const pd_tensor t);
+
+/* Detach: a NEW tensor sharing this storage, cut out of the autograd
+ * graph. Mirrors paddle/fluid/pybind/eager_method.cc:1441-1469
+ * tensor_method_detach: same impl, same name, fresh autograd meta that
+ * copies only Persistable (a fresh meta reports stop_gradient=true,
+ * eager/autograd_meta.h:159). Caller owns the returned handle. */
+pd_tensor  pd_tensor_detach(const pd_tensor t);
+
+/* Release the accumulated gradient (eager_method.cc:1066 tensor_clear_gradient).
+ * set_to_zero!=0 zeroes an initialized dense/selected-rows grad in place and
+ * marks the leaf's accumulation node fake-empty (accumulation_node.h:90);
+ * set_to_zero==0 releases the grad's memory holder. No grad yet => PD_OK. */
+pd_status  pd_tensor_clear_gradient(pd_tensor t, int set_to_zero);
 
 /* ------------------------------------------------------------------ */
 /* Group 5: device / stream (6 fns, 01-c-abi.md sec.3.3; impl 2.1.6)  */

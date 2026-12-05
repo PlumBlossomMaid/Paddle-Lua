@@ -197,6 +197,13 @@ void register_tensor(lua_State* L, int module_index) {
       },
       "is_contiguous",
       [](const LuaTensor& t) { return pd_tensor_is_contiguous(t.h); },
+      /* Python framework.py:2306 element_size() -> bytes per element of
+       * this tensor's dtype; the dtype->size table is pd_dtype_sizeof
+       * (paddle_c.h Group 3), no tensor round-trip needed. */
+      "element_size",
+      [](const LuaTensor& t) {
+        return static_cast<int>(pd_dtype_sizeof(pd_tensor_dtype(t.h)));
+      },
       /* Group-2 unpack: place(kind,index) -> two Lua ints (device.lua
        * reconstructs the value-semantic Place). */
       "place_kind_index",
@@ -295,11 +302,48 @@ void register_tensor(lua_State* L, int module_index) {
         }
         return sol::make_object(L, LuaTensor(g));
       },
+      /* x:detach() -- a new tensor sharing this storage, cut out of the
+       * autograd graph (eager_method.cc:1441 tensor_method_detach). The
+       * C ABI returns a NEW shell we own; Lua owns it from here. */
+      "detach",
+      [](const LuaTensor& t) {
+        pd_tensor d = pd_tensor_detach(t.h);
+        pd::check();
+        return LuaTensor(d);
+      },
+      /* x:clear_gradient(set_to_zero?) -- release the accumulated grad
+       * (eager_method.cc:1066 tensor_clear_gradient; Python's
+       * clear_gradient(set_to_zero=True) default). */
+      "clear_gradient",
+      [](const LuaTensor& t, sol::optional<bool> set_to_zero) {
+        pd_tensor_clear_gradient(t.h, set_to_zero.value_or(true) ? 1 : 0);
+        pd::check();
+        return 0;
+      },
       "stop_gradient",
       [](const LuaTensor& t) { return pd_tensor_get_stop_gradient(t.h) != 0; },
       "set_stop_gradient",
       [](const LuaTensor& t, bool v) {
         pd_status st = pd_tensor_set_stop_gradient(t.h, v ? 1 : 0);
+        pd::check();
+        return 0;
+      },
+      /* x:name() / x:set_name(s) -- debugging name (phi tensor.h:463/472;
+       * Python face framework.py:2435/2479). Two-phase read, same pattern
+       * as shape(): query the length, then fill a caller buffer. */
+      "name",
+      [](const LuaTensor& t) -> std::string {
+        int len = pd_tensor_name(t.h, nullptr, 0);  // length query
+        std::string s(len > 0 ? static_cast<size_t>(len) : 0u, '\0');
+        if (len > 0) {
+          pd_tensor_name(t.h, &s[0], len + 1);  // copies + NUL-terminates
+        }
+        pd::check();
+        return s;
+      },
+      "set_name",
+      [](const LuaTensor& t, const std::string& name) {
+        pd_tensor_set_name(t.h, name.c_str());  // tensor.h:472
         pd::check();
         return 0;
       },

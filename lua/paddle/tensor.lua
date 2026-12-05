@@ -945,10 +945,56 @@ METHODS.set_stop_gradient = rule {
   c_method("set_stop_gradient")(t, boolish(v, false))
 end)
 
+-- t:element_size() -- bytes per element of this dtype (framework.py:2306
+-- element_size). Backed by the same dtype->size table the C ABI uses.
+METHODS.element_size = rule {
+  { name = "self", type = is_tensor, doc = "the tensor" },
+}(function(t)
+  local es = c_method("element_size")(t)
+  if es == 0 then error("paddle: element_size(): dtype not decodable", 2) end
+  return es
+end)
+
+-- t:name() / t:set_name(s) -- the debugging name (framework.py:2435/2479).
+METHODS.name = rule {
+  { name = "self", type = is_tensor, doc = "the tensor" },
+}(function(t) return c_method("name")(t) end)
+
+METHODS.set_name = rule {
+  { name = "self", type = is_tensor, doc = "the tensor" },
+  { name = "value", type = argrule.string, doc = "new name" },
+}(function(t, v)
+  c_method("set_name")(t, v)
+end)
+
 -- t:grad() -- the accumulated gradient tensor, or nil before backward.
 METHODS.grad = rule {
   { name = "self", type = is_tensor, doc = "the tensor" },
 }(function(t) return c_method("grad")(t) end)
+
+-- t:detach() -- a new tensor SHARING this storage, cut out of the autograd
+-- graph (eager_method.cc:1441 tensor_method_detach: same impl, same name,
+-- fresh autograd meta). A fresh meta reports stop_gradient=true
+-- (autograd_meta.h:159 stop_gradient_{-1}), so gradients do NOT flow back
+-- through it -- and the source keeps its own grad state.
+METHODS.detach = rule {
+  { name = "self", type = is_tensor, doc = "the tensor" },
+}(function(t) return c_method("detach")(t) end)
+
+-- t:clear_gradient(set_to_zero?) / t:clear_grad() -- release the
+-- accumulated grad (eager_method.cc:1066 tensor_clear_gradient).
+-- set_to_zero=true zeroes a dense grad in place and marks the leaf's
+-- accumulation fake-empty; false releases the grad's memory holder.
+-- Python's clear_grad is the alias (tensor_patch_methods.py:838).
+METHODS.clear_gradient = rule {
+  { name = "self", type = is_tensor, doc = "the tensor" },
+  { name = "set_to_zero", type = BoolLike, opt = true, default = true,
+    doc = "zero the grad in place (false = release its memory)" },
+}(function(t, set_to_zero)
+  c_method("clear_gradient")(t, boolish(set_to_zero, true))
+end)
+
+METHODS.clear_grad = METHODS.clear_gradient
 
 -- t:copy_from(src) -- deep-copy src's data into this tensor's storage
 -- (the in-place parameter update behind the optimizer; 10-optimizer.md).
@@ -1013,6 +1059,37 @@ M.item = rule {
 end)
 
 METHODS.item = M.item
+
+-- t:tolist() -- the values as nested Lua tables (Python Tensor.tolist).
+-- Row-major walk over the host bytes; to_host_bytes materializes any
+-- non-contiguous view first (capi/tensor.cc, Q-30), so the flat layout is
+-- row-major. A 0-d tensor unwraps to a scalar, like Python.
+local function build_nested(dims, from, to, dt, esize, bytes, off)
+  -- dims[from..to] are the dims still to unwrap (row-major walk)
+  if from > to then
+    return decode_at(dt, bytes, off), off + esize
+  end
+  local out = {}
+  for i = 1, dims[from] do
+    out[i], off = build_nested(dims, from + 1, to, dt, esize, bytes, off)
+  end
+  return out, off
+end
+
+METHODS.tolist = rule {
+  { name = "self", type = is_tensor, doc = "the tensor" },
+}(function(t)
+  local dt = c_method("dtype")(t)
+  local esize = ESIZE[dt]
+  local dims = c_method("shape")(t)
+  local ndim = c_method("ndim")(t)
+  local numel = c_method("numel")(t)
+  local bytes = c_method("to_host_bytes")(t)
+  if esize == nil or (numel > 0 and decode_at(dt, bytes, 1) == nil) then
+    error("paddle: tolist(): dtype not decodable yet", 2)
+  end
+  return (build_nested(dims, 1, ndim, dt, esize, bytes, 1))
+end)
 
 -- x:backward(grad_tensors?, retain_graph?) -- ONE bottom layer with
 -- paddle.autograd.backward (api/autograd.md sec.6 ②): this wrapper

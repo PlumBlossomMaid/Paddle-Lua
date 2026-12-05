@@ -10,13 +10,32 @@
 //   paddle/fluid/eager/autograd_meta.h:71        AutogradMeta::Grad
 //   paddle/fluid/eager/autograd_meta.h:118       AutogradMeta::StopGradient
 //   paddle/fluid/eager/autograd_meta.h:122       AutogradMeta::SetStopGradient
+//   paddle/fluid/eager/utils.h:133/134           EagerUtils::grad_node / mutable_grad
+//   paddle/fluid/eager/utils.h:158/184           EagerUtils::unsafe_autograd_meta / IsLeafTensor
+//   paddle/fluid/eager/autograd_meta.h:82        AutogradMeta::MutableGrad
+//   paddle/fluid/eager/autograd_meta.h:126/128   AutogradMeta::Persistable / SetPersistable
+//   paddle/fluid/eager/autograd_meta.h:159       stop_gradient_{-1} default (reports stop)
+//   paddle/fluid/eager/accumulation/accumulation_node.h:90  GradNodeAccumulation::SetFakeEmpty
+//   paddle/phi/api/include/tensor.h:418/425      Tensor::impl() / set_impl()
+//   paddle/phi/api/include/tensor.h:463/472      Tensor::name() / set_name()
+//   paddle/phi/core/dense_tensor.inl:73          DenseTensor::MoveMemoryHolder
+//   paddle/phi/core/selected_rows.h:52/60        SelectedRows::mutable_value / mutable_rows
+//   paddle/phi/backends/context_pool.h:78/80/90  DeviceContextPool::Instance / Get
+//   paddle/phi/kernels/funcs/math_function.h:77  phi::funcs::set_constant
+//   paddle/fluid/pybind/eager_method.cc:1066      tensor_clear_gradient (reference impl)
+//   paddle/fluid/pybind/eager_method.cc:1441      tensor_method_detach (reference impl)
 // Reference usage (proven by M0 smoke, T-M0-14): tools/smoke/smoke_strided_slice.cc
 
 #include <vector>
 
+#include "paddle/fluid/eager/accumulation/accumulation_node.h"
 #include "paddle/fluid/eager/autograd_meta.h"
 #include "paddle/fluid/eager/backward.h"
 #include "paddle/fluid/eager/utils.h"
+#include "paddle/phi/backends/context_pool.h"
+#include "paddle/phi/core/dense_tensor.h"
+#include "paddle/phi/core/selected_rows.h"
+#include "paddle/phi/kernels/funcs/math_function.h"
 
 #include "capi_impl.h"
 
@@ -175,6 +194,90 @@ pd_tensor pd_tensor_grad(const pd_tensor t) {
   // New shell sharing the grad tensor's storage; caller owns & frees.
   return reinterpret_cast<pd_tensor>(new pd_tensor_t{g});
   PD_GUARD_END(nullptr);
+}
+
+pd_tensor pd_tensor_detach(const pd_tensor t) {
+  PD_GUARD_BEGIN;
+  if (t == nullptr) {
+    pd_set_error(PD_INVALID_ARG, "tensor is null");
+    return nullptr;
+  }
+  const paddle::Tensor& src = reinterpret_cast<const pd_tensor_t*>(t)->value;
+  if (!src.defined()) {
+    pd_set_error(PD_INVALID_ARG, "detach() on an uninitialized tensor");
+    return nullptr;
+  }
+  // eager_method.cc:1441-1469 -- the detached tensor shares the impl
+  // (zero-copy), keeps the name, and gets a FRESH autograd meta that only
+  // copies Persistable. A fresh meta has stop_gradient_ == -1
+  // (autograd_meta.h:159), which reports stop_gradient=true -- i.e. no
+  // gradient propagation, exactly like Python's Tensor.detach().
+  paddle::Tensor out;
+  out.set_impl(src.impl());   // tensor.h:425
+  out.set_name(src.name());   // tensor.h:472
+  egr::AutogradMeta* src_meta = egr::EagerUtils::autograd_meta(
+      const_cast<paddle::Tensor*>(&src));  // utils.h:123 (creates if absent)
+  egr::AutogradMeta* meta = egr::EagerUtils::autograd_meta(&out);
+  meta->SetPersistable(src_meta->Persistable());  // autograd_meta.h:128
+  return reinterpret_cast<pd_tensor>(new pd_tensor_t{std::move(out)});
+  PD_GUARD_END(nullptr);
+}
+
+pd_status pd_tensor_clear_gradient(pd_tensor t, int set_to_zero) {
+  PD_GUARD_BEGIN;
+  if (t == nullptr) {
+    pd_set_error(PD_INVALID_ARG, "tensor is null");
+    return PD_INVALID_ARG;
+  }
+  paddle::Tensor& target = reinterpret_cast<pd_tensor_t*>(t)->value;
+  // eager_method.cc:1066-1140 -- leaf grads live on the accumulation node
+  // (mutable_grad), non-leaf grads on the tensor's own meta.
+  bool is_leaf = egr::EagerUtils::IsLeafTensor(target);  // utils.h:184
+  paddle::Tensor* grad = nullptr;
+  if (is_leaf) {
+    grad = egr::EagerUtils::mutable_grad(target);  // utils.h:134
+    if (grad == nullptr) {
+      pd_set_error(PD_ERROR, "detected nullptr grad in autograd meta");
+      return PD_ERROR;
+    }
+  } else {
+    grad = egr::EagerUtils::unsafe_autograd_meta(target)  // utils.h:158
+               ->MutableGrad();                          // autograd_meta.h:82
+  }
+  if (!grad->impl()) return PD_OK;  // nothing accumulated yet
+  if (grad->is_selected_rows()) {   // tensor.h:262
+    auto selected_rows =
+        std::dynamic_pointer_cast<phi::SelectedRows>(grad->impl());
+    if (selected_rows->mutable_value()->IsInitialized()) {  // selected_rows.h:52
+      selected_rows->mutable_rows()->clear();               // selected_rows.h:60
+      selected_rows->mutable_value()->clear();
+    }
+  } else if (grad->is_dense_tensor()) {  // tensor.h:248
+    if (!grad->initialized()) return PD_OK;
+    auto* grad_t = static_cast<phi::DenseTensor*>(grad->impl().get());
+    if (set_to_zero != 0) {
+      // context_pool.h:90 -- the same DeviceContextPool the pybind path uses;
+      // math_function.h:77 set_constant zeroes the dense buffer in place.
+      auto* dev_ctx =
+          phi::DeviceContextPool::Instance().Get(grad_t->place());
+      phi::funcs::set_constant(*dev_ctx, grad_t, 0.0f);
+      if (is_leaf) {
+        // accumulation_node.h:90 -- mark the leaf accumulation fake-empty
+        // after a manual zero, matching eager_method.cc:1114-1116.
+        std::static_pointer_cast<egr::GradNodeAccumulation>(
+            egr::EagerUtils::grad_node(target))  // utils.h:133
+            ->SetFakeEmpty(true);
+      }
+    } else {
+      grad_t->MoveMemoryHolder();  // dense_tensor.inl:73
+    }
+  } else {
+    pd_set_error(PD_ERROR,
+                 "clear_gradient: unsupported gradient tensor layout");
+    return PD_ERROR;
+  }
+  return PD_OK;
+  PD_GUARD_END(PD_ERROR);
 }
 
 }  // extern "C"

@@ -257,7 +257,7 @@ API 写两套解析。
 | `__len` 元方法(5.2+) | P5 顺手做;5.1 用 `x:len()` |
 | `x[i] = v` 赋值(`__newindex`) | **v1 不做**。sol2 默认 `__newindex` 拒绝并报可读错误("no defined new_index operation",实测 2026-10-25),安全失败不静默。落地走 `set_value` 算子(05-tensor.md §6 同口径:布尔掩码用 `paddle.masked_select`) |
 | `register_hook` | P6 autograd 一起做(`autograd.md`) |
-| `tolist` | P5,依赖 Insight7 互操作(D26) |
+| `tolist` | ✅ **2026-12-05 落地**:`to_host_bytes` 逐元素解码成嵌套表(0-d 解包为标量),不依赖 Insight7;strided 视图走 Q-30 的物化布局 |
 | `persistable` / `is_parameter` | 静态侧属性,动态模式延后 |
 | `x.data`(原始 buffer 访问) | 延后,需 DLPack 协议细化后定 |
 | `grad` 的自动释放策略 | P6 GC 机制(14-gc.md)一起定 |

@@ -427,3 +427,101 @@ describe("strided views carry correct data (Q-30 anchors)", function()
       "reversed columns: " .. tostring(s))
   end)
 end)
+
+-- 2026-12-05: the remaining P5 core-method face -- detach / clear_gradient
+-- (+ clear_grad alias) / name / set_name / element_size / tolist.
+-- Upstream refs: eager_method.cc:1441 tensor_method_detach, :1066
+-- tensor_clear_gradient; framework.py:2306/2435/2479; tensor_patch_methods.py:838.
+describe("Tensor detach / clear_gradient / name / element_size / tolist",
+  function()
+  it("detach() shares storage and cuts the graph", function()
+    local w = full({ 2 }, 3.0, F32)
+    w:set_stop_gradient(false)
+    w:set_name("leaf_w")
+    local d = w:detach()
+    assert(d ~= w, "detach returns a new tensor")
+    assert(d:item(1) == 3.0 and d:shape()[1] == 2,
+      "same storage and shape")
+    assert(d:stop_gradient() == true,
+      "fresh autograd meta reports stop_gradient=true")
+    assert(w:stop_gradient() == false, "source keeps its grad state")
+    assert(d:name() == "leaf_w", "detach keeps the name")
+  end)
+
+  it("clear_gradient() zeroes an accumulated leaf grad in place", function()
+    local w = full({ 2 }, 3.0, F32)
+    w:set_stop_gradient(false)
+    local y = core.pd_op_sum(core.pd_op_multiply(w, w), {}, 0, 0)
+    y:backward()                       -- w.grad = 2w = 6.0 per element
+    local g = w:grad()
+    assert(g ~= nil and g:item(1) == 6.0, "grad accumulated first")
+    w:clear_gradient()
+    g = w:grad()
+    assert(g ~= nil and g:item(1) == 0.0 and g:item(2) == 0.0,
+      "grad zeroed in place (same shell)")
+  end)
+
+  it("clear_gradient{set_to_zero=false} releases the grad buffer", function()
+    local w = full({ 2 }, 3.0, F32)
+    w:set_stop_gradient(false)
+    local y = core.pd_op_sum(core.pd_op_multiply(w, w), {}, 0, 0)
+    y:backward()
+    assert(w:grad() ~= nil, "grad accumulated first")
+    w:clear_gradient{ set_to_zero = false }
+    assert(w:grad() == nil, "grad memory holder released")
+  end)
+
+  it("clear_grad() is the alias spelling", function()
+    local w = full({ 2 }, 3.0, F32)
+    w:set_stop_gradient(false)
+    local y = core.pd_op_sum(core.pd_op_multiply(w, w), {}, 0, 0)
+    y:backward()
+    w:clear_grad()
+    local g = w:grad()
+    assert(g ~= nil and g:item(2) == 0.0, "alias zeroes like clear_gradient")
+  end)
+
+  it("name() / set_name() round-trip", function()
+    local t = full({ 2 }, 1.0, F32)
+    assert(type(t:name()) == "string", "name is a string")
+    t:set_name("weights/0")
+    assert(t:name() == "weights/0", "set_name round-trips")
+  end)
+
+  it("element_size() reports the dtype's element bytes", function()
+    assert(full({ 2 }, 1.0, F32):element_size() == 4, "float32 -> 4")
+    assert(full({ 2 }, 1.0, core.PD_DTYPE_FLOAT64):element_size() == 8,
+      "float64 -> 8")
+    assert(full({ 2 }, 1.0, core.PD_DTYPE_BOOL):element_size() == 1,
+      "bool -> 1")
+  end)
+
+  it("tolist() nests the values (0-d unwraps to scalar)", function()
+    assert(z:tolist() == 2.5, "0-d -> scalar")
+    local a = paddle.to_tensor{ { 1.5, 2.5 }, { 3.5, 4.5 } }
+    local l = a:tolist()
+    assert(l[1][1] == 1.5 and l[1][2] == 2.5 and l[2][1] == 3.5
+      and l[2][2] == 4.5, "nested row-major values")
+    local flat = paddle.to_tensor{ 7, 8, 9 }:tolist()
+    assert(#flat == 3 and flat[1] == 7 and flat[3] == 9, "1-D -> flat table")
+  end)
+
+  it("tolist() reads a strided view through the materialized layout", function()
+    local a = paddle.to_tensor{ { 1.0, 2.0, 3.0 }, { 4.0, 5.0, 6.0 } }
+    local l = a.T:tolist()   -- Q-30: to_host_buffer materializes strides
+    assert(l[1][1] == 1.0 and l[1][2] == 4.0 and l[3][1] == 3.0
+      and l[3][2] == 6.0, "transposed values nested correctly")
+  end)
+
+  it("keeps the argument contracts", function()
+    local ok1, e1 = pcall(function() return x:detach(1) end)
+    assert(not ok1 and tostring(e1):find("too many arguments", 1, true),
+      "detach(1) rejected: " .. tostring(e1))
+    local ok2, e2 = pcall(function() return x:clear_gradient(1, 2) end)
+    assert(not ok2, "clear_gradient(1, 2) rejected: " .. tostring(e2))
+    local ok3, e3 = pcall(function() return x:set_name(5) end)
+    assert(not ok3, "set_name(5) rejected: " .. tostring(e3))
+    local ok4, e4 = pcall(function() return x:tolist(1) end)
+    assert(not ok4, "tolist(1) rejected: " .. tostring(e4))
+  end)
+end)

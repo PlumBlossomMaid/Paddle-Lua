@@ -323,6 +323,36 @@ void pd_tensor_place(const pd_tensor t, int* kind, int* index) {
   PD_GUARD_END_VOID;
 }
 
+int pd_tensor_name(const pd_tensor t, char* buf, int bufsz) {
+  PD_GUARD_BEGIN;
+  if (t == nullptr) return 0;
+  // tensor.h:463 name() / 472 set_name() -- Paddle keeps the name on the
+  // Tensor shell itself (custom_op.cc:749 set_name() writes it the same way).
+  const std::string& n =
+      reinterpret_cast<const pd_tensor_t*>(t)->value.name();
+  int len = static_cast<int>(n.size());
+  if (buf == nullptr || bufsz <= 0) return len;  // two-phase: query only
+  if (bufsz < len + 1) {
+    pd_set_error(PD_INVALID_ARG, "name buffer too small");
+    return -1;
+  }
+  memcpy(buf, n.data(), static_cast<size_t>(len));
+  buf[len] = '\0';
+  return len;
+  PD_GUARD_END(-1);
+}
+
+pd_status pd_tensor_set_name(pd_tensor t, const char* name) {
+  PD_GUARD_BEGIN;
+  if (t == nullptr || name == nullptr) {
+    pd_set_error(PD_INVALID_ARG, "tensor/name is null");
+    return PD_INVALID_ARG;
+  }
+  reinterpret_cast<pd_tensor_t*>(t)->value.set_name(name);  // tensor.h:472
+  return PD_OK;
+  PD_GUARD_END(PD_ERROR);
+}
+
 /* ------------------------------------------------------------------ */
 /* Group 3: data movement                                             */
 /* ------------------------------------------------------------------ */
