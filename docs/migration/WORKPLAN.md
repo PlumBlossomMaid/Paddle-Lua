@@ -112,14 +112,16 @@
  |    +-- [✅] 1.4 Lanes 三项验证            -> process/tasks.md T-M0-04..06
  |    +-- [✅] 1.5 GC / OOM 验证             -> process/tasks.md T-M0-07..10
  |    +-- [✅] 1.6 序列化与执行器验证        -> process/tasks.md T-M0-11..19
- |    +-- [⬜] 1.7 参数签名层(独立项目)     -> plan/argrule.md(孵化说明书)
- |         1.7.0 ✅ 定名 argrule(P10 已拍板)-> ⬜ 去 luarocks 占位
- |         1.7.1 Penlight 分发方式拍板(待拍板 P9)
- |         1.7.2 三道墙实测(5 个 Lua × upvalue/局部/寄存器,= M0 #24)
- |         1.7.3 调用约定层(位置 <-> 具名 + 默认值 + usage,~200 行)
- |         1.7.4 Insight7 先接入(它体量小,替 paddle-lua 踩坑)
+ |    +-- [🔵] 1.7 参数签名层(独立项目)     -> plan/argrule.md(孵化说明书)
+ |         1.7.0 ✅ 定名 argrule(P10 已拍板);⬜ 去 luarocks.org 占位(**外部动作,
+ |               需用户操作/授权发布**)
+ |         1.7.1 ✅ Penlight 分发方式已拍板(D34/R30:rock 依赖,不 vendor)
+ |         1.7.2 ✅ 三道墙实测(M0 #24 已在 lua-matrix CI 跑;Q-17 关闭)
+ |         1.7.3 ✅ 调用约定层已交付(独立仓库 E:\code\argrule;本仓 lua/paddle 全量
+ |               公共 API 用 `require "argrule.rule"` 规则表,2026-12-04 审计零残留)
+ |         1.7.4 ✅ Insight7 / metrics-lua 先接入(两仓均用它,08-.. 起)
  |         ⚠️ 与 1.1-1.6 **无依赖关系**(纯 Lua,不依赖 G0),可并行
- |         ⚠️ 但**必须在 2.5(P5)之前可用** —— 它决定所有公开 API 的签名形状
+ |         ⚠️ 但**必须在 2.5(P5)之前可用** —— 它决定所有公开 API 的签名形状(已满足)
  |
  +-- [🔵] 2. M1 MVP:MNIST 能训练            前置:1  ✅ G1 已开(2026-10-23)
  |    +-- [✅] 2.1 C ABI 中间层              -> plan/modules/01-c-abi.md
@@ -169,7 +171,7 @@
  |    +-- [✅] 2.12 M1 验收:MNIST > 95% ★ 2026-10-27:`examples/mnist.lua`(验收载体,判据 = `lua examples/mnist.lua` 2 epoch 测试集准确率 > 95%,roadmap.md §1)。**PASS:test accuracy 0.9869(9869/10000)> 0.95 ✅;epoch 1 loss 0.1716 / epoch 2 loss 0.0454**。数据管线:`from_host_bytes` 新增 sol 绑定(tensor_binding.cc,C ABI `pd_tensor_from_host_buffer` paddle_c.h:128,一次性整块导入 60000x784 UINT8)→ cast F32 → scale(2/255,-1,1)(mnist.py:73-75 归一化);label 0-9 → +1 得 1-10(C4)。LeNet 风格 net(Conv/ReLU/MaxPool x2 + Flatten + 2x Linear),显式 gaussian 初始化 Linear(默认 Constant(0) 是 2.9.3 nn.initializer 未落地缺口,layer.lua:573 注释自认;初始批次落地后可删)。**三个根因全实证修复**:① **生成器 in-place predefined_out 缺口**(emit_capi.lua 修复,根因一):yaml `inplace:` 标注 AND 单输出 AND **op 名 `_inplace$` 结尾** 才传 `paddle::make_optional(&x_ip)`——gaussian_inplace/uniform_inplace 是 API 层真 in-place(上游 pybind eager_op_function.cc:23169 显式传 predefined_out,api.cc:27526 决定写回目标);不加则内核分配新输出、原参数恒 Constant(0)(MNIST 实证 loss 钉在 ln10);**asin 等一元算子的 inplace 标注只是内核 buffer 复用,Python 层纯函数,绝不能加**(扩大化会静默改写输入,0xC0000005);② **初始化须 no_grad**(layer.lua 修复,根因二):gaussian_inplace 带自身反向节点(yaml backward: gaussian_inplace_grad,ops.yaml:2564),has_grad 下初始化挂进 autograd 图,训练 backward 崩 "TensorWrappers do not exist"(backward.cc:215);③ **显式 GC**(根因三):LuaJIT 默认 GC 阈值不回收逐 batch 累积的 LuaTensor shell → C 侧堆积 ~300 batch 后 0xC0000005;每 100 batch `collectgarbage("collect")`(探针 12 实证 938 batch 全跑完)。**G2 闸门打开。下一步 = 3. M2(3.1 dataset+vision / 3.2 Lanes / 3.3 GC 九层 / 3.4 CIFAR 验收)** |
  |
  +-- [🔵] 3. M2 可用                         前置:2 ✅ G2 已开(2026-10-27)
- |    +-- [⬜] 3.1 dataset + vision          -> plan/modules/12-dataset-vision.md
+ |    +-- [✅] 3.1 dataset + vision          -> plan/modules/12-dataset-vision.md  ★ 2026-12-05 关节点(子项 3.1.0/3.0/3.1.1/3.1.2/3.1.3 全 ✅;§5 验收 5/6 勾:**唯一未做 = ImageNet 预训练 top-1 复现**(需 ImageNet 数据+官方权重,不在 M2 判据内,已记入 §6)
  |    |    +-- [✅] 3.1.0 API 设计               -> plan/api/{dataset,vision}.md  ★已完成(2026-10-23)
  |    |    +-- [✅] 3.0 前置:Insight7 axis 改 1-based  ★ 跨仓库,见 foundations §3.4  ★ 2026-10-27 已完成(insight7 647af07):**核实发现 native 层早已统一转换**(`lua_axis_to_cpp` insight_lua.cpp:408,reduction/manipulation/fft/argsort/sort/topk/slice 用户侧已 1-based),foundations §3.4 现状表已过时;实际漏网 3 处已全修:**① gather/scatter/scatter_add/scatter_reduce**(indexing.lua `dim_to_lua` +1 与 native -1 互相抵消 → 净 0-based,删 Lua 侧移位直通 native);**② take**(native 直绑 `&ins::take` 绕过转换 → 包 `lua_optional_axis_to_cpp`);**③ gradient**(`axis.value()` 未转换 → 包 `lua_axis_to_cpp`)。测试补固 39 断言:sum(a,1)=[5,7,9]、axis=0 报错、负数轴 -1 保持、gather 值序证明 dim=1=axis 0。**下一步 = 3.1 dataset+vision 本体(Q-08 已查:Paddle 无现成 HTTP 客户端可绑,走 §9.1 决策②)**,详见 status.md
  |    |    +-- [✅] 3.1.1 下载底座(luasocket/luasec x64 + paddle.utils.download)  ★ 2026-10-27 已完成:**障碍链全破**(32 位 luarocks luasocket → vcpkg openssl 下载 error56 → 手动 curl 走代理入缓存;openssl 3.6.2 装好后用 vcpkg x64 LuaJIT 头/lua51.lib 编译 x64 版 luasocket 3.1.0 + luasec 1.3.2)。**位宽陷阱实证**:include 根 lua.h 是 PUC 5.5,必须用 `include/luajit/`(LUA_VERSION_NUM 501),否则链接报 5.2+ API 未解析。**luasec 1.3.2 内置 options.c 为 OpenSSL 3.0.8 生成但全 `#if defined` 保护,对 3.6.2 免重生成**。`paddle.utils.download{url,path,md5}`(argrule 包装,ss.lua 默认 verify=none)实现:缓存命中(MD5 匹配不重下)/`_tmp`+move 原子落盘/重试 3 次(指数退避镜像 download.py:24)/失败带 Manual download 指引;纯 Lua MD5(`md5.sumhexa`,bit32/bit 探测)7 个 RFC 向量 + 4542B 多块对拍 Python 全过。**UTILS_DOWNLOAD_SMOKE PASS(8 断言)**:真实 HTTPS 下载 bcebos MNIST + MD5 匹配 + 缓存命中不重写 + 篡改重下 + 404 报错。**三个根因实证**:① LuaJIT `bit.*` 返回带符号 int32(`band(0xFFFFFFFF,..)==-1`),MD5 transform 中间和必须先 `% 2^32`(单块 RFC 向量不触发、4542B 多块全零咬人);② Windows `os.rename` 目标已存在即失败(镜像 shutil.move 需先删);③ smoke 自身 io.open 句柄泄漏锁文件(必须 close 才能被 os.remove 删)。luasec 显式拒绝代理(https.lua:155-156),bcebos 国内直连不受影响;运行 smoke 需 PATH 含 `E:\code\vcpkg\installed\x64-windows\bin` + Paddle build-nopy 的 phi/common/onednn/bin。**下一步 = 3.1.2 MNIST dataset 适配(URL/MD5 已核:mnist.py:33-37)**

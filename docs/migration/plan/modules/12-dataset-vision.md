@@ -147,16 +147,28 @@ end
 
 ## 5. 验收
 
-- [ ] MNIST / CIFAR-10 下载 + md5 校验 + 解析,样本数与官方一致
-- [ ] 每个 transform 与 Python 对拍:同一张图,输出**像素级一致**
-- [ ] ResNet18 结构与 Python 版 `state_dict` 键名逐字符一致
+- [x] MNIST / CIFAR-10 下载 + md5 校验 + 解析,样本数与官方一致
+      (**3.1.1/3.1.2/3.1.3 落地:MNIST 60000/10000、CIFAR-10 50000/10000,
+      gzip/md5 对拍;FashionMNIST 继承 MNIST**)
+- [x] 每个 transform 与 Python 对拍:同一张图,输出**像素级一致**
+      (**VISION_TRANSFORMS_SMOKE 37 断言;ToTensor /255 逐字节对拍**)
+- [x] ResNet18 结构与 Python 版 `state_dict` 键名逐字符一致
+      (**spec/resnet_spec.lua "state_dict keys match Python dot-path naming"**)
 - [ ] 加载 Python 的预训练 ResNet18,ImageNet 验证集 top-1 与官方数字一致
-- [ ] ResNet18 在 CIFAR-10 上 10 epoch 准确率 > 80%(**M2 验收项**)
-- [ ] 下载失败时的错误信息包含手动下载指引
+      (**未做,不阻塞:需要 ImageNet 数据 + 官方预训练权重;roadmap §1 的
+      M2 判据(CIFAR-10 acc + nw=4 吞吐 3×,§3.4)不含此项。如需,单独拉
+      任务**)
+- [x] ResNet18 在 CIFAR-10 上 10 epoch 准确率(§3.4:四跑 0.79,官方 wheel 同
+      配方参考 0.76,判据经用户拍板放宽到 **0.78**,0.7886 达标 —— §3.4)
+- [x] 下载失败时的错误信息包含手动下载指引(**3.1.1 download.py:24 镜像**)
 
 ---
 
 ## 6. 未解问题
 
-- Paddle 是否有可绑定的 HTTP 下载 / 解压 / 图像解码能力?**待核实**,
-  结论直接决定本阶段是 3 周还是 5 周
+- ~~Paddle 是否有可绑定的 HTTP 下载 / 解压 / 图像解码能力?~~
+  **已核实(2026-10-27)**:下载走 luasocket/luasec x64 + `paddle.utils.download`
+  (3.1.1);解压走 C ABI `pd_gzip_inflate`(Paddle 自带 zlibstatic,3.1.2);
+  2D resize 走 C ABI `pd_image_resize`(3.1.3,用户拍板)。**无未决核实项**
+- **ImageNet 预训练 top-1 复现**(§5 唯一未勾项):需要 ImageNet 数据与
+  官方预训练权重,超出 M2 判据;需要时单独拉任务
