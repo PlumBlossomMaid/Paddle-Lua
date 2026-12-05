@@ -1,8 +1,19 @@
 # paddle.Tensor
 
 `paddle.Tensor` 是 paddle.lua 的核心类型(sol2 usertype)。方法分三层:
-**核心方法**(C++ 绑定 + Lua 包装)、**算子方法**(`x:abs()` 等,由生成器
-批量挂载,签名与顶层函数共用同一张 argrule 规则表)、**元方法**(Lua 运算符)。
+**核心方法**(C++ 绑定 + Lua 包装)、**算子方法**(`x:abs()` / `x:sum{axis=1}`
+等——即顶层 argrule 函数把张量绑到 `x` 槽;位置调用 `x:add(y)` 与表调用
+`x:sum{axis=1}` 都行,拼错的键照旧被 argrule 拒绝)、**元方法**(Lua 运算符)。
+
+## 算子方法(已挂载)
+
+一元 `abs` `sqrt` `square` `log` `log10`;二元 `add` `subtract` `multiply`
+`divide` `maximum` `minimum`;比较 `equal` `not_equal` `greater_than`
+`greater_equal` `less_than` `less_equal`;归约 `sum` `mean` `argmax` `argsort`
+`topk`;形状/类型 `unsqueeze` `cast`。方法与顶层函数共用同一张 argrule
+规则表——`x:sum{axis=1}` ≡ `paddle.sum{x, axis=1}`,`x:sum()` 即全量归约。
+`x:clone()` / `x:T` 等核心方法优先于算子方法;列表输入算子(`stack`/`concat`)
+与创建类(`zeros` 等)不做方法。
 
 ## 核心方法(已落地)
 

@@ -638,6 +638,49 @@ local function array_index_to_tensor(a)
 end
 
 -- ---------------------------------------------------------------------
+-- operator method face (api/tensor.md sec.1.4): x:abs() / x:sum{axis=1}.
+-- A method IS the curated top-level argrule function (top_ops) with the
+-- tensor bound to its first "x" slot: positional calls prepend self, and
+-- a single-table call injects x = self before argrule validates the keys
+-- -- so a typo like x:sum{axes=1} is still REJECTED instead of being
+-- silently defaulted. The curated list is exactly the ops whose first
+-- slot is a scalar Tensor named "x"; list-input ops (stack/concat) and
+-- creation ops (zeros/ones/...) are not methods here, matching Python.
+-- ---------------------------------------------------------------------
+local top_ops = require "paddle.top_ops"
+
+local op_methods = {}
+do
+  local names = {
+    "abs", "sqrt", "square", "log", "log10",
+    "divide", "maximum", "minimum", "multiply",
+    "add", "subtract",
+    "equal", "not_equal", "greater_than", "greater_equal",
+    "less_than", "less_equal",
+    "sum", "mean", "argmax", "argsort", "topk",
+    "unsqueeze", "cast",
+  }
+  for _, name in ipairs(names) do
+    local fn = top_ops[name]
+    op_methods[name] = function(self, ...)
+      local n = select("#", ...)
+      if n == 0 then
+        return fn(self)
+      end
+      local a1 = select(1, ...)
+      if n == 1 and type(a1) == "table" then
+        -- named/mixed form: bind self to the x slot unless given
+        if a1.x == nil and a1[1] == nil then
+          a1.x = self
+        end
+        return fn(a1)
+      end
+      return fn(self, ...)
+    end
+  end
+end
+
+-- ---------------------------------------------------------------------
 -- __index dispatch (02-binding.md sec.3.5): methods/attrs BEAT slicing
 -- ---------------------------------------------------------------------
 
@@ -702,9 +745,12 @@ local function tensor_index(t, k)
       .. "integer, a 'a:b' slice string, a table, or a Tensor/Array "
       .. "mask or index)"):format(type(k)), 2)
   end
-  -- string key: Lua methods first (may override C++), then sol2 methods,
-  -- then attributes, then slicing -- 02-binding.md sec.3.5.
+  -- string key: Lua methods first (may override C++), then operator
+  -- methods (curated argrule face), then sol2 methods, then attributes,
+  -- then slicing -- 02-binding.md sec.3.5.
   local m = METHODS[k]
+  if m ~= nil then return m end
+  m = op_methods[k]
   if m ~= nil then return m end
   m = rawget(orig_index, k)
   if m ~= nil then return m end

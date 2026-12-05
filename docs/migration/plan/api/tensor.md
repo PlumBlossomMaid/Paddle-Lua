@@ -80,6 +80,17 @@ Lua 侧同一批算子**同时**出现在:
 **方法签名与顶层函数共用同一张 `argrule` 规则表**(只差接收者 `self` 与去掉 `x` 参数)。
 例如 `paddle.sum{x, axis=1}` ↔ `x:sum{axis=1}`。
 
+✅ **2026-12-05 首批落地(24 个)**:`lua/paddle/tensor.lua` 的 `op_methods` 表——
+方法就是 curated 顶层 argrule 函数(`top_ops`)把张量绑到首参 `x` 槽:位置
+调用前置 `self`,单表调用在 argrule 校验前注入 `x = self`(所以
+`x:sum{axes=1}` 这种拼错键**照旧被拒**,不会静默落默认值)。挂载集合 =
+首参为标量 Tensor 的全部 curated 算子:`abs sqrt square log log10 / add
+subtract multiply divide maximum minimum / equal not_equal greater_than
+greater_equal less_than less_equal / sum mean argmax argsort topk /
+unsqueeze cast`。列表输入(`stack`/`concat`)与创建类(`zeros` 等)不做方法;
+`METHODS` 核心方法(`clone`/`T`/`name`/`grad`…)优先于算子方法(dispatch:
+`METHODS` → `op_methods` → sol2 → `ATTRS`)。**生成器批次(余下 200+)仍待 P3**。
+
 ---
 
 ## 2. 详细签名
@@ -260,7 +271,7 @@ API 写两套解析。
 
 | 项 | 状态 |
 |---|---|
-| 算子方法全量(约 200+) | **P3 生成器批量挂载**;P5 先挂训练必需(minimum: add/sub/mul/div/abs/exp/log/sum/mean/max/min/reshape/transpose/argmax/backward) |
+| 算子方法全量(约 200+) | **curated 24 个已挂**(✅ 2026-12-05,§1.4;含训练必需的 add/subtract/multiply/divide/abs/log/sum/mean/argmax/unsqueeze/cast);余下 200+ 随生成器批次(P3)——列表输入与创建类不做方法 |
 | `__len` 元方法(5.2+) | ✅ 2026-12-05:`mt.__len` 直挂(`== shape[0]`);5.1 用 `x:len()` |
 | `x[i] = v` 赋值(`__newindex`) | **v1 不做**。sol2 默认 `__newindex` 拒绝并报可读错误("no defined new_index operation",实测 2026-10-25),安全失败不静默。落地走 `set_value` 算子(05-tensor.md §6 同口径:布尔掩码用 `paddle.masked_select`) |
 | `register_hook` | ✅ **2026-12-05 落地**(`tensor_patch_methods.py:526` face):C ABI `pd_tensor_register_grad_hook` + sol 注册表,返回 `:remove()` helper;stop_gradient=true 报 Paddle 原文 |

@@ -601,6 +601,53 @@ describe("Tensor detach / clear_gradient / name / element_size / tolist",
   end)
 end)
 
+-- operator method face (api/tensor.md sec.1.4): x:abs() / x:sum{axis=1}
+-- are the curated argrule functions with the tensor bound to the x slot.
+describe("Tensor operator methods", function()
+  it("unary methods match the top-level call", function()
+    local a = paddle.ones{ 2, 2 }
+    assert(a:abs():tolist()[1][1] == 1.0, "x:abs()")
+    assert(a:sqrt():tolist()[1][1] == 1.0, "x:sqrt()")
+    assert(a:log10():tolist()[1][1] == 0.0, "x:log10()")
+  end)
+
+  it("binary methods bind self as x (positional and named)", function()
+    local a = paddle.ones{ 2, 2 }
+    local b = paddle.ones{ 2, 2 }
+    assert(a:add(b):item(1) == 2.0, "x:add(y)")
+    assert(a:add{ y = b, alpha = 2.0 }:item(1) == 3.0,
+      "x:add{y=, alpha=} scales y")
+    assert(a:maximum(b):item(1) == 1.0, "x:maximum(y)")
+    assert(a:subtract(b):item(1) == 0.0, "x:subtract(y)")
+  end)
+
+  it("reduction methods default to full reduce; axis form works", function()
+    local a = paddle.to_tensor{ { 1.5, 2.5 }, { 3.5, 4.5 } }  -- float32
+    assert(a:sum():item() == 12.0, "x:sum() full reduce")
+    local s = a:sum{ axis = 1 }
+    assert(s:tolist()[1] == 5.0 and s:tolist()[2] == 7.0,
+      "x:sum{axis=1} reduces dim 1: " .. tostring(s))
+    assert(a:mean():item() == 3.0, "x:mean()")
+  end)
+
+  it("argmax is 1-based; topk returns values and indices; cast", function()
+    local a = paddle.to_tensor{ 1.0, 5.0, 2.0 }
+    assert(a:argmax{ axis = 1 }:item() == 2,
+      "x:argmax{axis=1} 1-based: " .. tostring(a:argmax{ axis = 1 }:item()))
+    local v, idx = a:topk(1)
+    assert(v:item(1) == 5.0 and idx:item(1) == 2, "x:topk(1)")
+    assert(a:cast{ dtype = "float64" }:element_size() == 8, "x:cast{}")
+  end)
+
+  it("typo keys are still rejected by argrule", function()
+    local a = paddle.to_tensor{ { 1.0, 2.0 } }
+    local ok1, e1 = pcall(function() return a:sum{ axes = 1 } end)
+    assert(not ok1, "x:sum{axes=} must be rejected: " .. tostring(e1))
+    local ok2, e2 = pcall(function() return a:abs(1) end)
+    assert(not ok2, "x:abs(1) rejected: " .. tostring(e2))
+  end)
+end)
+
 -- Insight7 interop (D26): x:to_insight() -> insight.Array; paddle.from_insight
 -- (plan/api/tensor.md sec.2.4; upstream face is x.numpy(), framework.py:1981).
 -- COPY-based over host bytes (to_host_bytes materializes strides, Q-30);
