@@ -14,6 +14,9 @@
 --                                   token ids): their VALUES are 1-based
 --                                   in Lua and must be decremented by 1
 --                                   before the C++ call.
+--   takes_axis   = { "arg", ... }   dim-valued attrs under a name other
+--                                   than axis/dim (a permutation list):
+--                                   element-wise -1, same 1-based rule.
 --   returns_index = { 1, ... }      1-based OUTPUT POSITIONS that are
 --                                   indices: the C++ result's values are
 --                                   0-based and must be incremented by 1
@@ -190,6 +193,19 @@ M.returns_index = {
 --   matmul : inconsistent/dygraph_ops.yaml:248 (Tensor x, Tensor y,
 --            bool transpose_x=false, bool transpose_y=false) -> Tensor
 --   relu   : ops.yaml:4626                     (Tensor x) -> Tensor(out)
+
+-- op -> { dim-attr names } -- attrs whose VALUES are dimension numbers
+-- under a name OTHER than axis/dim (emit_lua converts those two by NAME).
+-- A dim permutation list is 1-based in Lua too (plan/api/tensor.md
+-- sec.3 "transpose 的 perm 逐元素 -1"): element-wise -1, the same idiom
+-- as an axis list. Added 2026-12-05 -- the 2.3 parity harness caught
+-- transpose passing a raw perm (1-based {2,1} reached TransposeInferMeta,
+-- unary.cc:5949 "reduce dim index ... out of range").
+M.takes_axis = {
+  transpose = { "perm" },      -- ops.yaml:5679 (Tensor x, int[] perm)
+  trans_layout = { "perm" },   -- ops.yaml:5668, TransposeInferMeta too
+}
+
 M.no_index = {
   abs = true,
   accuracy_check = true,
@@ -587,8 +603,6 @@ M.no_index = {
   thresholded_relu = true,
   tile = true,
   trace = true,
-  trans_layout = true,
-  transpose = true,
   triangular_solve = true,
   tril = true,
   trilinear_interp = true,
@@ -664,12 +678,19 @@ M.no_index = {
 
 -- Returns true if the operator is known to the table at all.
 function M.has(op)
-  return M.takes_index[op] ~= nil or M.returns_index[op] ~= nil or M.no_index[op] == true
+  return M.takes_index[op] ~= nil or M.returns_index[op] ~= nil
+      or M.takes_axis[op] ~= nil or M.no_index[op] == true
 end
 
 -- Params of `op` that are 1-based indices (empty table if none annotated).
 function M.index_params(op)
   return M.takes_index[op] or {}
+end
+
+-- Dim-valued attrs of `op` that are 1-based in Lua under a non-axis/dim
+-- name (empty table if none). emit_lua converts them element-wise -1.
+function M.axis_params(op)
+  return M.takes_axis[op] or {}
 end
 
 -- 1-based output positions of `op` that carry index values.

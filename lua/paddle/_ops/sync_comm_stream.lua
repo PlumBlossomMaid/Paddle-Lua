@@ -11,7 +11,16 @@ local M = {}
 -- named/mixed: paddle.sync_comm_stream{ x = ..., ring_id = ... }
 function M.sync_comm_stream(...)
   local n = select("#", ...)
-  if n == 1 and type(select(1, ...)) == "table" then
+  local named = false
+  if type(select(1, ...)) == "table" then
+    for k in pairs(select(1, ...)) do
+      if type(k) == "string" then
+        named = true
+        break
+      end
+    end
+  end
+  if n == 1 and named then
     local t = select(1, ...)
     local v = t.x
     if v == nil then v = t[1] end

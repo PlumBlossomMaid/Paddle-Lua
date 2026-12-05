@@ -196,6 +196,16 @@ local function emit_wrapper(ir, sha)
   for _, p in ipairs(index_sem.index_params(op)) do
     take_idx[p] = true
   end
+  local take_axis = {}   -- dim attrs under a non-axis/dim name (perm)
+  for _, p in ipairs(index_sem.axis_params(op)) do
+    take_axis[p] = true
+  end
+  -- first input is a LIST (Tensor[]): a bare single-table call is the
+  -- positional x list, NOT the named/mixed form -- only a string-keyed
+  -- table can be named. Without this, `add_n{a, b}` silently resolved to
+  -- x = a (t[1]), dropping b (parity gate caught it 2026-12-05).
+  local first_is_list = ir.inputs ~= nil and ir.inputs[1] ~= nil
+      and ir.inputs[1].type == "std::vector<Tensor>"
 
   -- parameter handling: named/mixed table OR positional.
   -- Build one line per param, positional-or-keyword resolution.
@@ -215,7 +225,20 @@ local function emit_wrapper(ir, sha)
   -- the table branch (a shared counter here made select() start at N+1).
   local lines = {}
   lines[#lines + 1] = "  local n = select(\"#\", ...)"
-  lines[#lines + 1] = "  if n == 1 and type(select(1, ...)) == \"table\" then"
+  if first_is_list then
+    lines[#lines + 1] = "  local named = false"
+    lines[#lines + 1] = "  if type(select(1, ...)) == \"table\" then"
+    lines[#lines + 1] = "    for k in pairs(select(1, ...)) do"
+    lines[#lines + 1] = "      if type(k) == \"string\" then"
+    lines[#lines + 1] = "        named = true"
+    lines[#lines + 1] = "        break"
+    lines[#lines + 1] = "      end"
+    lines[#lines + 1] = "    end"
+    lines[#lines + 1] = "  end"
+    lines[#lines + 1] = "  if n == 1 and named then"
+  else
+    lines[#lines + 1] = "  if n == 1 and type(select(1, ...)) == \"table\" then"
+  end
   lines[#lines + 1] = "    local t = select(1, ...)"
   for i, name in ipairs(order) do
     lines[#lines + 1] = "    local v = t" .. lua_field(name)
@@ -250,6 +273,9 @@ local function emit_wrapper(ir, sha)
   --  * takes_index params that are scalar ATTRS (index_select_strided
   --    index:int64_t): value - 1. Tensor takes_index params are converted
   --    in the C ABI layer (emit_capi), never here.
+  --  * takes_axis attrs: dim lists under a non-axis/dim name (transpose /
+  --    trans_layout perm, plan/api/tensor.md sec.3): element-wise -1,
+  --    negatives stay.
   -- Runs AFTER defaults so the shifted default literals convert back to
   -- the yaml (0-based) value.
   for _, a in ipairs(ir.attrs or {}) do
@@ -258,6 +284,14 @@ local function emit_wrapper(ir, sha)
     if take_idx[yaml_name] then
       lines[#lines + 1] = string.format(
         "  if %s ~= nil then %s = %s - 1 end", name, name, name)
+    elseif take_axis[yaml_name] then
+      -- a dim list under a non-axis/dim name (transpose/trans_layout
+      -- perm): element-wise -1, negatives stay (same idiom as axis).
+      lines[#lines + 1] = string.format("  if %s ~= nil then", name)
+      lines[#lines + 1] = "    for i, v in ipairs(" .. name .. ") do"
+      lines[#lines + 1] = "      if v > 0 then " .. name .. "[i] = v - 1 end"
+      lines[#lines + 1] = "    end"
+      lines[#lines + 1] = "  end"
     elseif yaml_name == "axis" or yaml_name == "dim" then
       if is_scalar_attr(a.type) then
         lines[#lines + 1] = string.format(

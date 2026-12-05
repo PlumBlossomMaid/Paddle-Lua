@@ -286,10 +286,25 @@ Lua 保留字命名的 yaml 参数都会炸,生成器不是猜,是转义。**
 - [x] 连跑两次,`git diff` 为空(可重入)
       (**收尾①实测:capifull_final vs capifull 24 文件 0 diff、luafull_final vs
       luafull2 529 文件 0 diff —— 纯 Lua 字节对比**)
-- [ ] 随机抽 20 个算子,Lua 调用结果与 Python 逐位一致
-      (**待 2.4 sol2 绑定层;届时跑不了则降级为静态对拍,并在 status.md 注明**)
-- [ ] 抽 5 个带默认值的算子,不传该参数时行为与 Python 一致
-      (**同 20-op parity,待 2.4**)
+- [x] 随机抽 20 个算子,Lua 调用结果与 Python 逐位一致
+      (**✅ 2026-12-05 对拍台 `tests/parity/`(R42:仓库里唯一允许 Python 的
+      地方):26 案例 / 25 个不同算子(abs/sqrt/log/exp/sin/add/subtract/
+      multiply/divide/maximum/sum/mean/max/min/reshape/transpose/concat/
+      stack/unsqueeze/squeeze/relu/sigmoid/softmax/argmax/cast),20 案例
+      与 Python wheel **逐位一致**;6 个超越函数案例(log/sin/softmax)差
+      最后 1 位 f32 —— 我们源码构建的 libpaddle(MSVC CRT)与官方 wheel 的
+      libm 舍入不同,按 ~1 ulp(1.2e-7)相对容差比较;argmax 的 1-based
+      (returns_index +1)由 compare.lua 移位后比较。**过程中抓出并修复两个
+      生成器真 bug**:① transpose/trans_layout 的 `perm` 漏 1-based 转换
+      (C4,新增 `takes_axis` 标注);② 列表输入算子的裸单表调用被误读成
+      具名表——`add_n{a,b}` 静默丢 b(改为仅字符串键才算具名)。重生成
+      17 个产物文件,regen_diff 门绿;全量 301 it 回归全绿**)
+- [x] 抽 5 个带默认值的算子,不传该参数时行为与 Python 一致
+      (**✅ 2026-12-05 同台:sum(只给 axis,dtype/keepdim 默认)/mean、max
+      (axis={}+keepdim=false 全默认)/concat(axis=0→Lua 默认 1)/
+      argmax(keepdims/flatten/dtype 默认)/relu(零属性)—— 全部与 Python
+      一致。注意 softmax/transpose 的 -1/反转默认是 **Python API 层**行为,
+      op 层无默认(dygraph_ops.yaml:359 / ops.yaml:5679),生成层不补**)
 - [x] 抽 5 个带 axis 的算子,验证 1-based 转换正确(含负数轴不转换)
       (**收尾①抽查 6 个:accuracy(多出+takes_index)、argsort(returns_index)、
       index_select_strided(标量 takes_index attr)、split(单 vector 输出)、

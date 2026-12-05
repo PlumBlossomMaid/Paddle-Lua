@@ -266,6 +266,10 @@ tools/
 │   └── gen_site.lua         docs/web/src/**/*.md → docs/web/site/**/*.html(文档站)
 └── smoke/
     └── smoke.cc         M0 冒烟:P0 产物 egr::Backward 反向验证(数值与手算一致)
+tests/
+└── parity/             ★ 算子对拍台(03-codegen.md §5,本地门):生成 _ops 层 vs
+                         官方 Paddle wheel,逐位(超越函数 1 ulp);**仓库里唯一允许
+                         Python 的地方**(R42,test-only,非用户工具链)
 ```
 
 > **路径约定:** 本文件及 `docs/migration/` 内所有文档中,形如 `process/status.md`、

@@ -150,6 +150,7 @@ Lua 惯例(如 `tostring`)只在语言层面(元方法)使用。
 |---|---|---|---|
 | 正 `axis`/`dim` | `n` | `n-1` | **Lua wrapper(生成代码)** |
 | 负 `axis`/`dim` | `-1` | **`-1` 不变** | —(不转换) |
+| 维度表(`perm` 等) | `{2,1}` | `{1,0}` | **Lua wrapper(生成代码)**(`takes_axis`,逐元素) |
 | 切片区间 | `{i, j}` 闭 | `[i-1, j)` | Lua 手写层(`lua_spec_to_cpp`) |
 | 字符串切片 | `"1:3"` | `"0:2"`(移植 `lua_spec_to_cpp`) | Lua 手写层 |
 | 吃 index 的 tensor | — | 整体 `-1` | **C ABI 生成层**(`pd_idx_minus1`) |
@@ -166,6 +167,8 @@ Lua 惯例(如 `tostring`)只在语言层面(元方法)使用。
 > 做纯 Lua 算术(`if v > 0 then v = v - 1 end`,数组逐元素);yaml 默认值是 C++ 侧
 > 0-based,生成时平移成 1-based 字面量(`shift_axis_default`,v>=0 → v+1),wrapper 内
 > 的减一回正恰好还原 —— 默认值、显式值走同一条转换,不会漂移。
+> **维度表这类非 `axis`/`dim` 命名的 dim 参数(transpose / trans_layout 的 `perm`)
+> 走 `takes_axis` 标注,同样逐元素 -1**(2026-12-05 由 2.3 对拍台发现漏转并补上)。
 > **用户永远看到 1-based,转换边界在生成代码里,不散落在用户代码中。**
 
 ### 5.2 index 语义标注表
@@ -178,6 +181,7 @@ return {
   ["topk"]         = { returns_index = {2} },
   ["index_select"] = { takes_index = {"index"} },
   ["gather"]       = { takes_index = {"index"} },
+  ["transpose"]    = { takes_axis = {"perm"} },   -- dim 表,逐元素 -1
   -- ...
 }
 ```

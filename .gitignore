@@ -31,3 +31,6 @@ Thumbs.db
 #       这里只忽略生成过程的中间物
 tools/gen/__pycache__/
 tools/gen/.cache/
+
+# 算子对拍台的输出(tests/parity/run_parity.bat 每次重写)
+tests/parity/_out/

@@ -23,6 +23,11 @@ function M.transpose(...)
     x = select(1, ...)
     perm = select(2, ...)
   end
+  if perm ~= nil then
+    for i, v in ipairs(perm) do
+      if v > 0 then perm[i] = v - 1 end
+    end
+  end
   return paddle_core.pd_op_transpose(x, perm)
 end
 

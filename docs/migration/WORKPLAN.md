@@ -134,7 +134,7 @@
  |    |    +-- [✅] 2.2.2 tensor_binding.cc
  |    |    +-- [✅] 2.2.3 require 冒烟通过     ★ P2 的真里程碑(sol_smoke)
  |    |    +-- [✅] 2.2.4 slice.cc
- |    +-- [⬜] 2.3 算子代码生成              -> plan/modules/03-codegen.md
+ |    +-- [✅] 2.3 算子代码生成              -> plan/modules/03-codegen.md  ★ 2026-12-05 验收收口:对拍台 tests/parity(R42 唯一允许 Python 处)26 案例/25 算子,20 案例与 Python wheel 逐位一致、6 个超越函数差最后 1 位 f32(源码构建 vs 官方 wheel 的 libm,按 1 ulp 容差),§5 全项 ✅;**过程中修复两个生成器真 bug**:transpose/trans_layout 的 perm 漏 1-based 转换(新增 `takes_axis` 标注)、列表输入算子裸单表调用被误读成具名表(`add_n{a,b}` 静默丢 b → 仅字符串键才算具名);重生成 17 个产物,regen_diff 门绿
  |    |    +-- [✅] 2.3.1 index_semantics.lua  ★ 必须先于生成器
  |    |    +-- [✅] 2.3.2 yaml_subset.lua     ★ 4 份 yaml 对拍全绿(529/396/109/548 块)
  |    |    +-- [✅] 2.3.3 三算子试生成 + 人工 review ★ 首个端到端产物(add/matmul/relu)
