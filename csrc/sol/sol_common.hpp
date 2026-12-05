@@ -184,6 +184,13 @@ void register_custom_op(lua_State* L, int module_index);
  * through this process-wide registry (zero data copy). */
 void register_tensor_registry(sol::table& mod);
 
+/* Register core.register_grad_hook / remove_grad_hook (tensor_binding.cc).
+ * Backward gradient hooks: the Lua closure lives in a process-wide
+ * registry; a trampoline satisfies the C ABI's pd_tensor_hook_fn and
+ * bridges egr::TensorHook (hooks.h:29) back into Lua. Runs after
+ * register_tensor_registry. */
+void register_grad_hooks(sol::table& mod);
+
 }  // namespace pd
 
 #endif  // PADDLE_LUA_SOL_COMMON_H

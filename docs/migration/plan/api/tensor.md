@@ -32,7 +32,7 @@
 | `x:clear_grad()` | `tensor_patch_methods.py:838` | 清梯度 |
 | `x:to(place/dtype)` | `tensor_patch_methods.py:759` | 换 place/换 dtype |
 | `x:cpu()` | `tensor_patch_methods.py:1111` | 拷贝到 CPU |
-| `x:register_hook(fn)` | `framework.py:2148` | 反向钩子 |
+| `x:register_hook(fn)` | `tensor_patch_methods.py:526` | 反向钩子:✅ 2026-12-05(C ABI `pd_tensor_register_grad_hook` + sol 注册表,返回 `:remove()` helper) |
 | `x:element_size()` | `framework.py:2306` | 单元素字节数 |
 | `x:tolist()` | 顶层同名 | Lua 返回嵌套表(D26 与 Insight 互转) |
 | `x:fill_(v)` / `x:copy_(src)` | 算子 in-place 族 | 随生成器 |
@@ -258,7 +258,7 @@ API 写两套解析。
 | 算子方法全量(约 200+) | **P3 生成器批量挂载**;P5 先挂训练必需(minimum: add/sub/mul/div/abs/exp/log/sum/mean/max/min/reshape/transpose/argmax/backward) |
 | `__len` 元方法(5.2+) | ✅ 2026-12-05:`mt.__len` 直挂(`== shape[0]`);5.1 用 `x:len()` |
 | `x[i] = v` 赋值(`__newindex`) | **v1 不做**。sol2 默认 `__newindex` 拒绝并报可读错误("no defined new_index operation",实测 2026-10-25),安全失败不静默。落地走 `set_value` 算子(05-tensor.md §6 同口径:布尔掩码用 `paddle.masked_select`) |
-| `register_hook` | P6 autograd 一起做(`autograd.md`) |
+| `register_hook` | ✅ **2026-12-05 落地**(`tensor_patch_methods.py:526` face):C ABI `pd_tensor_register_grad_hook` + sol 注册表,返回 `:remove()` helper;stop_gradient=true 报 Paddle 原文 |
 | `tolist` | ✅ **2026-12-05 落地**:`to_host_bytes` 逐元素解码成嵌套表(0-d 解包为标量),不依赖 Insight7;strided 视图走 Q-30 的物化布局 |
 | `persistable` / `is_parameter` | 静态侧属性,动态模式延后 |
 | `x.data`(原始 buffer 访问) | 延后,需 DLPack 协议细化后定 |

@@ -240,6 +240,22 @@ pd_tensor  pd_tensor_detach(const pd_tensor t);
  * set_to_zero==0 releases the grad's memory holder. No grad yet => PD_OK. */
 pd_status  pd_tensor_clear_gradient(pd_tensor t, int set_to_zero);
 
+/* Backward gradient hook (egr::TensorHook, paddle/fluid/eager/hooks.h:29;
+ * the pybind face is `_register_grad_hook`, eager_method.cc:2239). t must
+ * have stop_gradient=false. fn(grad, user_data) receives a NEW pd_tensor
+ * over the incoming gradient and OWNS it (transfer-on-create, house rule
+ * sec.3.1); it may return a NEW pd_tensor that REPLACES the gradient, or
+ * NULL to keep it unchanged (Python's `return None`). The returned id is
+ * per grad node (grad_node_info.h:384 next_hook_id_) -- two tensors may
+ * carry the same id, so a caller keying a registry on it must also key
+ * the tensor shell. Returns the id (>0), or -1 on error. */
+typedef pd_tensor (*pd_tensor_hook_fn)(pd_tensor grad, void* user_data);
+int64_t    pd_tensor_register_grad_hook(pd_tensor t,
+                                        pd_tensor_hook_fn fn,
+                                        void* user_data);
+/* Remove a previously registered hook by id (unknown id is a no-op). */
+pd_status  pd_tensor_remove_grad_hook(pd_tensor t, int64_t hook_id);
+
 /* ------------------------------------------------------------------ */
 /* Group 5: device / stream (6 fns, 01-c-abi.md sec.3.3; impl 2.1.6)  */
 /* ------------------------------------------------------------------ */

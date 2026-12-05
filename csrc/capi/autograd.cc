@@ -16,6 +16,10 @@
 //   paddle/fluid/eager/autograd_meta.h:126/128   AutogradMeta::Persistable / SetPersistable
 //   paddle/fluid/eager/autograd_meta.h:159       stop_gradient_{-1} default (reports stop)
 //   paddle/fluid/eager/accumulation/accumulation_node.h:90  GradNodeAccumulation::SetFakeEmpty
+//   paddle/fluid/eager/accumulation/accumulation_node.h:28  GradNodeAccumulation ctor
+//   paddle/fluid/eager/grad_node_info.h:281/287   GradNodeBase::RegisterGradientHook / RemoveGradientHook
+//   paddle/fluid/eager/hooks.h:29/34             egr::TensorHook / CppTensorHook
+//   paddle/fluid/pybind/eager_method.cc:2239      tensor_register_grad_hook (reference impl)
 //   paddle/phi/api/include/tensor.h:418/425      Tensor::impl() / set_impl()
 //   paddle/phi/api/include/tensor.h:463/472      Tensor::name() / set_name()
 //   paddle/phi/core/dense_tensor.inl:73          DenseTensor::MoveMemoryHolder
@@ -31,6 +35,8 @@
 #include "paddle/fluid/eager/accumulation/accumulation_node.h"
 #include "paddle/fluid/eager/autograd_meta.h"
 #include "paddle/fluid/eager/backward.h"
+#include "paddle/fluid/eager/grad_node_info.h"
+#include "paddle/fluid/eager/hooks.h"
 #include "paddle/fluid/eager/utils.h"
 #include "paddle/phi/backends/context_pool.h"
 #include "paddle/phi/core/dense_tensor.h"
@@ -275,6 +281,68 @@ pd_status pd_tensor_clear_gradient(pd_tensor t, int set_to_zero) {
     pd_set_error(PD_ERROR,
                  "clear_gradient: unsupported gradient tensor layout");
     return PD_ERROR;
+  }
+  return PD_OK;
+  PD_GUARD_END(PD_ERROR);
+}
+
+int64_t pd_tensor_register_grad_hook(pd_tensor t,
+                                     pd_tensor_hook_fn fn,
+                                     void* user_data) {
+  PD_GUARD_BEGIN;
+  if (t == nullptr || fn == nullptr) {
+    pd_set_error(PD_INVALID_ARG, "tensor/fn is null");
+    return -1;
+  }
+  paddle::Tensor& target = reinterpret_cast<pd_tensor_t*>(t)->value;
+  // eager_method.cc:2244-2270 -- a hook needs a live autograd meta that is
+  // NOT stop-grad (Python: "Cannot register hook on a tensor that stop
+  // gradient."). A leaf with no node yet gets a GradNodeAccumulation.
+  egr::AutogradMeta* meta = egr::EagerUtils::nullable_autograd_meta(target);
+  if (meta == nullptr || meta->StopGradient()) {
+    pd_set_error(PD_ERROR,
+                 "Cannot register hook on a tensor that stop gradient.");
+    return -1;
+  }
+  // hooks.h:34 -- CppTensorHook wraps a std::function; the callback owns
+  // the incoming shell and returns a NEW shell (or NULL = unchanged).
+  auto hook = std::make_shared<egr::CppTensorHook>(
+      [fn, user_data](const paddle::Tensor& var) -> paddle::Tensor {
+        pd_tensor shell = reinterpret_cast<pd_tensor>(new pd_tensor_t{var});
+        pd_tensor ret = fn(shell, user_data);
+        if (ret == nullptr) return var;  // Python None: keep the gradient
+        paddle::Tensor out = reinterpret_cast<pd_tensor_t*>(ret)->value;
+        pd_tensor_free(ret);
+        return out;
+      });
+  if (egr::EagerUtils::IsLeafTensor(target)) {  // utils.h:184
+    if (!meta->GetMutableGradNode()) {          // autograd_meta.h:97
+      meta->SetGradNode(                        // autograd_meta.h:86
+          std::make_shared<egr::GradNodeAccumulation>(target));
+    }
+  }
+  std::shared_ptr<egr::GradNodeBase> node =
+      egr::EagerUtils::grad_node(target);  // utils.h:133
+  if (node == nullptr) {
+    pd_set_error(PD_ERROR, "tensor has no grad node");
+    return -1;
+  }
+  auto rank = meta->OutRankInfo();
+  return node->RegisterGradientHook(rank.first, rank.second,
+                                    std::move(hook));  // grad_node_info.h:281
+  PD_GUARD_END(-1);
+}
+
+pd_status pd_tensor_remove_grad_hook(pd_tensor t, int64_t hook_id) {
+  PD_GUARD_BEGIN;
+  if (t == nullptr) {
+    pd_set_error(PD_INVALID_ARG, "tensor is null");
+    return PD_INVALID_ARG;
+  }
+  std::shared_ptr<egr::GradNodeBase> node =
+      egr::EagerUtils::grad_node(reinterpret_cast<pd_tensor_t*>(t)->value);
+  if (node != nullptr) {
+    node->RemoveGradientHook(hook_id);  // grad_node_info.h:287 (false = no-op)
   }
   return PD_OK;
   PD_GUARD_END(PD_ERROR);

@@ -1013,6 +1013,32 @@ end)
 
 METHODS.clear_grad = METHODS.clear_gradient
 
+-- t:register_hook(fn) -- a backward hook on this tensor's gradient
+-- (C ABI pd_tensor_register_grad_hook; pybind face eager_method.cc:2239
+-- tensor_register_grad_hook, Python wrapper tensor_patch_methods.py:526
+-- returns TensorHookRemoveHelper). fn(grad) receives the incoming
+-- gradient tensor; it may return a REPLACEMENT gradient tensor, or
+-- nil/nothing to keep it. Returns a helper table with :remove().
+-- stop_gradient=true raises (Paddle's own message).
+METHODS.register_hook = rule {
+  { name = "self", type = is_tensor, doc = "the tensor" },
+  { name = "hook", type = argrule.func,
+    doc = "hook(grad) -> replacement gradient tensor or nil" },
+  doc = "register a backward gradient hook; returns a "
+     .. "{ remove = function() end } helper",
+}(function(t, fn)
+  local id = paddle_core.register_grad_hook(t, fn)
+  local helper = { id = id }
+  function helper:remove()
+    if self.id ~= nil then
+      paddle_core.remove_grad_hook(t, self.id)
+      self.id = nil
+    end
+    return 0
+  end
+  return helper
+end)
+
 -- t:copy_from(src) -- deep-copy src's data into this tensor's storage
 -- (the in-place parameter update behind the optimizer; 10-optimizer.md).
 METHODS.copy_from = rule {

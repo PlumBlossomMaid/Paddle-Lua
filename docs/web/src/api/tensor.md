@@ -22,6 +22,7 @@
 | `x:detach()` | **共享存储**的新张量,切断计算图(新 autograd 元,`stop_gradient=true`) |
 | `x:clear_gradient([set_to_zero])` / `x:clear_grad()` | 释放累积梯度;`set_to_zero=true`(默认)就地置零,`false` 释放缓冲 |
 | `x:name()` / `x:set_name(s)` | 调试用名字(getter/setter 对) |
+| `x:register_hook(fn)` | 反向梯度钩子;`fn(grad)` 收到进来的梯度,可返回替换梯度或 nil 保留;返回带 `:remove()` 的 helper。`stop_gradient=true` 报错 |
 | `x:element_size()` | 该 dtype 单元素字节数(float32=4,bool=1) |
 | `x:tolist()` | 嵌套 Lua 表(0-d 解包为标量;strided 视图走物化布局) |
 | `x:backward()` | 反向传播;与 `paddle.autograd.backward` 同底层,支持 `x:backward{grad_tensors=, retain_graph=}` |
@@ -86,8 +87,8 @@ print(x)
 ## 完整契约面(随阶段落地)
 
 `to{place/dtype}` ✅ / `clone` ✅ / `T` ✅ / `detach` ✅ / `clear_grad` ✅ /
-`name` ✅ / `element_size` ✅ / `tolist` ✅ / `to_insight` /
-`register_hook`(P6 autograd 一起做)等在契约文档
+`name` ✅ / `element_size` ✅ / `tolist` ✅ / `register_hook` ✅ /
+`to_insight` 在契约文档
 `docs/migration/plan/api/tensor.md` 中定义,随 P5+/P9 阶段落地;
 算子方法(`x:abs()` / `x:sum()` 等)由生成器批量挂载。
 `x:clone()` 是留在计算图里的深拷贝(等价 `assign`,梯度可回传一阶)——

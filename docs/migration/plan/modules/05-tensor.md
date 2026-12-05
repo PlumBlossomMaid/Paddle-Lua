@@ -146,6 +146,15 @@ GPU 张量直接读指针是错的。
 **④ 0 维张量(标量)。** Paddle 有真正的 0 维张量。`x:item()` 返回 Lua number,
 `x[1]` 对 0 维张量应报错而不是返回自己。
 
+**⑤ hook 注册表的生命周期必须跟着 lua_State(2026-12-05 实测崩)。**
+`register_hook` 的 Lua 闭包住在 C++ 静态容器里(`sol::function`);若用户
+不 `:remove()`,容器在**进程退出时**析构这些 `sol::function` —— 那时
+`lua_close` 已经关掉 state,析构里的 `luaL_unref` 触碰已释放的 state =
+**退出时 0xC0000005(测试全绿、退出码 -1073741819)**。修法:`register_grad_hooks`
+在 Lua 注册表里种一个带 `__gc` 的哨兵 userdata,`lua_close` 跑 finalizer 时
+**先清空静态注册表**(state 还活着,unref 安全)。任何"静态容器装 sol 对象"
+的设计都要走这条路。
+
 ---
 
 ## 5. 验收

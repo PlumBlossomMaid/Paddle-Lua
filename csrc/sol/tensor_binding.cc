@@ -17,6 +17,9 @@
 #include "sol_common.hpp"
 
 #include <cstdint>
+#include <map>
+#include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace pd {
@@ -429,6 +432,7 @@ void register_tensor(lua_State* L, int module_index) {
    * database), so DataLoader workers exchange only integer ids; tensors
    * travel through this process-wide registry -- zero data copy. */
   register_tensor_registry(mod);
+  register_grad_hooks(mod);   // 2.x: core.register_grad_hook / remove_grad_hook
 }
 
 /* 3.2: core.tensor_registry_put(t) -> id / take(id) -> t / clear().
@@ -458,6 +462,107 @@ void register_tensor_registry(sol::table& mod) {
     pd_tensor_registry_clear();
     return 0;
   });
+}
+
+/* ---- backward gradient hooks (paddle_c.h Group 4, pd_tensor_register_  --
+ * grad_hook). The C ABI takes a plain function pointer + user_data; the
+ * Lua closure lives in the registry below, keyed by the sol-side seq we
+ * bake into user_data. The (shell, hook_id) pair maps back to that seq on
+ * remove -- hook ids are PER GRAD NODE (grad_node_info.h:384
+ * next_hook_id_), so the id alone is NOT unique across tensors.
+ *
+ * NOTE: registration and hook firing are assumed to share one lua_State
+ * (training loops); a lane-side backward would need a per-state registry. */
+namespace {
+int64_t g_hook_seq = 0;
+
+std::unordered_map<int64_t, sol::function>& hook_fns() {
+  static std::unordered_map<int64_t, sol::function> m;
+  return m;
+}
+
+std::map<std::pair<pd_tensor, int64_t>, int64_t>& hook_keys() {
+  static std::map<std::pair<pd_tensor, int64_t>, int64_t> m;
+  return m;
+}
+
+/* The trampoline the C ABI calls per backward. The callback OWNS the
+ * incoming grad shell (transfer-on-create) -- LuaTensor(grad)'s dtor
+ * frees it, whether or not Lua keeps the tensor. A nil/missing return
+ * keeps the gradient (Python's `return None`); a tensor return replaces
+ * it via pd_tensor_retain (the C ABI frees that shell after copying). */
+pd_tensor lua_grad_hook_trampoline(pd_tensor grad, void* user_data) {
+  auto& fns = hook_fns();
+  auto it = fns.find(static_cast<int64_t>(
+      reinterpret_cast<intptr_t>(user_data)));
+  if (it == fns.end()) {
+    pd_tensor_free(grad);  // stale registry entry: keep the gradient
+    return nullptr;
+  }
+  sol::object res = it->second(LuaTensor(grad));  // move: Lua owns it
+  if (!res.valid() || res.get_type() == sol::type::nil) {
+    return nullptr;
+  }
+  LuaTensor out = res.as<LuaTensor>();  // copy: shares storage (retain)
+  return pd_tensor_retain(out.h);      // C ABI owns this shell
+}
+}  // namespace
+
+/* Clear the registry when the Lua state closes. A never-removed hook
+ * leaves a sol::function anchored in a static container whose destructor
+ * would otherwise run after lua_close (unref on a closed state =>
+ * 0xC0000005 at process exit). lua_close runs full userdata __gc before
+ * tearing down the stack, so a planted sentinel clears the map while the
+ * state is still open. */
+static int hook_registry_guard_gc(lua_State*) {
+  hook_fns().clear();
+  hook_keys().clear();
+  return 0;
+}
+
+void register_grad_hooks(sol::table& mod) {
+  /* Plant the close-guard (idempotent -- one per state). */
+  lua_State* L = mod.lua_state();
+  if (lua_getfield(L, LUA_REGISTRYINDEX,
+                   "paddle_core.hook_registry_guard") == LUA_TNIL) {
+    lua_pop(L, 1);
+    lua_newuserdata(L, 1);              // dummy block; its metatable acts
+    if (luaL_newmetatable(L, "paddle_core.hook_registry_guard")) {
+      lua_pushcfunction(L, hook_registry_guard_gc);
+      lua_setfield(L, -2, "__gc");
+    }
+    lua_setmetatable(L, -2);
+    lua_setfield(L, LUA_REGISTRYINDEX, "paddle_core.hook_registry_guard");
+  } else {
+    lua_pop(L, 1);
+  }
+  /* core.register_grad_hook(t, fn) -> hook_id */
+  mod.set_function(
+      "register_grad_hook",
+      [](const LuaTensor& t, sol::function fn) -> int64_t {
+        int64_t user = ++g_hook_seq;
+        int64_t id = pd_tensor_register_grad_hook(
+            t.h, &lua_grad_hook_trampoline,
+            reinterpret_cast<void*>(static_cast<intptr_t>(user)));
+        pd::check();
+        hook_fns()[user] = std::move(fn);
+        hook_keys()[{t.h, id}] = user;
+        return id;
+      });
+  /* core.remove_grad_hook(t, hook_id) -- unknown id is a no-op. */
+  mod.set_function(
+      "remove_grad_hook",
+      [](const LuaTensor& t, int64_t id) {
+        auto& keys = hook_keys();
+        auto it = keys.find({t.h, id});
+        if (it != keys.end()) {
+          hook_fns().erase(it->second);
+          keys.erase(it);
+        }
+        pd_tensor_remove_grad_hook(t.h, id);
+        pd::check();
+        return 0;
+      });
 }
 
 }  // namespace pd

@@ -509,6 +509,69 @@ describe("Tensor detach / clear_gradient / name / element_size / tolist",
     assert(tostring(x.place) == "Place(cpu)", "repr: " .. tostring(x.place))
   end)
 
+  it("register_hook observes the incoming gradient (nil keeps it)", function()
+    local w = full({ 2 }, 2.0, F32)
+    w:set_stop_gradient(false)
+    local seen = {}
+    local h = w:register_hook(function(grad)
+      seen[1] = grad:item(1)
+      return nil                        -- Python None: keep the gradient
+    end)
+    local y = core.pd_op_sum(core.pd_op_multiply(w, w), {}, 0, 0)
+    y:backward()                        -- dw = 2w = 4.0
+    assert(seen[1] == 4.0, "hook saw the incoming gradient")
+    assert(w:grad():item(1) == 4.0, "nil return keeps the gradient")
+    h:remove()
+  end)
+
+  it("a hook's return value replaces the gradient", function()
+    local w = full({ 2 }, 2.0, F32)
+    w:set_stop_gradient(false)
+    local hh = w:register_hook(function(grad) return grad * 2 end)
+    local y = core.pd_op_sum(core.pd_op_multiply(w, w), {}, 0, 0)
+    y:backward()                        -- dw would be 4.0; hook doubles -> 8.0
+    assert(w:grad():item(1) == 8.0, "replaced gradient: " ..
+      tostring(w:grad():item(1)))
+    hh:remove()
+  end)
+
+  it("hooks fire on non-leaf tensors (the loss sees the seed)", function()
+    local x = full({ 2 }, 1.0, F32)
+    x:set_stop_gradient(false)
+    local y = core.pd_op_sum(core.pd_op_multiply(x, x), {}, 0, 0)
+    local seen = {}
+    local h = y:register_hook(function(grad)
+      seen[1] = grad:item()             -- 0-d seed gradient = 1.0
+      return nil
+    end)
+    y:backward()
+    assert(seen[1] == 1.0, "non-leaf hook saw the seed: " .. tostring(seen[1]))
+    assert(x:grad():item(1) == 2.0, "x.grad == 2x")
+    h:remove()
+  end)
+
+  it("register_hook rejects stop_gradient; remove stops firing", function()
+    local s = full({ 2 }, 1.0, F32)     -- fresh: stop_gradient=true by default
+    local ok1, e1 = pcall(function()
+      return s:register_hook(function() end)
+    end)
+    assert(not ok1 and tostring(e1):find("stop gradient", 1, true),
+      "stop_gradient tensor rejected: " .. tostring(e1))
+    local w = full({ 2 }, 2.0, F32)
+    w:set_stop_gradient(false)
+    local n = 0
+    local h = w:register_hook(function() n = n + 1; return nil end)
+    local function run()
+      local y = core.pd_op_sum(core.pd_op_multiply(w, w), {}, 0, 0)
+      y:backward()
+    end
+    run()
+    assert(n == 1, "hook fired once")
+    h:remove()
+    run()
+    assert(n == 1, "hook did not fire after remove")
+  end)
+
   it("tolist() nests the values (0-d unwraps to scalar)", function()
     assert(z:tolist() == 2.5, "0-d -> scalar")
     local a = paddle.to_tensor{ { 1.5, 2.5 }, { 3.5, 4.5 } }
