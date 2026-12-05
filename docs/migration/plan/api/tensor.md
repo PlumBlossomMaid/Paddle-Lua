@@ -144,6 +144,11 @@ paddle.from_insight{array}  -- insight.Array → Tensor
 对应上游 `x.numpy()`(`framework.py:1981`,返回 numpy array)。
 命名铁律特例(D26):numpy → Insight。
 
+✅ **2026-12-05 落地**:`x:to_insight()` → `ins.from_dlpack(shape, code, bytes)`
+(`insight_lua.cpp:1025`),`paddle.from_insight(arr)` → `pd_dtype` 映射 +
+`core.from_host_bytes`(0-d 走 `{1}` + `pd_op_squeeze({})`)。**拷贝语义**
+(`to_host_bytes` 先物化 strides,Q-30);DLPack 零拷贝 C 面是 Q-22 后续。
+
 ---
 
 ## 3. index 语义参数

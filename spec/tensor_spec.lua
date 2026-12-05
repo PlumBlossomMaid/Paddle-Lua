@@ -550,8 +550,7 @@ describe("Tensor detach / clear_gradient / name / element_size / tolist",
     h:remove()
   end)
 
-  it("register_hook rejects stop_gradient; remove stops firing", function()
-    local s = full({ 2 }, 1.0, F32)     -- fresh: stop_gradient=true by default
+  it("register_hook rejects stop_gradient; remove stops firing", function()    local s = full({ 2 }, 1.0, F32)     -- fresh: stop_gradient=true by default
     local ok1, e1 = pcall(function()
       return s:register_hook(function() end)
     end)
@@ -599,5 +598,62 @@ describe("Tensor detach / clear_gradient / name / element_size / tolist",
     assert(not ok3, "set_name(5) rejected: " .. tostring(e3))
     local ok4, e4 = pcall(function() return x:tolist(1) end)
     assert(not ok4, "tolist(1) rejected: " .. tostring(e4))
+  end)
+end)
+
+-- Insight7 interop (D26): x:to_insight() -> insight.Array; paddle.from_insight
+-- (plan/api/tensor.md sec.2.4; upstream face is x.numpy(), framework.py:1981).
+-- COPY-based over host bytes (to_host_bytes materializes strides, Q-30);
+-- zero-copy DLPack crossing is Q-22. Insight7 is a SOFT dependency -- the
+-- requires are pcall'd, so these cases SKIP (count as pass) when absent.
+describe("Tensor <-> Insight7", function()
+  local ok_ins = pcall(require, "insight")
+  if not ok_ins then
+    print("SKIP Insight7 interop: insight module not loadable")
+    return
+  end
+
+  it("to_insight() -> Array with shape preserved", function()
+    local a = paddle.to_tensor{ { 1.5, 2.5 }, { 3.5, 4.5 } }
+    local arr = a:to_insight()
+    assert(type(arr) == "userdata", "Array is a userdata")
+    assert(arr.ndim == 2 and arr.shape[1] == 2 and arr.shape[2] == 2,
+      "shape preserved")
+  end)
+
+  it("paddle.from_insight() -> Tensor round-trip", function()
+    local a = paddle.to_tensor{ { 1.5, 2.5 }, { 3.5, 4.5 } }   -- float32
+    local back = paddle.from_insight(a:to_insight())
+    assert(back:shape()[1] == 2 and back:shape()[2] == 2, "shape back")
+    assert(back:dtype() == a:dtype(), "dtype preserved")
+    assert(back:item(1) == 1.5 and back:item(2) == 2.5
+      and back:item(4) == 4.5, "values back")
+  end)
+
+  it("int64 and 0-d round-trip", function()
+    local i = paddle.to_tensor{ 7, 8 }                -- int64
+    local ib = paddle.from_insight(i:to_insight())
+    assert(ib:dtype() == i:dtype() and ib:item(1) == 7 and ib:item(2) == 8,
+      "int64 round-trip")
+    local s = full({}, 2.5, F32)                      -- 0-d float32
+    local sb = paddle.from_insight(s:to_insight())
+    assert(#sb:shape() == 0 and sb:item() == 2.5, "0-d round-trip")
+  end)
+
+  it("to_insight() on a strided view reads materialized strides", function()
+    local a = paddle.to_tensor{ { 1.0, 2.0, 3.0 }, { 4.0, 5.0, 6.0 } }
+    local arr = a.T:to_insight()          -- Q-30 materialization
+    assert(arr.shape[1] == 3 and arr.shape[2] == 2, "transposed shape")
+    local back = paddle.from_insight(arr)
+    assert(back:item(1) == 1.0 and back:item(2) == 4.0
+      and back:item(3) == 2.0, "transposed values")
+  end)
+
+  it("keeps the argument contracts", function()
+    local ok1, e1 = pcall(function() return x:to_insight(1) end)
+    assert(not ok1 and tostring(e1):find("too many arguments", 1, true),
+      "to_insight(1) rejected: " .. tostring(e1))
+    local ok2, e2 = pcall(paddle.from_insight, 5)
+    assert(not ok2, "from_insight(5) rejected: " .. tostring(e2))
   end)
 end)

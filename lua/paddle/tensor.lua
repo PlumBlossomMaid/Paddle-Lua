@@ -1134,6 +1134,104 @@ METHODS.tolist = rule {
   return (build_nested(dims, 1, ndim, dt, esize, bytes, 1))
 end)
 
+-- ---------------------------------------------------------------------
+-- Insight7 interop (D26: Insight replaces numpy's position). Both faces
+-- are COPY-based over host bytes: to_host_bytes materializes any strided
+-- view (Q-30) so the payload is row-major; a zero-copy DLPack crossing on
+-- the C side is the Q-22 follow-up. Insight7 stays a SOFT dependency --
+-- the require happens per call and a missing module raises a clear error.
+-- ---------------------------------------------------------------------
+local INS_DTYPE_CODE = {
+  [1] = "b1",   -- BOOL
+  [2] = "u1",   -- UINT8
+  [3] = "i1",   -- INT8
+  [4] = "u2",   -- UINT16
+  [5] = "i2",   -- INT16
+  [6] = "u4",   -- UINT32
+  [7] = "i4",   -- INT32
+  [8] = "u8",   -- UINT64
+  [9] = "i8",   -- INT64
+  [10] = "f4",  -- FLOAT32
+  [11] = "f8",  -- FLOAT64
+  [12] = "c8",  -- COMPLEX64
+  [13] = "c16", -- COMPLEX128
+  [15] = "f2",  -- FLOAT16
+}
+
+local function insight_or_error(who)
+  local ok, ins = pcall(require, "insight")
+  if not ok then
+    error("paddle: " .. who .. " needs Insight7 (D26) -- install the "
+      .. "insight module first", 2)
+  end
+  return ins
+end
+
+-- t:to_insight() -- Tensor -> insight.Array (the numpy position, D26; the
+-- upstream face is x.numpy(), framework.py:1981). Row-major host bytes ->
+-- ins.from_dlpack(shape, dtype-code, bytes) (insight_lua.cpp:1025 -- the
+-- convenience from-bytes path accepts numpy-style codes).
+METHODS.to_insight = rule {
+  { name = "self", type = is_tensor, doc = "the tensor" },
+  doc = "the values as an insight.Array (a copy; needs Insight7, D26)",
+}(function(t)
+  local ins = insight_or_error("to_insight()")
+  local dt = c_method("dtype")(t)
+  local code = INS_DTYPE_CODE[dt]
+  if code == nil then
+    error("paddle: to_insight(): unsupported dtype "
+      .. "(bfloat16/float8/pstring)", 2)
+  end
+  return ins.from_dlpack(c_method("shape")(t), code,
+                         c_method("to_host_bytes")(t))
+end)
+
+-- paddle.from_insight(arr) -- insight.Array -> Tensor (api/tensor.md
+-- sec.2.4). Reads shape/dtype/bytes off the DLPack view (insight_lua.cpp
+-- :1011 to_dlpack / :1108 bytes -- a COPY of the logical payload, so
+-- strided views are safe) and mints a fresh CPU tensor via the same
+-- host-buffer path the transforms use (transforms/init.lua ToTensor).
+-- A 0-d Array goes through a {1} tensor + squeeze (from_host_bytes
+-- requires ndim >= 1; pd_op_squeeze with no axis drops size-1 dims).
+local function is_userdata(v) return type(v) == "userdata" end
+
+M.from_insight = rule {
+  { name = "array", type = is_userdata, doc = "an insight.Array" },
+  doc = "an insight.Array -> a new CPU Tensor (a copy; needs Insight7)",
+}(function(arr)
+  local ins = insight_or_error("from_insight()")
+  local dlm = ins.to_dlpack(arr)
+  local bytes = dlm:bytes()   -- method, NOT a property (insight_lua.cpp:1108)
+  local dims = dlm.shape      -- 1-based
+  local dt = dlm.dtype
+  dlm:release()
+  local pd_dt
+  if dt == ins.bool then pd_dt = paddle_core.PD_DTYPE_BOOL
+  elseif dt == ins.uint8 then pd_dt = paddle_core.PD_DTYPE_UINT8
+  elseif dt == ins.int8 then pd_dt = paddle_core.PD_DTYPE_INT8
+  elseif dt == ins.uint16 then pd_dt = paddle_core.PD_DTYPE_UINT16
+  elseif dt == ins.int16 then pd_dt = paddle_core.PD_DTYPE_INT16
+  elseif dt == ins.uint32 then pd_dt = paddle_core.PD_DTYPE_UINT32
+  elseif dt == ins.int32 then pd_dt = paddle_core.PD_DTYPE_INT32
+  elseif dt == ins.uint64 then pd_dt = paddle_core.PD_DTYPE_UINT64
+  elseif dt == ins.int64 then pd_dt = paddle_core.PD_DTYPE_INT64
+  elseif dt == ins.float16 then pd_dt = paddle_core.PD_DTYPE_FLOAT16
+  elseif dt == ins.float32 then pd_dt = paddle_core.PD_DTYPE_FLOAT32
+  elseif dt == ins.float64 then pd_dt = paddle_core.PD_DTYPE_FLOAT64
+  elseif dt == ins.complex64 then pd_dt = paddle_core.PD_DTYPE_COMPLEX64
+  elseif dt == ins.complex128 then pd_dt = paddle_core.PD_DTYPE_COMPLEX128
+  end
+  if pd_dt == nil then
+    error("paddle: from_insight(): unsupported Array dtype", 2)
+  end
+  local place = paddle_core.pd_place_new(paddle_core.PD_PLACE_CPU, 0)
+  if #dims == 0 then
+    local t1 = paddle_core.from_host_bytes(bytes, { 1 }, pd_dt, place)
+    return paddle_core.pd_op_squeeze(t1, {})
+  end
+  return paddle_core.from_host_bytes(bytes, dims, pd_dt, place)
+end)
+
 -- x:backward(grad_tensors?, retain_graph?) -- ONE bottom layer with
 -- paddle.autograd.backward (api/autograd.md sec.6 ②): this wrapper
 -- delegates to core.backward so retain-graph / accumulation semantics

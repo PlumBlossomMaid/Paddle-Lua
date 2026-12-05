@@ -92,8 +92,10 @@ M.is_compiled_with_cuda = device.is_compiled_with_cuda
 -- ANY tensor is used, so this is an eager require with no named export --
 -- the LuaTensor type itself is what users touch, created via
 -- paddle_core.tensor{...} (paddle.to_tensor / paddle.tensor are on the
--- top-level op layer, top_ops.lua).
-require "paddle.tensor"
+-- top-level op layer, top_ops.lua). from_insight is the one module-level
+-- export (Tensor -> Array is a method, Tensor:to_insight()).
+local tensor_mod = require "paddle.tensor"
+M.from_insight = tensor_mod.from_insight
 
 -- ---- P7 serialization (top-level save/load, inventory.md:439-440) ----
 -- Top-level FUNCTIONS, not a submodule: paddle.save{t, path} /
