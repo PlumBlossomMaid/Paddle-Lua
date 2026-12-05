@@ -44,7 +44,7 @@
 | `x.shape` | `framework.py:2483` | `x:shape()` 方法(Paddle 顶层同名函数也是方法来源);返回 `pl.List`(1-based 尺寸,§2.2) |
 | `x.ndim` | 属性 | `x:ndim()`;number |
 | `x.dtype` | `framework.py:2507` | `x:dtype()`;`paddle.dtype` 值 |
-| `x.place` | 属性 | `x:place()`;`paddle.Place` 值 |
+| `x.place` | 属性 | `x.place`(ATTRS 属性,与 `x.T` 同形);`paddle.Place` 值 |
 | `x.stop_gradient` | `framework.py:2339/2372` | `x:stop_gradient()` getter + `x:set_stop_gradient(v)` setter(不是可写属性,见 §6) |
 | `x.grad` | 属性 | `x:grad()`;无梯度时 nil |
 | `x.name` | `framework.py:2435/2479` | `x:name()` / `x:set_name()`(调试用) |
@@ -227,7 +227,9 @@ local back = paddle.from_insight(arr)
 
 **② 5.1 的 `#x` 拿不到形状。** `__len` 元方法对 table 类型生效,对 usertype
 在 5.1 上无效(C3)。`#x` 会得到 nil 或运行时错误 —— 文档和示例一律
-`x:shape()` / `x:len()`。5.2+ 可补 `__len`(返回元素总数 `numel`,不是第一维)。
+`x:shape()` / `x:len()`。5.2+ 补了 `__len`(✅ 2026-12-05,`mt.__len` 直挂);
+注意 Python `len(t)` 是 **`shape[0]`**,不是元素总数 `numel`
+(`math_op_patch.py:271-279 _len_`;0-d 直接报错)。
 
 **③ `stop_gradient` 是 getter/setter 对。** sol2 没有可写属性;Lua 侧
 `x:set_stop_gradient(v)`。⚠️ 与 `requires_grad`(PyTorch 名)是**取反且默认值也反**
@@ -254,7 +256,7 @@ API 写两套解析。
 | 项 | 状态 |
 |---|---|
 | 算子方法全量(约 200+) | **P3 生成器批量挂载**;P5 先挂训练必需(minimum: add/sub/mul/div/abs/exp/log/sum/mean/max/min/reshape/transpose/argmax/backward) |
-| `__len` 元方法(5.2+) | P5 顺手做;5.1 用 `x:len()` |
+| `__len` 元方法(5.2+) | ✅ 2026-12-05:`mt.__len` 直挂(`== shape[0]`);5.1 用 `x:len()` |
 | `x[i] = v` 赋值(`__newindex`) | **v1 不做**。sol2 默认 `__newindex` 拒绝并报可读错误("no defined new_index operation",实测 2026-10-25),安全失败不静默。落地走 `set_value` 算子(05-tensor.md §6 同口径:布尔掩码用 `paddle.masked_select`) |
 | `register_hook` | P6 autograd 一起做(`autograd.md`) |
 | `tolist` | ✅ **2026-12-05 落地**:`to_host_bytes` 逐元素解码成嵌套表(0-d 解包为标量),不依赖 Insight7;strided 视图走 Q-30 的物化布局 |

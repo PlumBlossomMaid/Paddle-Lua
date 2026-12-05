@@ -496,6 +496,19 @@ describe("Tensor detach / clear_gradient / name / element_size / tolist",
       "bool -> 1")
   end)
 
+  it("len() == shape[0]; 0-D rejected", function()
+    assert(x:len() == 2, "len == first dim")
+    assert(paddle.to_tensor{ 1, 2, 3 }:len() == 3, "1-D len == 3")
+    local ok, e = pcall(function() return z:len() end)
+    assert(not ok and tostring(e):find("0-D", 1, true),
+      "0-D len rejected: " .. tostring(e))
+  end)
+
+  it("x.place is a Place value (attribute)", function()
+    assert(x.place == paddle.CPUPlace(), "x.place == CPUPlace()")
+    assert(tostring(x.place) == "Place(cpu)", "repr: " .. tostring(x.place))
+  end)
+
   it("tolist() nests the values (0-d unwraps to scalar)", function()
     assert(z:tolist() == 2.5, "0-d -> scalar")
     local a = paddle.to_tensor{ { 1.5, 2.5 }, { 3.5, 4.5 } }

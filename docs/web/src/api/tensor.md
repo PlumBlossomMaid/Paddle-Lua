@@ -12,6 +12,8 @@
 | `x:ndim()` | 维数 |
 | `x:dtype()` | 数据类型(`paddle_core.PD_DTYPE_*` 枚举值;显示名用 `paddle.to_name`——`paddle.dtype` 的成员在 require 时已展平到顶层) |
 | `x:numel()` | 元素总数 |
+| `x:len()` | Python `len(x)` == 第一维尺寸(0-d 报错);5.1 用此显式方法,5.2+ 也绑了 `#x` |
+| `x.place` | 属性,`Place` 值(`x.place == paddle.CPUPlace()`;与 `x.T` 同为属性) |
 | `x:is_contiguous()` | 是否连续 |
 | `x:place_kind_index()` | 所在设备(kind + 0-based 设备号) |
 | `x:item([i])` | 取元素为 Lua 标量;0-d 直接取,带 1-based 平铺下标 `x:item(i)` |

@@ -921,6 +921,23 @@ METHODS.numel = rule {
   { name = "self", type = is_tensor, doc = "the tensor" },
 }(function(t) return c_method("numel")(t) end)
 
+-- t:len() -- Python len(t) == shape[0] (math_op_patch.py:271-279 _len_;
+-- "len() of a 0-D tensor is wrong"). 5.1 has no __len on userdata, so the
+-- explicit method is the primary form; mt.__len below covers 5.2+ (#x).
+METHODS.len = rule {
+  { name = "self", type = is_tensor, doc = "the tensor" },
+}(function(t)
+  local dims = c_method("shape")(t)
+  if #dims == 0 then
+    error("paddle: len() of a 0-D tensor is wrong", 2)
+  end
+  return dims[1]
+end)
+
+-- #x on 5.2+ (ignored on 5.1/LuaJIT, which never consult __len on
+-- userdata -- api/tensor.md sec.1.3 pitfall 2).
+mt.__len = function(t) return METHODS.len(t) end
+
 METHODS.dtype = rule {
   { name = "self", type = is_tensor, doc = "the tensor" },
 }(function(t) return c_method("dtype")(t) end)
