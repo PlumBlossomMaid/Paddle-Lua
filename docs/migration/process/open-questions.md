@@ -258,13 +258,16 @@
 | 遗留 | GPU 版 `build-test-cuda\paddle_core.dll` 仍是旧代码，需用同款流程（CUDA 构建环境）重编才吃到此修复；CUDA 套件按用户裁定搁置 |
 
 
-### Q-31 · GPU 版 CUDA 全量 busted 同进程退出崩(批 15 后出现)
+### Q-31 · GPU 版 CUDA 全量 busted 同进程崩 —— ✅ 已关闭(2026-12-06,**非产品 bug,是 harness 混用**)
 
 | | |
 |---|---|
-| 现象 | `busted64_cuda.bat` 全量(两 spec 同进程)4 连崩 0xC0000005、零输出;单跑 `cuda_spec`(5/5)与 `custom_gpu_spec`(1/1)各自全绿。批 15(同日早些)全量绿过两次 |
-| 已排查 | A/B:临时回退到裸表 shape() 版全量同崩同签名 ⇒ **与 Size/argrule 化改动无关**;缓冲输出随崩丢失,是否全过不可见 |
-| 裁定 | 用户 2026-12-04:「环境问题先放着」。待安静机复跑确认;若复现,再按 Q-25 收尾竞态族深挖(两 spec 各自末尾已带 settle) |
+| 现象 | `busted64_cuda.bat` 无参跑(读到 `.busted` CPU 配置)4 连崩 0xC0000005、零输出;单跑 `cuda_spec`(5/5)与 `custom_gpu_spec`(1/1)各自全绿 |
+| 已排查 | A/B:临时回退到裸表 shape() 版全量同崩同签名 ⇒ 与 Size/argrule 化改动无关(2026-12-04) |
+| **根因(cdb 现场,2026-12-06)** | 崩在**加载阶段**不是退出:`ModLoad` 里先加载 `build-test\paddle_core.dll`(**CPU 版**),再加载 `build-test-cuda\phi.dll`(**GPU 版**)——`.busted` 的每个 CPU spec 开头都有 `package.cpath = "./build-test/?.dll;" .. cpath`(spec cpath 显式前置 CPU 目录),而 CUDA 启动器的 PATH 里是 GPU 的 `phi.dll/common.dll`。两版本链进一个进程 → `paddle::framework::InitDevices` → `phi!memory_utils::Copy` 里 `call r10`(`r10=abababab...` 未初始化堆模式)AV |
+| **证据** | ① 产品场景不崩:GPU 脚本(`ones/sum`)与训练循环(50 轮 matmul 前反向)、`luajit -i` 交互 REPL 自然退出全部 **RC=0**;② 正确跑法 `busted64_cuda.bat spec-cuda`(两 spec 同进程)**6/6, BUSTED=0**;③ cdb 栈与 ModLoad 顺序见本条 |
+| 修法(harness) | `busted64_cuda.bat`:无参默认跑 `spec-cuda`(不读 `.busted`);参数含 `spec` 但不含 `spec-cuda` 时**拒绝执行**并给出两条正确入口(CPU 用 busted64.bat)。脚本为本地启动器(不入库) |
+| 附带教训 | **app 目录优先于 PATH**:vcpkg `tools\luajit\` 里放过 CPU paddle DLL 副本时,即使 CPU 启动器把 build-nopy 放 PATH 首位也会被盖掉(实测 CPU 全量崩);换 GPU 副本又反过来毒害 CPU。该目录内**不放任何 paddle DLL**,由每个启动器/用户 PATH 决定版本 |
 
 
 ## 2. 已关闭
