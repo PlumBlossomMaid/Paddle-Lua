@@ -92,7 +92,7 @@ function M.to_pd_dtype(name)
   return v
 end
 
--- paddle_core.PD_DTYPE_* integer -> canonical name (for tensor:dtype()
+-- paddle_core.PD_DTYPE_* integer -> canonical name (for tensor.dtype
 -- and friends). Reverse map built lazily.
 local pd_to_name = nil
 function M.to_name(pd_dtype)

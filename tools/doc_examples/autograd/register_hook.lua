@@ -17,7 +17,7 @@ w:set_stop_gradient(false)
 local y = paddle.sum{ x * w }       -- dy/dx = w = 1
 y:backward()
 print(seen)                         -- 1.0 (the incoming gradient)
-print(x:grad():item(1))             -- 1.0 (hook returned grad unchanged)
+print(x.grad:item(1))             -- 1.0 (hook returned grad unchanged)
 
 -- remove the hook; a later backward no longer runs it
 h:remove()

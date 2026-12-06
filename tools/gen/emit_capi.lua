@@ -986,7 +986,9 @@ local function emit_all(ops, outdir, sha)
   end
   header[#header + 1] = ""
   header[#header + 1] = "#endif  /* PADDLE_LUA_CAPI_GEN_H */"
-  local hf, herr = io.open(outdir .. "/ops_gen.h", "w")
+  -- "wb": LF-only products (text mode would write CRLF on Windows and make
+  -- the regen-diff gate see phantom drift; .gitattributes eol=lf, 2026-12-06)
+  local hf, herr = io.open(outdir .. "/ops_gen.h", "wb")
   assert(hf, "emit_capi: cannot write ops_gen.h: " .. tostring(herr))
   hf:write(table.concat(header, "\n") .. "\n")
   hf:close()
@@ -1069,7 +1071,7 @@ local function emit_all(ops, outdir, sha)
       end
     end
     local f = "ops_" .. letter .. ".cc"
-    local fh, err = io.open(outdir .. "/" .. f, "w")
+    local fh, err = io.open(outdir .. "/" .. f, "wb")
     assert(fh, "emit_capi: cannot write " .. f .. ": " .. tostring(err))
     fh:write(table.concat(cc, "\n"))
     fh:close()

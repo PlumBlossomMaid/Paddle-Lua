@@ -718,7 +718,7 @@ end
 local function to_tensor_impl(data, dt, place, stop_gradient)
   if is_tensor(data) then
     local out = data
-    if dt ~= nil and out:dtype() ~= dtype.to_pd_dtype(dt) then
+    if dt ~= nil and out.dtype ~= dtype.to_pd_dtype(dt) then
       out = gen("cast")(data, dtype.to_pd_dtype(dt))
     end
     out:set_stop_gradient(stop_gradient)

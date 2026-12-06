@@ -275,7 +275,7 @@ local criterion = nn.BCELoss{}
 local input = paddle.full{ {2, 3}, 0.5 }   -- probability after sigmoid
 local label = paddle.full{ {2, 3}, 1.0 }
 local loss = criterion(input, label)
-print(loss:ndim())                         -- 0
+print(loss.ndim)                         -- 0
 </code></pre><div class="pager"><a href="../../../api/nn/layers/AvgPool3D.html">← paddle.nn.AvgPool3D</a><a href="../../../api/nn/layers/BCEWithLogitsLoss.html">→ paddle.nn.BCEWithLogitsLoss</a></div>
 </main>
 <aside class="toc"><div class="toc-title">本页目录</div>

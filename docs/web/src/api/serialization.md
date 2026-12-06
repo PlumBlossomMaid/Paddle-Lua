@@ -36,7 +36,7 @@ local x = paddle.ones{ 4, 4 }
 paddle.save{ obj = x, path = "t.pt" }
 
 local y = paddle.load{ path = "t.pt" }
-print(y:shape())   -- paddle.Size([4, 4])
+print(y:shape())   -- paddle.Size({4, 4})
 ```
 
 ## nn.Layer 的权重

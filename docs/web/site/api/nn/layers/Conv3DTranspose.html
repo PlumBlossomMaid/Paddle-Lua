@@ -273,7 +273,7 @@ local nn = paddle.nn
 
 local conv = nn.Conv3DTranspose{ in_channels = 2, out_channels = 4, kernel_size = 3, padding = 1 }
 local x = paddle.ones{ 1, 2, 4, 4, 4 }
-print(conv(x):shape())                      -- paddle.Size([1, 4, 4, 4, 4])
+print(conv(x):shape())                      -- paddle.Size({1, 4, 4, 4, 4})
 </code></pre><div class="pager"><a href="../../../api/nn/layers/Conv3D.html">← paddle.nn.Conv3D</a><a href="../../../api/nn/layers/CrossEntropyLoss.html">→ paddle.nn.CrossEntropyLoss</a></div>
 </main>
 <aside class="toc"><div class="toc-title">本页目录</div>

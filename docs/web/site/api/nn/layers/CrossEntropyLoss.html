@@ -275,7 +275,7 @@ local criterion = nn.CrossEntropyLoss{ reduction = &quot;mean&quot; }   -- all c
 local logits = paddle.full{ {2, 3}, 0.5 }                     -- [N, C]
 local label = paddle.full{ {2}, 1, &quot;int64&quot; }                 -- 1-based class id
 local loss = criterion(logits, label)
-print(loss:ndim())                                           -- 0 (scalar)
+print(loss.ndim)                                           -- 0 (scalar)
 </code></pre><div class="pager"><a href="../../../api/nn/layers/Conv3DTranspose.html">← paddle.nn.Conv3DTranspose</a><a href="../../../api/nn/layers/Dropout.html">→ paddle.nn.Dropout</a></div>
 </main>
 <aside class="toc"><div class="toc-title">本页目录</div>

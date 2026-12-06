@@ -47,7 +47,7 @@ describe("paddle.vision.transforms", function()
     local arr = insight.from_dlpack({ 2, 3 }, "u1",
       string.char(0, 255, 17, 128, 64, 200))
     local t = T.ToTensor{}(arr)
-    assert(t:ndim() == 3, "ToTensor 2D -> 3D")
+    assert(t.ndim == 3, "ToTensor 2D -> 3D")
     local shp = t:shape()
     assert(shp[1] == 1 and shp[2] == 2 and shp[3] == 3,
            ("ToTensor shape {1,2,3} (got %d,%d,%d)")
@@ -134,7 +134,7 @@ describe("paddle.vision.transforms", function()
     -- (not uint8: no /255) -> single-element Tensor == 1.0
     local one = insight.Array{ 1.0 }:reshape{ 1, 1, 1 }
     local out = pipe(one)
-    assert(out:ndim() == 3, "Compose output is a tensor (boundary)")
+    assert(out.ndim == 3, "Compose output is a tensor (boundary)")
     assert(out:numel() == 1, "Compose keeps single element")
     assert(close_to(out:item(), 1.0, 1e-6),
            ("Compose normalize+tensor [[1.0]] == 1.0 (got %s)")
@@ -148,9 +148,9 @@ describe("paddle.vision.transforms", function()
     } }
     local u8one = insight.from_dlpack({ 1, 1, 1 }, "u1", string.char(255))
     local out_u8 = pipe_u8(u8one)
-    assert(out_u8:dtype() == core.PD_DTYPE_FLOAT32,
+    assert(out_u8.dtype == core.PD_DTYPE_FLOAT32,
            ("Compose uint8 chain dtype FLOAT32 (got %s)")
-             :format(tostring(out_u8:dtype())))
+             :format(tostring(out_u8.dtype)))
     assert(close_to(out_u8:item(), 1.0, 1e-6),
            ("Compose uint8 (255-127.5)/127.5 == 1.0 (got %s)")
              :format(out_u8:item()))

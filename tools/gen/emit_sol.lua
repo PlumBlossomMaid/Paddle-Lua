@@ -437,7 +437,10 @@ local function emit_all(ops, outdir, sha)
     cc[#cc + 1] = ""
     cc[#cc + 1] = "}  // namespace pd"
     local f = "gen_ops_" .. letter .. ".cc"
-    local fh, err = io.open(outdir .. "/" .. f, "w")
+    -- "wb": LF-only products; text mode writes CRLF on Windows, which the
+    -- regen-diff gate reports as phantom drift (.gitattributes eol=lf,
+    -- 2026-12-06).
+    local fh, err = io.open(outdir .. "/" .. f, "wb")
     assert(fh, "emit_sol: cannot write " .. f .. ": " .. tostring(err))
     fh:write(table.concat(cc, "\n"))
     fh:close()

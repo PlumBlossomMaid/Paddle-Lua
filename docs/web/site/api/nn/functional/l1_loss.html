@@ -274,7 +274,7 @@ local F = paddle.nn.functional
 local input = paddle.full{ {2, 3}, 1.0 }
 local label = paddle.full{ {2, 3}, 0.0 }
 local loss = F.l1_loss{ input = input, label = label }
-print(loss:ndim())                      -- 0 (scalar, reduction=mean)
+print(loss.ndim)                      -- 0 (scalar, reduction=mean)
 </code></pre><div class="pager"><a href="../../../api/nn/functional/index.html">← paddle.nn.functional</a><a href="../../../api/nn/functional/layer_norm.html">→ paddle.nn.functional.layer_norm</a></div>
 </main>
 <aside class="toc"><div class="toc-title">本页目录</div>

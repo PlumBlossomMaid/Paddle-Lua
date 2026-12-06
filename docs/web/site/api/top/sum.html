@@ -272,12 +272,12 @@ local paddle = require &quot;paddle&quot;
 
 local x = paddle.full{ {2, 3}, 1.0 }
 local s = paddle.sum{ x }              -- full reduction -&gt; 0-d Tensor
-print(s:ndim())                        -- 0
+print(s.ndim)                        -- 0
 print(s:item())                        -- 6.0 (every element is 1)
 
 -- with an axis (1-based): sum over dim 1 -&gt; shape {3}
 local r = paddle.sum{ x = x, axis = 1, keepdim = false }
-print(r:shape())                       -- paddle.Size([3])
+print(r:shape())                       -- paddle.Size({3})
 </code></pre><div class="pager"><a href="../../api/top/subtract.html">← paddle.subtract</a><a href="../../api/top/to_tensor.html">→ paddle.to_tensor</a></div>
 </main>
 <aside class="toc"><div class="toc-title">本页目录</div>

@@ -275,7 +275,7 @@ local m = paddle.mean{ x }                        -- full mean -&gt; 0-d
 print(m:item())                                    -- 1.0
 
 local axis_mean = paddle.mean{ x = x, axis = 1, keepdim = false }
-print(axis_mean:shape())                           -- paddle.Size([3])
+print(axis_mean:shape())                           -- paddle.Size({3})
 </code></pre><div class="pager"><a href="../../api/top/maximum.html">← paddle.maximum</a><a href="../../api/top/minimum.html">→ paddle.minimum</a></div>
 </main>
 <aside class="toc"><div class="toc-title">本页目录</div>

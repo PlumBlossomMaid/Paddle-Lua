@@ -275,7 +275,7 @@ luarocks make rockspecs/paddle-lua-scm-1.rockspec
 <code>PADDLE_ROOT</code> 定位 Paddle 源码树。</p><h2 id="验证">验证</h2><pre data-lang="lua"><code>local paddle = require &quot;paddle&quot;
 print(paddle._version)
 local x = paddle.zeros{2, 3}
-print(x:shape())    -- paddle.Size([2, 3])
+print(x:shape())    -- paddle.Size({2, 3})
 </code></pre><h2 id="构建-libpaddle无-python">构建 libpaddle(无 Python)</h2><p>M0 已验证 Paddle 的 <code>WITH_PYTHON=OFF</code> + <code>ON_INFER=OFF</code> 训练态构建可行
 (见仓库 <code>docs/migration/process/</code> 的 M0_REPORT)。简要步骤:</p><pre data-lang="bash"><code>git clone https://github.com/PaddlePaddle/Paddle.git
 cd Paddle &amp;&amp; mkdir build &amp;&amp; cd build

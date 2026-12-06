@@ -208,9 +208,9 @@ describe("paddle.Tensor lua face", function()
   end)
 
   it("keeps the sol2 methods reachable (orig_index lookup wins)", function()
-    assert(x:ndim() == 2, "ndim")
+    assert(x.ndim == 2, "ndim")
     assert(x:numel() == 6, "numel")
-    assert(x:dtype() == core.PD_DTYPE_FLOAT32, "dtype")
+    assert(x.dtype == core.PD_DTYPE_FLOAT32, "dtype")
     assert(x:is_contiguous() == true, "is_contiguous (bool, Python-aligned)")
   end)
 
@@ -234,14 +234,14 @@ describe("paddle.Tensor lua face", function()
   it("promotes a number operand to the partner's shape and dtype", function()
     local o2 = core.pd_op_full({2, 2}, 1.0, core.PD_DTYPE_FLOAT32, cpu)
     local s1 = o2 + 5
-    assert(s1:item(1) == 6.0 and s1:dtype() == core.PD_DTYPE_FLOAT32,
+    assert(s1:item(1) == 6.0 and s1.dtype == core.PD_DTYPE_FLOAT32,
       "t + 5 scalar promote")
     local s2 = 5 + o2
     assert(s2:item(4) == 6.0, "5 + t scalar promote")
     local s3 = o2 * 2 - 1
     assert(s3:item(1) == 1.0, "chained scalar arithmetic")
     local i64 = core.pd_op_full({3}, 2, core.PD_DTYPE_INT64, cpu)
-    assert((i64 + 1):dtype() == core.PD_DTYPE_INT64, "int64 + 1 stays int64")
+    assert((i64 + 1).dtype == core.PD_DTYPE_INT64, "int64 + 1 stays int64")
     local oke = pcall(function() return "a" + o2 end)
     assert(not oke, "string operand rejected")
   end)
@@ -257,18 +257,13 @@ describe("paddle.Tensor lua face", function()
       "out-of-range guard reports 1-based 5")
   end)
 
-  it("takes no arguments in shape() (empty table == no args)", function()
-    local sh1 = x:shape()
-    assert(#sh1 == 2 and sh1[1] == 2 and sh1[2] == 3, "x:shape() {2,3}")
-    local sh2 = x:shape{}
-    assert(#sh2 == 2 and sh2[1] == 2 and sh2[2] == 3,
-      "x:shape{} == x:shape()")
-    local oks, es = pcall(function() return x:shape{ 1 } end)
-    assert(not oks and tostring(es):find("too many positional table arguments",
-      1, true), "x:shape{spec} rejected")
-    local okn, en = pcall(function() return x:shape(1) end)
-    assert(not okn and tostring(en):find("too many arguments", 1, true),
-      "x:shape(n) rejected")
+  it("exposes shape as a property AND a callable (Python getter, Lua idiom)",
+    function()
+    local sh1 = x.shape
+    assert(#sh1 == 2 and sh1[1] == 2 and sh1[2] == 3, "x.shape {2,3}")
+    assert(x.shape() == sh1, "x.shape() same Size")
+    assert(x:shape() == sh1, "x:shape() method sugar, same Size")
+    assert(x.shape[2] == 3, "index the property directly")
   end)
 end)
 
@@ -280,10 +275,6 @@ describe("Tensor method contracts (argrule self rule)", function()
     local ok1, e1 = pcall(function() return x:numel(1) end)
     assert(not ok1 and tostring(e1):find("too many arguments", 1, true),
       "x:numel(1) rejected (was silently ignored): " .. tostring(e1))
-    local ok2, e2 = pcall(function() return x:dtype{ 1 } end)
-    assert(not ok2 and tostring(e2):find(
-      "too many positional table arguments", 1, true),
-      "x:dtype{1} rejected: " .. tostring(e2))
   end)
 
   it("nudges ':' when '.' drops self", function()
@@ -304,20 +295,22 @@ describe("Tensor method contracts (argrule self rule)", function()
       "item integer check: " .. tostring(e3))
   end)
 
-  it("accepts the table call form (self merged)", function()
-    assert(x:ndim{} == 2, "x:ndim{} == x:ndim()")
-    assert(x:dtype{} == core.PD_DTYPE_FLOAT32, "x:dtype{}")
+  it("exposes the metadata getters as properties", function()
+    assert(x.ndim == 2, "x.ndim")
+    assert(x.dtype == core.PD_DTYPE_FLOAT32, "x.dtype")
+    assert(type(x.name) == "string", "x.name")
+    assert(x.grad == nil, "x.grad nil before backward")
     x:set_stop_gradient{ value = true }
-    assert(x:stop_gradient() == true, "set via the named table")
+    assert(x.stop_gradient == true, "set via the named table")
     x:set_stop_gradient{ value = false }
-    assert(x:stop_gradient() == false, "restored")
+    assert(x.stop_gradient == false, "restored")
   end)
 
   it("keeps Python truthiness for 0/1 bool arguments", function()
     x:set_stop_gradient(0)
-    assert(x:stop_gradient() == false, "0 is false (Python), not Lua-true")
+    assert(x.stop_gradient == false, "0 is false (Python), not Lua-true")
     x:set_stop_gradient(1)
-    assert(x:stop_gradient() == true, "1 is true")
+    assert(x.stop_gradient == true, "1 is true")
     x:set_stop_gradient(false)
   end)
 
@@ -349,14 +342,14 @@ describe("Tensor clone (== assign, stays in the graph)", function()
     local x0 = core.pd_op_full({2}, 1.0, F32, cpu)
     x0:set_stop_gradient(false)
     local cx = x0:clone()
-    assert(cx:stop_gradient() == false, "clone inherits stop_gradient=false")
+    assert(cx.stop_gradient == false, "clone inherits stop_gradient=false")
     -- y = cx^2 -> y.backward() -> the gradient must flow THROUGH the clone
-    -- back to the source (x0.grad == 2x, creation.py). cx:grad() stays nil
+    -- back to the source (x0.grad == 2x, creation.py). cx.grad stays nil
     -- because retain_grads is not ported (intermediates need it in Paddle);
     -- the source's populated grad is the proof the clone is in the graph.
     local y = core.pd_op_sum(core.pd_op_multiply(cx, cx), {}, 0, 0)
     y:backward()
-    local gx = x0:grad()
+    local gx = x0.grad
     assert(gx ~= nil and gx:item(1) == 2.0, "source grad flows: " ..
       tostring(gx and gx:item(1)))
   end)
@@ -385,10 +378,10 @@ describe("Tensor clone (== assign, stays in the graph)", function()
     local a = paddle.full{ { 2, 2 }, 3.0 }
     a:set_stop_gradient(false)
     local c = a:to{ dtype = "float64" }          -- cast path
-    assert(c:dtype() ~= a:dtype(), "dtype changed")
-    assert(c:stop_gradient() == false,
+    assert(c.dtype ~= a.dtype, "dtype changed")
+    assert(c.stop_gradient == false,
       "cast keeps stop_gradient=false (tensor_patch_methods.py:738)")
-    assert(a:to{}:stop_gradient() == false, "no-op to() keeps it too")
+    assert(a:to{}.stop_gradient == false, "no-op to() keeps it too")
   end)
 end)
 
@@ -468,10 +461,10 @@ describe("Tensor detach / clear_gradient / name / element_size / tolist",
     assert(d ~= w, "detach returns a new tensor")
     assert(d:item(1) == 3.0 and d:shape()[1] == 2,
       "same storage and shape")
-    assert(d:stop_gradient() == true,
+    assert(d.stop_gradient == true,
       "fresh autograd meta reports stop_gradient=true")
-    assert(w:stop_gradient() == false, "source keeps its grad state")
-    assert(d:name() == "leaf_w", "detach keeps the name")
+    assert(w.stop_gradient == false, "source keeps its grad state")
+    assert(d.name == "leaf_w", "detach keeps the name")
   end)
 
   it("clear_gradient() zeroes an accumulated leaf grad in place", function()
@@ -479,10 +472,10 @@ describe("Tensor detach / clear_gradient / name / element_size / tolist",
     w:set_stop_gradient(false)
     local y = core.pd_op_sum(core.pd_op_multiply(w, w), {}, 0, 0)
     y:backward()                       -- w.grad = 2w = 6.0 per element
-    local g = w:grad()
+    local g = w.grad
     assert(g ~= nil and g:item(1) == 6.0, "grad accumulated first")
     w:clear_gradient()
-    g = w:grad()
+    g = w.grad
     assert(g ~= nil and g:item(1) == 0.0 and g:item(2) == 0.0,
       "grad zeroed in place (same shell)")
   end)
@@ -492,9 +485,9 @@ describe("Tensor detach / clear_gradient / name / element_size / tolist",
     w:set_stop_gradient(false)
     local y = core.pd_op_sum(core.pd_op_multiply(w, w), {}, 0, 0)
     y:backward()
-    assert(w:grad() ~= nil, "grad accumulated first")
+    assert(w.grad ~= nil, "grad accumulated first")
     w:clear_gradient{ set_to_zero = false }
-    assert(w:grad() == nil, "grad memory holder released")
+    assert(w.grad == nil, "grad memory holder released")
   end)
 
   it("clear_grad() is the alias spelling", function()
@@ -503,15 +496,15 @@ describe("Tensor detach / clear_gradient / name / element_size / tolist",
     local y = core.pd_op_sum(core.pd_op_multiply(w, w), {}, 0, 0)
     y:backward()
     w:clear_grad()
-    local g = w:grad()
+    local g = w.grad
     assert(g ~= nil and g:item(2) == 0.0, "alias zeroes like clear_gradient")
   end)
 
   it("name() / set_name() round-trip", function()
     local t = full({ 2 }, 1.0, F32)
-    assert(type(t:name()) == "string", "name is a string")
+    assert(type(t.name) == "string", "name is a string")
     t:set_name("weights/0")
-    assert(t:name() == "weights/0", "set_name round-trips")
+    assert(t.name == "weights/0", "set_name round-trips")
   end)
 
   it("element_size() reports the dtype's element bytes", function()
@@ -546,7 +539,7 @@ describe("Tensor detach / clear_gradient / name / element_size / tolist",
     local y = core.pd_op_sum(core.pd_op_multiply(w, w), {}, 0, 0)
     y:backward()                        -- dw = 2w = 4.0
     assert(seen[1] == 4.0, "hook saw the incoming gradient")
-    assert(w:grad():item(1) == 4.0, "nil return keeps the gradient")
+    assert(w.grad:item(1) == 4.0, "nil return keeps the gradient")
     h:remove()
   end)
 
@@ -556,8 +549,8 @@ describe("Tensor detach / clear_gradient / name / element_size / tolist",
     local hh = w:register_hook(function(grad) return grad * 2 end)
     local y = core.pd_op_sum(core.pd_op_multiply(w, w), {}, 0, 0)
     y:backward()                        -- dw would be 4.0; hook doubles -> 8.0
-    assert(w:grad():item(1) == 8.0, "replaced gradient: " ..
-      tostring(w:grad():item(1)))
+    assert(w.grad:item(1) == 8.0, "replaced gradient: " ..
+      tostring(w.grad:item(1)))
     hh:remove()
   end)
 
@@ -572,7 +565,7 @@ describe("Tensor detach / clear_gradient / name / element_size / tolist",
     end)
     y:backward()
     assert(seen[1] == 1.0, "non-leaf hook saw the seed: " .. tostring(seen[1]))
-    assert(x:grad():item(1) == 2.0, "x.grad == 2x")
+    assert(x.grad:item(1) == 2.0, "x.grad == 2x")
     h:remove()
   end)
 
@@ -698,7 +691,7 @@ describe("Tensor <-> Insight7", function()
     local a = paddle.to_tensor{ { 1.5, 2.5 }, { 3.5, 4.5 } }   -- float32
     local back = paddle.from_insight(a:to_insight())
     assert(back:shape()[1] == 2 and back:shape()[2] == 2, "shape back")
-    assert(back:dtype() == a:dtype(), "dtype preserved")
+    assert(back.dtype == a.dtype, "dtype preserved")
     assert(back:item(1) == 1.5 and back:item(2) == 2.5
       and back:item(4) == 4.5, "values back")
   end)
@@ -706,7 +699,7 @@ describe("Tensor <-> Insight7", function()
   it("int64 and 0-d round-trip", function()
     local i = paddle.to_tensor{ 7, 8 }                -- int64
     local ib = paddle.from_insight(i:to_insight())
-    assert(ib:dtype() == i:dtype() and ib:item(1) == 7 and ib:item(2) == 8,
+    assert(ib.dtype == i.dtype and ib:item(1) == 7 and ib:item(2) == 8,
       "int64 round-trip")
     local s = full({}, 2.5, F32)                      -- 0-d float32
     local sb = paddle.from_insight(s:to_insight())

@@ -91,7 +91,12 @@ for _, y in ipairs({ y1, y2 }) do
 end
 
 -- run both generators IN PLACE (this is the point: hand-edits get
--- overwritten and then compared away)
+-- overwritten and then compared away). The interpreter must be the one
+-- RUNNING this script: there is no guarantee a bare `lua` is on PATH
+-- (2026-12-06 -- the old `lua ...` invocation silently no-op'd on this
+-- machine, turning the gate into a mere "worktree clean?" check).
+local LUA = (arg and arg[-1]) or "lua"
+if string.find(LUA, "%s") then LUA = '"' .. LUA .. '"' end
 local function run(cmd)
   local p = io.popen(cmd .. " 2>&1")
   local out = p:read("*a")
@@ -99,13 +104,13 @@ local function run(cmd)
   return out
 end
 
-local out = run("lua tools/gen/emit_capi.lua csrc/capi_gen " .. y1 .. " "
+local out = run(LUA .. " tools/gen/emit_capi.lua csrc/capi_gen " .. y1 .. " "
   .. y2 .. " --sha " .. sha)
 if string.find(out, "emit_capi FAIL") then
   io.stderr:write("regen_diff: emit_capi failed:\n" .. out)
   os.exit(1)
 end
-out = run("lua tools/gen/emit_lua.lua lua/paddle/_ops " .. y1 .. " "
+out = run(LUA .. " tools/gen/emit_lua.lua lua/paddle/_ops " .. y1 .. " "
   .. y2 .. " --sha " .. sha)
 if string.find(out, "emit_lua FAIL") then
   io.stderr:write("regen_diff: emit_lua failed:\n" .. out)
@@ -115,7 +120,7 @@ end
 -- Full emission (no --ops whitelist): the committed products are the
 -- complete 529-op set. csrc/sol's hand-written files are NOT touched by
 -- the generator and are not part of this check.
-out = run("lua tools/gen/emit_sol.lua csrc/sol " .. y1 .. " "
+out = run(LUA .. " tools/gen/emit_sol.lua csrc/sol " .. y1 .. " "
   .. y2 .. " --sha " .. sha)
 if string.find(out, "emit_sol FAIL") then
   io.stderr:write("regen_diff: emit_sol failed:\n" .. out)

@@ -41,14 +41,14 @@
 
 | 属性 | 来源 | Lua 形式 |
 |---|---|---|
-| `x.shape` | `framework.py:2483` | `x:shape()` 方法(Paddle 顶层同名函数也是方法来源);返回 `pl.List`(1-based 尺寸,§2.2) |
-| `x.ndim` | 属性 | `x:ndim()`;number |
-| `x.dtype` | `framework.py:2507` | `x:dtype()`;`paddle.dtype` 值 |
-| `x.place` | 属性 | `x.place`(ATTRS 属性,与 `x.T` 同形);`paddle.Place` 值 |
-| `x.stop_gradient` | `framework.py:2339/2372` | `x:stop_gradient()` getter + `x:set_stop_gradient(v)` setter(不是可写属性,见 §6) |
-| `x.grad` | 属性 | `x:grad()`;无梯度时 nil |
-| `x.name` | `framework.py:2435/2479` | `x:name()` / `x:set_name()`(调试用) |
-| `x.T` | `framework.py:2589` | `x:T()`;转置视图 |
+| `x.shape` | `framework.py:2483`;**C 侧 getter** `fluid/pybind/eager_properties.cc:1078` | **属性返回 `paddle.Size`**;`Size` 带 `__call`,所以 `x.shape` / `x.shape()` / `x:shape()` 三种写法等价(2026-12-06) |
+| `x.ndim` | 属性;C getter | `x.ndim`;number(旧方法形式已废) |
+| `x.dtype` | `framework.py:2507`;C getter `eager_properties.cc:1050` | `x.dtype`;`paddle_core.PD_DTYPE_*` 枚举值(旧 `x:dtype()` 已废) |
+| `x.place` | C getter `eager_properties.cc:1063` | `x.place`;`paddle.Place` 值(ATTRS 属性,与 `x.T` 同形) |
+| `x.stop_gradient` | `framework.py:2339/2372`;C getter | `x.stop_gradient` 值 + **`x:set_stop_gradient(v)`** setter(Lua 无属性赋值钩子,见 §6) |
+| `x.grad` | C getter `eager_properties.cc:276` | `x.grad`;无梯度时 nil |
+| `x.name` | `framework.py:2435/2479`;C getter | `x.name` 值 + `x:set_name(s)`(调试用) |
+| `x.T` | `framework.py:2589` | `x.T`;转置视图 |
 | `x.persistable` / `x.is_parameter` | `framework.py:2376/2408` | 静态侧属性,动态模式延后 |
 
 ### 1.3 魔法方法(元表)
@@ -192,7 +192,7 @@ paddle.from_insight{array}  -- insight.Array → Tensor
 |---|---|---|---|
 | 1 | `x[1:3, :]` | **`x["1:3, :"]`** | Lua 没有切片语法;字符串索引是 D14 定案(`lua_spec_to_cpp`) |
 | 2 | 索引从 0 | **从 1** | D-R6;§3 表 |
-| 3 | `x.shape`(属性) | **`x:shape()`** | sol2 方法统一;⚠️ 返回 `pl.List`,不是裸表(§2.3 边界) |
+| 3 | `x.shape`(属性) | **`x.shape` 属性**(同时 `x.shape()` / `x:shape()` 可调用) | 属性返回 `paddle.Size`;`Size.__call` 让 Lua 的方法书写习惯也成立(2026-12-06) |
 | 4 | `x.stop_gradient = False`(可写属性) | **`x:set_stop_gradient(false)`** | sol2 usertype 没有可写属性;getter/setter 成对 |
 | 5 | `x == y` 返回 Tensor | **`x:equal(y)` 或 `paddle.equal{x,y}`** | Lua `==` 是同一性比较(元表 `__eq` 若绑定逐元素会违反 Lua 语义)——**不绑 `__eq` 为逐元素**,用显式方法 |
 | 6 | `len(x)` | **`x:len()`**(5.1 无 `#x`) | 5.1 的 `__len` 对表无效(C3);5.2+ 可补 `__len` 元方法 |
@@ -214,9 +214,12 @@ print(x[1, 2])            -- 2(第 1 行第 2 列)
 print(x["1:2, :"])        -- 前两行(闭区间)
 local rev = x["::-1"]     -- 逆序 view(T-M0-14)
 
--- 属性与方法
-print(x:shape())          -- pl.List{2, 3}
-print(x:ndim())           -- 2
+-- 属性与方法(shape/dtype/place/ndim/name/grad/stop_gradient/T 是属性)
+print(x.shape)           -- paddle.Size({2, 3})
+print(x.shape())         -- 同上(Size 可调用)
+print(x:shape())         -- 同上(方法书写习惯)
+print(x.ndim)            -- 2
+print(x.dtype)           -- PD_DTYPE_FLOAT32 枚举值
 x:set_stop_gradient(false)
 
 -- 算子方法(与顶层函数同签名)

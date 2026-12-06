@@ -131,7 +131,7 @@ Optimizer.step = rule {
   paddle_core.set_has_grad(false)
   local ok, err = pcall(function()
     for i, p in ipairs(self._params) do
-      local g = p:grad()
+      local g = p.grad
       if g ~= nil then                  -- stop_gradient/skipped params have nil grad
         self:_update_param(p, g, i)
       end
@@ -153,7 +153,7 @@ Optimizer.clear_grad = rule {
           .. "implemented yet (M1)", 2)
   end
   for _, p in ipairs(self._params) do
-    local g = p:grad()
+    local g = p.grad
     if g ~= nil then
       -- g is a shell SHARING the autograd grad storage (autograd.cc:167),
       -- so writing zeros through it zeroes the real grad.

@@ -273,7 +273,7 @@ local nn = paddle.nn
 
 local layer = nn.LayerNorm{ normalized_shape = 4 }
 local x = paddle.full{ {2, 4}, 1.0 }
-print(layer(x):shape())                     -- paddle.Size([2, 4])
+print(layer(x):shape())                     -- paddle.Size({2, 4})
 </code></pre><div class="pager"><a href="../../../api/nn/layers/LayerList.html">← paddle.nn.LayerList</a><a href="../../../api/nn/layers/LeakyReLU.html">→ paddle.nn.LeakyReLU</a></div>
 </main>
 <aside class="toc"><div class="toc-title">本页目录</div>

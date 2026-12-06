@@ -271,8 +271,8 @@
 local paddle = require &quot;paddle&quot;
 
 local x = paddle.zeros{ 2, 3 }
-print(x:shape())   -- paddle.Size([2, 3])
-print(x:ndim())    -- 2
+print(x:shape())   -- paddle.Size({2, 3})
+print(x.ndim)    -- 2
 print(x:item(1))   -- 0.0(1-based flat index)
 </code></pre><div class="pager"><a href="../../api/top/unsqueeze.html">← paddle.unsqueeze</a><a href="../../api/top/zeros_like.html">→ paddle.zeros_like</a></div>
 </main>

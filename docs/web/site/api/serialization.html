@@ -277,7 +277,7 @@ local x = paddle.ones{ 4, 4 }
 paddle.save{ obj = x, path = &quot;t.pt&quot; }
 
 local y = paddle.load{ path = &quot;t.pt&quot; }
-print(y:shape())   -- paddle.Size([4, 4])
+print(y:shape())   -- paddle.Size({4, 4})
 </code></pre><h2 id="nn.layer-的权重">nn.Layer 的权重</h2><pre data-lang="lua"><code>-- 存/取整个网络的权重(state_dict)
 paddle.save{ obj = net:state_dict(), path = &quot;net.pdparams&quot; }
 net:set_state_dict(paddle.load{ path = &quot;net.pdparams&quot; })

@@ -275,7 +275,7 @@ local x = paddle.full{ {2, 3}, 1.0 }
 local running_mean = paddle.zeros{ 3 }
 local running_var = paddle.ones{ 3 }
 local y = F.batch_norm{ x = x, running_mean = running_mean, running_var = running_var }
-print(y:shape())                        -- paddle.Size([2, 3])
+print(y:shape())                        -- paddle.Size({2, 3})
 </code></pre><div class="pager"><a href="../../../api/nn/functional/avg_pool3d.html">← paddle.nn.functional.avg_pool3d</a><a href="../../../api/nn/functional/binary_cross_entropy.html">→ paddle.nn.functional.binary_cross_entropy</a></div>
 </main>
 <aside class="toc"><div class="toc-title">本页目录</div>

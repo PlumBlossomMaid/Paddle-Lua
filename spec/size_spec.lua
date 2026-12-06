@@ -1,6 +1,6 @@
 -- spec/size_spec.lua -- paddle.Size (size.lua) + tensor:shape() integration.
 -- Python ground truth was probed against real paddle (2026-12-04):
---   type=Size, repr "paddle.Size([2, 3])", s[-1] wraps negative, len(s),
+--   type=Size, repr "paddle.Size({2, 3})", s[-1] wraps negative, len(s),
 --   element-wise ==, iteration, slices return a Size, t.shape IS a Size.
 -- Deviations forced by the platform (documented in size.lua):
 --   * indexing is 1-BASED (C4; Python s[0] is our s[1]);
@@ -35,7 +35,7 @@ describe("paddle.Size construction", function()
     assert(#e1 == 0, "Size() empty")
     local e2 = P.Size{}
     assert(#e2 == 0, "Size{} empty")
-    assert(tostring(e1) == "paddle.Size([])", "empty repr: " .. tostring(e1))
+    assert(tostring(e1) == "paddle.Size({})", "empty repr: " .. tostring(e1))
   end)
 
   it("copies from another Size (decoupled from the source)", function()
@@ -99,7 +99,7 @@ end)
 
 describe("paddle.Size repr and equality", function()
   it("tostring is Paddle's repr", function()
-    assert(tostring(P.Size{ 2, 3 }) == "paddle.Size([2, 3])",
+    assert(tostring(P.Size{ 2, 3 }) == "paddle.Size({2, 3})",
            "got " .. tostring(P.Size{ 2, 3 }))
   end)
 
@@ -122,19 +122,17 @@ describe("tensor:shape() returns a paddle.Size", function()
     assert_is_size(s, "t:shape()")
     assert(#s == 2 and s[1] == 2 and s[2] == 2, "dims unchanged")
     assert(s[-1] == 2, "negative wrap")
-    assert(tostring(s) == "paddle.Size([2, 2])", "repr: " .. tostring(s))
+    assert(tostring(s) == "paddle.Size({2, 2})", "repr: " .. tostring(s))
     assert(t:shape() == t:shape(),
            "two shape() calls compare element-wise (old bare tables "
            .. "compared by identity and were never equal)")
   end)
 
-  it("keeps the zero-argument contract: t:shape() == t:shape{}", function()
-    assert_is_size(t:shape{}, "t:shape{}")
-    assert(t:shape{} == t:shape(), "same result")
-    helper.error_containing(function() return t:shape{ 2 } end,
-      "too many positional table arguments")
-    helper.error_containing(function() return t:shape(1) end,
-      "too many arguments")
+  it("is ALSO callable: t.shape / t.shape() / t:shape() all equal", function()
+    assert_is_size(t.shape, "t.shape attribute")
+    assert(t.shape() == t.shape, "t.shape() callable")
+    assert(t:shape() == t.shape, "t:shape() method sugar")
+    assert(t.shape == t:shape(), "attribute == method result")
   end)
 
   it("keeps the tensor __tostring header unchanged", function()
@@ -146,7 +144,7 @@ describe("tensor:shape() returns a paddle.Size", function()
   it("0-d tensors give an empty Size", function()
     local z = t[{ 2, 1 }]            -- coordinate index -> 0-d (tensor_spec)
     assert(#z:shape() == 0, "0-d rank 0")
-    assert(tostring(z:shape()) == "paddle.Size([])", "empty repr")
+    assert(tostring(z:shape()) == "paddle.Size({})", "empty repr")
     assert(tostring(z):find("Tensor(shape={}, dtype=", 1, true) ~= nil,
            "0-d tensor repr intact: " .. tostring(z))
   end)

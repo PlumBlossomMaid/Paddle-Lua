@@ -272,7 +272,7 @@ local paddle = require &quot;paddle&quot;
 
 local x = paddle.full{ {2, 2}, 1.0 }             -- float32 by default
 local y = paddle.cast{ x, &quot;float64&quot; }            -- change dtype
-print(y:dtype())                                  -- float64
+print(y.dtype)                                  -- float64
 </code></pre><div class="pager"><a href="../../api/top/argsort.html">← paddle.argsort</a><a href="../../api/top/clone.html">→ paddle.clone</a></div>
 </main>
 <aside class="toc"><div class="toc-title">本页目录</div>

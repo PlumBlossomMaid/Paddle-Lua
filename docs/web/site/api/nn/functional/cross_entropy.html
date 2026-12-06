@@ -274,7 +274,7 @@ local F = paddle.nn.functional
 local logits = paddle.full{ {2, 3}, 0.5 }        -- [N, C]
 local label = paddle.full{ {2}, 1, &quot;int64&quot; }     -- 1-based class id(C4)
 local loss = F.cross_entropy{ input = logits, label = label }
-print(loss:ndim())                               -- 0 (scalar)
+print(loss.ndim)                               -- 0 (scalar)
 </code></pre><div class="pager"><a href="../../../api/nn/functional/conv2d.html">← paddle.nn.functional.conv2d</a><a href="../../../api/nn/functional/dropout.html">→ paddle.nn.functional.dropout</a></div>
 </main>
 <aside class="toc"><div class="toc-title">本页目录</div>

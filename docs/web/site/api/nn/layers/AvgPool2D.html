@@ -273,7 +273,7 @@ local nn = paddle.nn
 
 local layer = nn.AvgPool2D{ kernel_size = 2 }
 local x = paddle.ones{ 1, 1, 4, 4 }
-print(layer(x):shape())                   -- paddle.Size([1, 1, 2, 2])
+print(layer(x):shape())                   -- paddle.Size({1, 1, 2, 2})
 </code></pre><div class="pager"><a href="../../../api/nn/layers/AvgPool1D.html">← paddle.nn.AvgPool1D</a><a href="../../../api/nn/layers/AvgPool3D.html">→ paddle.nn.AvgPool3D</a></div>
 </main>
 <aside class="toc"><div class="toc-title">本页目录</div>

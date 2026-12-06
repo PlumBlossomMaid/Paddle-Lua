@@ -440,7 +440,10 @@ for _, ir in ipairs(ops) do
     os.exit(1)
   end
   local f = outdir .. "/" .. ir.op .. ".lua"
-  local fh, err = io.open(f, "w")
+  -- "wb": generated products are platform-independent LF; text mode would
+  -- write CRLF on Windows and break the regen-diff gate (.gitattributes
+  -- eol=lf -- 2026-12-06).
+  local fh, err = io.open(f, "wb")
   assert(fh, "emit_lua: cannot write " .. f .. ": " .. tostring(err))
   fh:write(body .. "\n")
   fh:close()

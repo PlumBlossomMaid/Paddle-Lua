@@ -49,9 +49,9 @@ describe("paddle.to_tensor brace-rank", function()
   end)
 
   it("infers int64 for all-int data and float32 for floats", function()
-    assert(paddle.to_tensor{1, 1}:dtype() == core.PD_DTYPE_INT64,
+    assert(paddle.to_tensor{1, 1}.dtype == core.PD_DTYPE_INT64,
       "all-int infers int64")
-    assert(paddle.to_tensor{1.5}:dtype() == core.PD_DTYPE_FLOAT32,
+    assert(paddle.to_tensor{1.5}.dtype == core.PD_DTYPE_FLOAT32,
       "float infers float32")
   end)
 
@@ -59,16 +59,16 @@ describe("paddle.to_tensor brace-rank", function()
     expect_shape("to_tensor{{1,1},sg=false}",
       paddle.to_tensor{{1, 1}, stop_gradient = false}, "{2}")
     local sg = paddle.to_tensor{{1, 1}, stop_gradient = false}
-    assert(sg:stop_gradient() == false,
-      "named stop_gradient=false, got " .. tostring(sg:stop_gradient()))
+    assert(sg.stop_gradient == false,
+      "named stop_gradient=false, got " .. tostring(sg.stop_gradient))
     expect_shape("scalar+dtype {2,'float32'}",
       paddle.to_tensor{2, "float32"}, "{1}")
     local tsd = paddle.to_tensor{2, "float32"}
-    assert(tsd:dtype() == core.PD_DTYPE_FLOAT32, "dtype string lands float32")
+    assert(tsd.dtype == core.PD_DTYPE_FLOAT32, "dtype string lands float32")
     expect_shape("2D-data+dtype args",
       paddle.to_tensor{{{1, 2}, {3, 4}}, "float32"}, "{2,2}")
     local t2d = paddle.to_tensor{{{1, 2}, {3, 4}}, "float32"}
-    assert(t2d:dtype() == core.PD_DTYPE_FLOAT32, "2D-data+dtype lands float32")
+    assert(t2d.dtype == core.PD_DTYPE_FLOAT32, "2D-data+dtype lands float32")
   end)
 
   it("rejects a positional boolean and points at the named stop_gradient", function()
@@ -100,7 +100,7 @@ describe("paddle.to_tensor brace-rank", function()
   end)
 
   it("defaults stop_gradient to true", function()
-    assert(paddle.to_tensor{1, 1}:stop_gradient() == true,
+    assert(paddle.to_tensor{1, 1}.stop_gradient == true,
       "default stop_gradient=true")
   end)
 end)

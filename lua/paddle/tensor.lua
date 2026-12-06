@@ -181,7 +181,7 @@ METHODS.to = rule {
   -- Python propagates stop_gradient explicitly across the cast/move
   -- (tensor_patch_methods.py:738: new_t.stop_gradient = t.stop_gradient);
   -- a copy_to output would otherwise not necessarily carry it.
-  cur:set_stop_gradient(t:stop_gradient())
+  cur:set_stop_gradient(t.stop_gradient)
   -- copy=True asks for a fresh tensor even when dtype/place already match
   -- (Python to()'s copy_tensor path returns a deepcopy,
   -- tensor_patch_methods.py:739). t:clone() == assign, same as Python.
@@ -589,7 +589,7 @@ end
 local function index_tensor(t, idx)
   local ishape = idx:shape()
   local xshape = shape_of(t)
-  local dname = dtype_mod.to_name(idx:dtype()) or "?"
+  local dname = dtype_mod.to_name(idx.dtype) or "?"
   if dname == "bool" then
     if #ishape > #xshape then
       error(("paddle.Tensor: bool mask has %d dims, more than the tensor's "
@@ -762,19 +762,23 @@ local function tensor_index(t, k)
       .. "mask or index)"):format(type(k)), 2)
   end
   -- string key: Lua methods first (may override C++), then operator
-  -- methods (curated argrule face), then sol2 methods, then attributes,
-  -- then slicing -- 02-binding.md sec.3.5.
+  -- methods (curated argrule face), then ATTRIBUTES (Python getter
+  -- properties: shape/dtype/place/ndim/name/grad/stop_gradient/T), then
+  -- sol2 methods, then slicing -- 02-binding.md sec.3.5.
+  -- ATTRS must precede sol2: the C++ usertype also exposes raw
+  -- shape()/dtype()/ndim()/name()/grad()/stop_gradient() functions there,
+  -- and those would shadow the property values (2026-12-06).
   local m = METHODS[k]
   if m ~= nil then return m end
   m = op_methods[k]
-  if m ~= nil then return m end
-  m = rawget(orig_index, k)
   if m ~= nil then return m end
   local a = ATTRS[k]
   if a ~= nil then
     if type(a) == "function" then return a(t) end
     return a
   end
+  m = rawget(orig_index, k)
+  if m ~= nil then return m end
   -- not a method/attr: slicing, with a spelling-error guard
   if not string.find(k, ":") and not string.find(k, ",") then
     error(("paddle.Tensor: unknown attribute or method '%s'"):format(k), 2)
@@ -859,14 +863,14 @@ end
 local function tostring_tensor(t)
   local shape = t:shape()
   local dims = "{" .. table.concat(shape, ", ") .. "}"
-  local dt = t:dtype()
+  local dt = t.dtype
   local dname = dtype_mod.to_name(dt) or "?"
   local kind, idx = t:place_kind_index()
   local pname = paddle_core.place_kind_name(kind)
   local place = (pname == "CPU")
     and "Place(cpu)"
     or ("Place(" .. (PLACE_PY[pname] or string.lower(pname)) .. ":" .. idx .. ")")
-  local stop = t:stop_gradient() and "True" or "False"
+  local stop = t.stop_gradient and "True" or "False"
   local numel = t:numel()
 
   local value
@@ -911,7 +915,7 @@ local top_ops
 local function scalar_to_tensor(v, like)
   if top_ops == nil then top_ops = require "paddle.top_ops" end
   return top_ops.full{ like:shape(), v,
-                       dtype = dtype_mod.to_name(like:dtype()) }
+                       dtype = dtype_mod.to_name(like.dtype) }
 end
 
 local function arith(name, fn)
@@ -949,36 +953,38 @@ end
 -- they are plumbing for this very file, not user-facing API.
 -- ---------------------------------------------------------------------
 
--- x:shape() -- the tensor's shape as a paddle.Size instance (1-based dims).
--- Size is an honest physical array wearing a metatable (size.lua), so the
--- hot path (#s, s[i], table.concat, the shape-as-C-argument conversion)
--- is unchanged; what it adds is Paddle's repr ("paddle.Size([2, 3])"),
--- negative wrap and nil out-of-range semantics on explicit indexing, and
--- element-wise == between two shapes. (api/README.md sec.2.3 notes the
--- hot-path exception that is NOT a pl.List.) It takes NO arguments: there
--- is no `x:shape{spec}` form -- index the RESULT instead (x:shape()[2]).
+-- x.shape / x:shape() -- the tensor's shape as a paddle.Size instance
+-- (1-based dims). Size is an honest physical array wearing a metatable
+-- (size.lua), so the hot path (#s, s[i], table.concat, the
+-- shape-as-C-argument conversion) is unchanged; what it adds is Paddle's
+-- repr ("paddle.Size({2, 3})"), negative wrap and nil out-of-range
+-- semantics on explicit indexing, and element-wise == between two shapes.
+-- (api/README.md sec.2.3 notes the hot-path exception that is NOT a
+-- pl.List.) It takes NO arguments: there is no `x:shape{spec}` form --
+-- index the RESULT instead (x.shape[2]).
 local size_mod
 local function shape_size(t)
   if size_mod == nil then size_mod = require "paddle.size" end
   return size_mod.wrap(c_method("shape")(t))
 end
 
-METHODS.shape = rule {
-  { name = "self", type = is_tensor, doc = "the tensor" },
-  doc = "the dimensions as paddle.Size -- index the RESULT "
-     .. "(x:shape()[i]); there is no x:shape{spec} form",
-}(function(t)
-  return shape_size(t)
-end)
+-- Tensor PROPERTIES (2026-12-06). Python's Tensor.shape / dtype / place /
+-- ndim / name / grad / stop_gradient are C getter attributes
+-- (paddle/fluid/pybind/eager_properties.cc:1078 shape, :1050 dtype,
+-- :1063 place, ...), not methods -- x.shape in Python is a paddle.Size
+-- VALUE, and x.shape() raises TypeError. So Lua exposes them as
+-- ATTRIBUTES returning values. One Lua-specific caveat: a key can only
+-- hold one thing, and a primitive (number/string/nil/bool) can't be
+-- called -- so the old zero-arg method spellings for the metadata
+-- getters are replaced by plain attribute reads (x.ndim, x.dtype,
+-- x.name, x.grad, x.stop_gradient). x.shape is the exception: its value
+-- is a Size, and Size.__call (size.lua) makes x.shape, x.shape() and
+-- x:shape() all work.
+function ATTRS.shape(t) return shape_size(t) end
 
--- t:ndim() / t:numel() / t:dtype() -- the metadata getters. Python
--- exposes them as attributes; the Lua surface keeps the method form
--- (Paddle's own names, Lua's call idiom), and argrule enforces the
--- zero-argument contract.
-METHODS.ndim = rule {
-  { name = "self", type = is_tensor, doc = "the tensor" },
-}(function(t) return c_method("ndim")(t) end)
+function ATTRS.ndim(t) return c_method("ndim")(t) end
 
+-- t:numel() -- a Python METHOD (x.numel()); stays a method.
 METHODS.numel = rule {
   { name = "self", type = is_tensor, doc = "the tensor" },
 }(function(t) return c_method("numel")(t) end)
@@ -1000,22 +1006,17 @@ end)
 -- userdata -- api/tensor.md sec.1.3 pitfall 2).
 mt.__len = function(t) return METHODS.len(t) end
 
-METHODS.dtype = rule {
-  { name = "self", type = is_tensor, doc = "the tensor" },
-}(function(t) return c_method("dtype")(t) end)
-
--- t:is_contiguous() -- the C ABI answers 0/1; Python returns a bool, so
--- hand Lua a bool (reads naturally in conditions).
+function ATTRS.dtype(t) return c_method("dtype")(t) end
+-- t:is_contiguous() -- a Python METHOD; the C ABI answers 0/1, Python
+-- returns a bool, so hand Lua a bool (reads naturally in conditions).
 METHODS.is_contiguous = rule {
   { name = "self", type = is_tensor, doc = "the tensor" },
 }(function(t) return c_method("is_contiguous")(t) ~= 0 end)
 
--- t:stop_gradient() / t:set_stop_gradient(v) -- the Paddle-native
--- spelling (NOT requires_grad; C12). set_stop_gradient keeps pybind's
--- 0/1 tolerance for a bool parameter.
-METHODS.stop_gradient = rule {
-  { name = "self", type = is_tensor, doc = "the tensor" },
-}(function(t) return c_method("stop_gradient")(t) end)
+-- t.stop_gradient (property) / t:set_stop_gradient(v) (setter) -- the
+-- Paddle-native spelling (NOT requires_grad; C12). set_stop_gradient
+-- keeps pybind's 0/1 tolerance for a bool parameter.
+function ATTRS.stop_gradient(t) return c_method("stop_gradient")(t) end
 
 METHODS.set_stop_gradient = rule {
   { name = "self", type = is_tensor, doc = "the tensor" },
@@ -1034,10 +1035,9 @@ METHODS.element_size = rule {
   return es
 end)
 
--- t:name() / t:set_name(s) -- the debugging name (framework.py:2435/2479).
-METHODS.name = rule {
-  { name = "self", type = is_tensor, doc = "the tensor" },
-}(function(t) return c_method("name")(t) end)
+-- t.name (property) / t:set_name(s) -- the debugging name
+-- (framework.py:2435/2479).
+function ATTRS.name(t) return c_method("name")(t) end
 
 METHODS.set_name = rule {
   { name = "self", type = is_tensor, doc = "the tensor" },
@@ -1046,10 +1046,8 @@ METHODS.set_name = rule {
   c_method("set_name")(t, v)
 end)
 
--- t:grad() -- the accumulated gradient tensor, or nil before backward.
-METHODS.grad = rule {
-  { name = "self", type = is_tensor, doc = "the tensor" },
-}(function(t) return c_method("grad")(t) end)
+-- t.grad -- the accumulated gradient tensor, or nil before backward.
+function ATTRS.grad(t) return c_method("grad")(t) end
 
 -- t:detach() -- a new tensor SHARING this storage, cut out of the autograd
 -- graph (eager_method.cc:1441 tensor_method_detach: same impl, same name,

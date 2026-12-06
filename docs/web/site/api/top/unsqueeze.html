@@ -272,7 +272,7 @@ local paddle = require &quot;paddle&quot;
 
 local x = paddle.full{ {2, 3}, 1.0 }
 local y = paddle.unsqueeze{ x = x, axis = 1 }     -- 1-based axis
-print(y:shape())                                   -- paddle.Size([1, 2, 3])
+print(y:shape())                                   -- paddle.Size({1, 2, 3})
 </code></pre><div class="pager"><a href="../../api/top/uniform.html">← paddle.uniform</a><a href="../../api/top/zeros.html">→ paddle.zeros</a></div>
 </main>
 <aside class="toc"><div class="toc-title">本页目录</div>

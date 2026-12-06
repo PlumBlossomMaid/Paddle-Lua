@@ -18,8 +18,9 @@
 --     semantics -- sol2's conversion probes index 0 and n+1, see the
 --     note in __index; Python's IndexError cannot be reproduced). A
 --     non-number key (s.foo) raises, matching Python's AttributeError.
---   * __tostring is Paddle's repr: "paddle.Size([2, 3])" (C12: Paddle
---     naming/semantics, the same alignment the Tensor __tostring got).
+--   * __tostring is Paddle's repr with Lua-brace containers:
+--     "paddle.Size({2, 3})" (C12, the same [] -> {} swap the Tensor repr
+--     got).
 --   * __eq is element-wise. NOTE: Lua 5.1 / LuaJIT only consult __eq when
 --     BOTH operands are tables carrying the same metamethod, so
 --     Size == Size works on every target; Size == plain-tab only fires on
@@ -55,8 +56,16 @@ end
 
 SIZE_MT.__index = index
 
+-- x.shape -- the attribute access (Python Tensor.shape is a C getter
+-- property, eager_properties.cc:597) hands out a Size that is ALSO
+-- callable, so the old method form x:shape() and the new x.shape()
+-- (both sugar for calling this Size) keep working next to x.shape itself.
+SIZE_MT.__call = function(self) return self end
+
 SIZE_MT.__tostring = function(self)
-  return "paddle.Size([" .. table.concat(self, ", ") .. "])"
+  -- Lua-brace containers (the same [] -> {} swap the Tensor repr got,
+  -- C12 repr alignment): "paddle.Size({2, 3})".
+  return "paddle.Size({" .. table.concat(self, ", ") .. "})"
 end
 
 SIZE_MT.__eq = function(a, b)

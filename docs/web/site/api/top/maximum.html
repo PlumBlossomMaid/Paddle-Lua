@@ -274,7 +274,7 @@ local paddle = require &quot;paddle&quot;
 local a = paddle.full{ {2, 2}, 5.0 }
 local x = paddle.full{ {2, 2}, 3.0 }
 local y = paddle.maximum{ a, x }
-print(y:shape())                     -- paddle.Size([2, 2])
+print(y:shape())                     -- paddle.Size({2, 2})
 </code></pre><div class="pager"><a href="../../api/top/matmul.html">← paddle.matmul</a><a href="../../api/top/mean.html">→ paddle.mean</a></div>
 </main>
 <aside class="toc"><div class="toc-title">本页目录</div>

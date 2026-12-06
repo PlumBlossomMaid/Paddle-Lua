@@ -276,7 +276,7 @@ local fn = function(x)
 end
 local traced = paddle.jit.trace{ fn = fn, example_inputs = paddle.ones{ 2, 2 } }
 local y = traced(paddle.full{ {2, 2}, 3.0 })
-print(y:shape())                          -- paddle.Size([2, 2])
+print(y:shape())                          -- paddle.Size({2, 2})
 </code></pre><div class="pager"><a href="../../api/jit/load.html">← paddle.jit.load</a><a href="../../api/nn/functional/adaptive_avg_pool1d.html">→ paddle.nn.functional.adaptive_avg_pool1d</a></div>
 </main>
 <aside class="toc"><div class="toc-title">本页目录</div>

@@ -6,4 +6,4 @@ local out = paddle.autograd.no_grad(function()
   local x = paddle.ones{ 2, 2 }
   return x * x
 end)
-print(out:shape())                    -- paddle.Size([2, 2])
+print(out:shape())                    -- paddle.Size({2, 2})

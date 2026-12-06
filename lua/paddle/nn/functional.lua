@@ -914,7 +914,7 @@ M.dropout = rule {
     local p_t = paddle_core.pd_op_full(
       { 1 }, p, paddle_core.PD_DTYPE_FLOAT32, x_place(x))
     local keep_mask = paddle_core.pd_op_greater_equal(random_tensor, p_t)
-    local dt = x:dtype()
+    local dt = x.dtype
     scale_input = paddle_core.pd_op_cast(scale_input, dt)
     keep_mask = paddle_core.pd_op_cast(keep_mask, dt)
     return paddle_core.pd_op_multiply(scale_input, keep_mask)

@@ -23,7 +23,7 @@ describe("paddle.vision.models.resnet18", function()
     assert(model ~= nil, "resnet18() constructs")
     local x = core.pd_op_full({ 1, 3, 32, 32 }, 0.5, F32, cpu)
     local out = model(x)
-    assert(out:ndim() == 2, ("forward ndim == 2 (got %d)"):format(out:ndim()))
+    assert(out.ndim == 2, ("forward ndim == 2 (got %d)"):format(out.ndim))
     assert(out:shape()[1] == 1 and out:shape()[2] == 10,
            ("forward shape == {1,10} (got {%d,%d})")
              :format(out:shape()[1], out:shape()[2]))

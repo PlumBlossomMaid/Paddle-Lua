@@ -14,14 +14,21 @@ package.cpath = "./build-test/?.dll;" .. package.cpath
 local ok, core = pcall(require, "paddle_core")
 assert(ok, "require paddle_core failed: " .. tostring(core))
 assert(core.init() == true, "init()")
+-- The metatable augmentation lives in paddle.tensor and is PROCESS-GLOBAL:
+-- once any spec in the run has loaded it, ndim/dtype/shape resolve to the
+-- property face. Require it explicitly so this file behaves identically
+-- alone and inside the full suite (2026-12-06).
+require "paddle.tensor"
 
 describe("paddle_core sol2 op layer", function()
   it("single-output ops return a LuaTensor", function()
+    -- raw pd_op_* ABI calls; metadata is read through the public
+    -- property face (shape/dtype/ndim), numel through the method.
     local a = core.tensor{2, 3}              -- 0-filled F32 CPU {2,3}
     local c = core.pd_op_add(a, a)
-    assert(c:ndim() == 2 and c:numel() == 6, "add ndim/numel")
+    assert(c.ndim == 2 and c:numel() == 6, "add ndim/numel")
     assert(c:shape()[1] == 2 and c:shape()[2] == 3, "add shape {2,3}")
-    assert(c:dtype() == core.PD_DTYPE_FLOAT32, "add dtype F32")
+    assert(c.dtype == core.PD_DTYPE_FLOAT32, "add dtype F32")
 
     local m = core.pd_op_multiply(a, a)
     assert(m:shape()[1] == 2, "multiply ok")
@@ -41,7 +48,7 @@ describe("paddle_core sol2 op layer", function()
     local a = core.tensor{2, 3}
     local tval, tidx = core.pd_op_topk(a, 1.0, 1, 1, 1)
     assert(tval ~= nil and tidx ~= nil, "topk 2 outputs")
-    assert(tidx:dtype() == core.PD_DTYPE_INT64, "topk indices INT64")
+    assert(tidx.dtype == core.PD_DTYPE_INT64, "topk indices INT64")
     local v1, v2, v3 = core.pd_op_accuracy(tval, tidx, tidx)
     assert(v1 ~= nil and v2 ~= nil and v3 ~= nil, "accuracy 3 outputs")
     assert(#v1:shape() == 0 and #v2:shape() == 0 and #v3:shape() == 0,
@@ -68,7 +75,7 @@ describe("paddle_core sol2 op layer", function()
     assert(type(cpu) == "userdata", "pd_place_new returns LuaPlace userdata")
     local f = core.pd_op_full({2, 2}, 3.5, core.PD_DTYPE_FLOAT32, cpu)
     assert(f:shape()[1] == 2 and f:shape()[2] == 2, "full shape {2,2}")
-    assert(f:dtype() == core.PD_DTYPE_FLOAT32, "full dtype")
+    assert(f.dtype == core.PD_DTYPE_FLOAT32, "full dtype")
     assert(core.PD_DTYPE_FLOAT64 == 11, "PD_DTYPE_FLOAT64 == 11")
     assert(core.PD_PLACE_CUDA == 1, "PD_PLACE_CUDA == 1")
   end)

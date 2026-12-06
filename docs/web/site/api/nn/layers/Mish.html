@@ -274,7 +274,7 @@ local nn = paddle.nn
 local layer = nn.Mish{}           -- no-arg construction (default params)
 local x = paddle.full{ {2, 2}, 1.0 }   -- positive input, avoids log/sqrt domain issues
 local y = layer(x)
-print(y:shape())                        -- paddle.Size([2, 2])
+print(y:shape())                        -- paddle.Size({2, 2})
 </code></pre><div class="pager"><a href="../../../api/nn/layers/Maxout.html">← paddle.nn.Maxout</a><a href="../../../api/nn/layers/PReLU.html">→ paddle.nn.PReLU</a></div>
 </main>
 <aside class="toc"><div class="toc-title">本页目录</div>

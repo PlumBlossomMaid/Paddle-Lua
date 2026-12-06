@@ -273,7 +273,7 @@ local paddle = require &quot;paddle&quot;
 local a = paddle.full{ {2, 2}, 1.0 }
 local b = paddle.full{ {2, 2}, 2.0 }
 local s = paddle.stack{ { a, b } }                 -- adds a new dim, concatenating along axis=1
-print(s:shape())                                   -- paddle.Size([2, 2, 2])
+print(s:shape())                                   -- paddle.Size({2, 2, 2})
 </code></pre><div class="pager"><a href="../../api/top/square.html">← paddle.square</a><a href="../../api/top/subtract.html">→ paddle.subtract</a></div>
 </main>
 <aside class="toc"><div class="toc-title">本页目录</div>

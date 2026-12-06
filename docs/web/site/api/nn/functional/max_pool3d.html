@@ -273,7 +273,7 @@ local F = paddle.nn.functional
 
 local x = paddle.full{ {1, 1, 4, 4, 4}, 1.0 }
 local y = F.max_pool3d{ x = x, kernel_size = 2 }
-print(y:shape())                        -- paddle.Size([1, 1, 2, 2, 2])
+print(y:shape())                        -- paddle.Size({1, 1, 2, 2, 2})
 </code></pre><div class="pager"><a href="../../../api/nn/functional/max_pool2d.html">← paddle.nn.functional.max_pool2d</a><a href="../../../api/nn/functional/maxout.html">→ paddle.nn.functional.maxout</a></div>
 </main>
 <aside class="toc"><div class="toc-title">本页目录</div>

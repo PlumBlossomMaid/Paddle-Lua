@@ -20,8 +20,8 @@
 | 方法 | 说明 |
 |---|---|
 | `x:shape()` | 形状,Lua 表(1-based 尺寸) |
-| `x:ndim()` | 维数 |
-| `x:dtype()` | 数据类型(`paddle_core.PD_DTYPE_*` 枚举值;显示名用 `paddle.to_name`——`paddle.dtype` 的成员在 require 时已展平到顶层) |
+| `x.ndim` | 维数 |
+| `x.dtype` | 数据类型(`paddle_core.PD_DTYPE_*` 枚举值;显示名用 `paddle.to_name`——`paddle.dtype` 的成员在 require 时已展平到顶层) |
 | `x:numel()` | 元素总数 |
 | `x:len()` | Python `len(x)` == 第一维尺寸(0-d 报错);5.1 用此显式方法,5.2+ 也绑了 `#x` |
 | `x.place` | 属性,`Place` 值(`x.place == paddle.CPUPlace()`;与 `x.T` 同为属性) |
@@ -32,7 +32,7 @@
 | `x:clone()` | 深拷贝,**留在计算图里**(等价 `assign`,梯度可回传) |
 | `x:detach()` | **共享存储**的新张量,切断计算图(新 autograd 元,`stop_gradient=true`) |
 | `x:clear_gradient([set_to_zero])` / `x:clear_grad()` | 释放累积梯度;`set_to_zero=true`(默认)就地置零,`false` 释放缓冲 |
-| `x:name()` / `x:set_name(s)` | 调试用名字(getter/setter 对) |
+| `x.name` / `x:set_name(s)` | 调试用名字(getter/setter 对) |
 | `x:register_hook(fn)` | 反向梯度钩子;`fn(grad)` 收到进来的梯度,可返回替换梯度或 nil 保留;返回带 `:remove()` 的 helper。`stop_gradient=true` 报错 |
 | `x:to_insight()` | 值 → `insight.Array`(D26:numpy 位置的互操作面;按 host 字节拷贝,需装 Insight7)。反向 `paddle.from_insight(arr)` → 新 CPU Tensor |
 | `x:element_size()` | 该 dtype 单元素字节数(float32=4,bool=1) |
@@ -49,7 +49,7 @@
 | `x[i]` / `x[{i,j}]` / `x[{"1:3", ":"}]` | 索引与切片(1-based;字符串切片语法) |
 | `x + y`、`x - y`、`x * y`、`x / y`、`-x` | 逐元素算术;**一侧是 `number` 时按另一侧的 shape/dtype 广播**(`x + 5`、`5 - x`,与 Python 的 `t + 5` 一致) |
 | `x == y` | **未绑定** `__eq`(Lua 要求布尔;逐元素比较用 `paddle.equal{x, y}`) |
-| `x:shape()` | 返回 **`paddle.Size`**(与 Python `Tensor.shape` 同型):物理数组 + 元表,`#s` / `s[i]`(1-based,负索引从尾) / `table.concat` / 作为 shape 实参传算子全部照旧;`tostring` 为 `paddle.Size([2, 3])`;两个 Size 之间 `==` 逐维比较 |
+| `x:shape()` | 返回 **`paddle.Size`**(与 Python `Tensor.shape` 同型):物理数组 + 元表,`#s` / `s[i]`(1-based,负索引从尾) / `table.concat` / 作为 shape 实参传算子全部照旧;`tostring` 为 `paddle.Size({2, 3})`;两个 Size 之间 `==` 逐维比较 |
 | `tostring(x)` | Python 同款 repr,**`[]` 换成 `{}`**:`Tensor(shape={2, 3}, dtype=float32, place=Place(cpu), stop_gradient=..., {{1., 1., 1.}, ...})`;超过 1000 个元素按 numpy 规则截断(每维首尾 3 个 + `...`) |
 
 > 索引赋值(`x[i] = v`)尚未绑定(`__newindex` 随后续批次)。
@@ -60,8 +60,8 @@
 local paddle = require "paddle"
 
 local x = paddle.ones{2, 3}
-print(x:shape())     -- paddle.Size([2, 3])
-print(x:ndim())      -- 2
+print(x:shape())     -- paddle.Size({2, 3})
+print(x.ndim)      -- 2
 print(x:numel())     -- 6
 print(x:item(1))     -- 1.0(1-based 平铺下标)
 
@@ -75,7 +75,7 @@ local z = x + 5              -- 标量按 x 的 shape/dtype 广播
 
 -- detach:共享存储、切断计算图(梯度不回传)
 local d = x:detach()
-print(d:stop_gradient())     -- true(新 autograd 元)
+print(d.stop_gradient)     -- true(新 autograd 元)
 
 -- clear_gradient:就地清零累积梯度(set_to_zero=false 则释放缓冲)
 local w = paddle.ones{ 2 }

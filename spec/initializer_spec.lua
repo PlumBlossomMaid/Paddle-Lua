@@ -239,7 +239,7 @@ describe("paddle.nn.initializer", function()
     local y = lin(x)
     local s = paddle.sum{ y }
     s:backward()
-    local gw = lin.weight:grad()
+    local gw = lin.weight.grad
     assert(gw ~= nil, "weight grad exists after init")
     local allg = true
     for _, xg in ipairs(vals(gw)) do

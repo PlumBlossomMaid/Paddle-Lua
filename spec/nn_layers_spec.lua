@@ -63,7 +63,7 @@ describe("paddle.nn layer classes (MNIST path)", function()
     assert(wsh[1] == 1 and wsh[2] == 1 and wsh[3] == 2 and wsh[4] == 2,
       "Conv2D weight shape [1,1,2,2]")
     assert(conv.bias ~= nil and conv.bias:shape()[1] == 1, "Conv2D bias [1]")
-    assert(conv.weight:stop_gradient() == false, "Conv2D weight trainable")
+    assert(conv.weight.stop_gradient == false, "Conv2D weight trainable")
     local sd = conv:state_dict()
     assert(sd["weight"] ~= nil and sd["bias"] ~= nil,
            "Conv2D state_dict keys")

@@ -35,8 +35,8 @@ describe("paddle.nn.Linear", function()
     local wshape = lin.weight:shape()
     assert(wshape[1] == 2 and wshape[2] == 5, "weight shape [2,5]")
     assert(lin.bias:shape()[1] == 5, "bias shape [5]")
-    assert(lin.weight:stop_gradient() == false, "weight is trainable")
-    assert(lin.bias:stop_gradient() == false, "bias is trainable")
+    assert(lin.weight.stop_gradient == false, "weight is trainable")
+    assert(lin.bias.stop_gradient == false, "bias is trainable")
   end)
 
   it("named_parameters / state_dict keys match Python", function()
@@ -120,7 +120,7 @@ describe("paddle.nn.Linear", function()
     assert(math.abs(item(y4) - 13.0) < 1e-6,
            ("forward y = xW+b = 13, got %s"):format(item(y4)))
     y4:backward()
-    local gw, gb = lin4.weight:grad(), lin4.bias:grad()
+    local gw, gb = lin4.weight.grad, lin4.bias.grad
     assert(gw ~= nil, "weight got grad")
     assert(gb ~= nil, "bias got grad")
     -- dy/dw_ij = x_i -> for x=[3,3], grad_w = [3,3]; dy/db = 1

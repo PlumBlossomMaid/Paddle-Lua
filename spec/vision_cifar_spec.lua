@@ -141,7 +141,7 @@ describe("paddle.vision.datasets.Cifar10", function()
     local raw_all = raw_row0()
     local xd = train:get(1)
     local t = paddle.vision.transforms.ToTensor{}(xd)
-    assert(type(t) == "userdata" and t:ndim() == 3,
+    assert(type(t) == "userdata" and t.ndim == 3,
            "ToTensor on Cifar image -> 3-D tensor")
     assert(t:shape()[1] == 3 and t:shape()[2] == 32 and t:shape()[3] == 32,
            "tensor shape == {3,32,32}")

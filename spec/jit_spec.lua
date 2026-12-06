@@ -46,7 +46,7 @@ describe("paddle.jit.load + forward inference", function()
     local layer = jit.load{ path = "tools/smoke/data/jit_export/tiny" }
     local x = core.pd_op_full({2, 4}, 1.0, F32, cpu)
     local y = layer(x)                      -- __call -> forward
-    assert(y:ndim() == 2 and y:numel() == 8, "output shape [2,4]")
+    assert(y.ndim == 2 and y:numel() == 8, "output shape [2,4]")
     assert(math.abs(y:item(1) - 2.5) < 1e-6,
            ("forward(x=1) == 2.5, got %s"):format(y:item(1)))
     -- to(place) is a no-op round trip on CPU; the explicit :forward path

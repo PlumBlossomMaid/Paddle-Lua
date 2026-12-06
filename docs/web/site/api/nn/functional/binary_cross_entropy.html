@@ -274,7 +274,7 @@ local F = paddle.nn.functional
 local input = paddle.full{ {2, 3}, 0.5 }   -- probability after sigmoid
 local label = paddle.full{ {2, 3}, 1.0 }
 local loss = F.binary_cross_entropy{ input = input, label = label }
-print(loss:ndim())                          -- 0
+print(loss.ndim)                          -- 0
 </code></pre><div class="pager"><a href="../../../api/nn/functional/batch_norm.html">← paddle.nn.functional.batch_norm</a><a href="../../../api/nn/functional/binary_cross_entropy_with_logits.html">→ paddle.nn.functional.binary_cross_entropy_with_logits</a></div>
 </main>
 <aside class="toc"><div class="toc-title">本页目录</div>

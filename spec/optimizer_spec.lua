@@ -45,7 +45,7 @@ end
 describe("paddle.optimizer", function()
   it("SGD: p -= lr*grad, then clear_grad zeroes the grads", function()
     local p = param_with_grad(1.0)
-    local g = p:grad()
+    local g = p.grad
     assert(item(g, 1) == 2.0 and item(g, 2) == 2.0, "grad == [2,2]")
     local sgd = optimizer.SGD{ parameters = { p }, learning_rate = 0.1 }
     assert(sgd:is_a(optimizer.Optimizer), "SGD is_a Optimizer")
@@ -54,7 +54,7 @@ describe("paddle.optimizer", function()
     close(item(p, 1), 0.8, "SGD step[1] = 1 - 0.1*2")
     close(item(p, 2), 0.8, "SGD step[2] = 1 - 0.1*2")
     sgd:clear_grad()
-    local gc = p:grad()
+    local gc = p.grad
     assert(gc ~= nil and item(gc, 1) == 0.0 and item(gc, 2) == 0.0,
            "clear_grad zeroes grads")
   end)
