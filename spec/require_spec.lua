@@ -19,7 +19,7 @@ describe("require paddle_core + paddle", function()
     local s = t:shape()
     assert(s[1] == 2 and s[2] == 3, "shape {2,3}")
     assert(t:is_contiguous() == true, "is_contiguous")
-    assert(t.dtype == 10, "dtype FLOAT32")
+    assert(t.dtype == "float32", "dtype FLOAT32")
 
     assert(core.slice_spec("1:3") == "0:2", "slice_spec 1:3")
     assert(core.slice_spec("2,1:-1") == "1,0:-1", "slice_spec multi-dim")

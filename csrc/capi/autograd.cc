@@ -33,6 +33,7 @@
 #include <vector>
 
 #include "paddle/fluid/eager/accumulation/accumulation_node.h"
+#include "paddle/fluid/eager/api/utils/global_utils.h"
 #include "paddle/fluid/eager/autograd_meta.h"
 #include "paddle/fluid/eager/backward.h"
 #include "paddle/fluid/eager/grad_node_info.h"
@@ -344,6 +345,61 @@ pd_status pd_tensor_remove_grad_hook(pd_tensor t, int64_t hook_id) {
   if (node != nullptr) {
     node->RemoveGradientHook(hook_id);  // grad_node_info.h:287 (false = no-op)
   }
+  return PD_OK;
+  PD_GUARD_END(PD_ERROR);
+}
+
+// Reference: paddle/fluid/pybind/eager_method.cc:978-993 (tensor_retain_grads)
+// + paddle/fluid/eager/api/utils/hook_utils.cc:55-95 (RetainGradForTensor,
+// whose TEST_API is NOT exported in release builds -- 2026-12-08, so the
+// ~15 lines are replicated against the exported pieces: EagerUtils,
+// AutogradMeta::RetainGrads/SetRetainGrads/WeakGrad, GradNodeBase::
+// RegisterGradientHook). Semantics: leaf tensors always retain (no-op);
+// non-leaf tensors get a node hook that copies the incoming gradient
+// into their own grad slot, so t.grad is populated after backward.
+// No-op when autograd is not recording (Controller::HasGrad, global_utils.h:75).
+pd_status pd_tensor_retain_grads(pd_tensor t) {
+  PD_GUARD_BEGIN;
+  if (t == nullptr) {
+    pd_set_error(PD_INVALID_ARG, "tensor is null");
+    return PD_INVALID_ARG;
+  }
+  paddle::Tensor& target = reinterpret_cast<pd_tensor_t*>(t)->value;
+  if (!egr::Controller::Instance().HasGrad()) {  // global_utils.h:75
+    return PD_OK;
+  }
+  egr::AutogradMeta* meta = egr::EagerUtils::autograd_meta(&target);  // utils.h:123
+  if (meta == nullptr) {
+    pd_set_error(PD_ERROR, "tensor has no autograd meta");
+    return PD_ERROR;
+  }
+  if (!meta->GetMutableGradNode()) {  // autograd_meta.h:97
+    meta->SetGradNode(                // autograd_meta.h:86
+        std::make_shared<egr::GradNodeAccumulation>(target));
+  }
+  if (egr::EagerUtils::IsLeafTensor(target)) return PD_OK;  // utils.h:184
+  if (meta->RetainGrads()) return PD_OK;                     // autograd_meta.h:130
+  meta->SetRetainGrads(true);                                // autograd_meta.h:132
+  std::weak_ptr<paddle::Tensor> weak = meta->WeakGrad();     // autograd_meta.h:84
+  auto hook = std::make_shared<egr::CppTensorHook>(  // hooks.h:34
+      [weak](const paddle::Tensor& in) -> paddle::Tensor {
+        auto slot = weak.lock();
+        if (slot == nullptr || !in.defined()) return paddle::Tensor();
+        // hook_utils.cc:86-89: copy impl (and autograd meta) into the
+        // tensor's own grad slot.
+        slot->set_impl(in.impl());                            // tensor.h:425
+        slot->set_autograd_meta(in.mutable_autograd_meta());  // tensor.h:621
+        return *slot;
+      });
+  std::shared_ptr<egr::GradNodeBase> node =
+      egr::EagerUtils::grad_node(target);  // utils.h:133
+  if (node == nullptr) {
+    pd_set_error(PD_ERROR, "tensor has no grad node");
+    return PD_ERROR;
+  }
+  auto rank = meta->OutRankInfo();  // autograd_meta.h:110
+  node->RegisterGradientHook(rank.first, rank.second,
+                             std::move(hook));  // grad_node_info.h:281
   return PD_OK;
   PD_GUARD_END(PD_ERROR);
 }

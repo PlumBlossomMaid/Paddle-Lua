@@ -18,6 +18,7 @@
 local argrule = require "argrule"
 local rule = require "argrule.rule"
 local paddle_core = require "paddle_core"
+local dtype_mod = require "paddle.dtype"
 
 -- dropout_nd's uniform/full need a place argument. The mask must follow
 -- the INPUT device, not the default device and not a hardcoded CPU: ops
@@ -914,7 +915,8 @@ M.dropout = rule {
     local p_t = paddle_core.pd_op_full(
       { 1 }, p, paddle_core.PD_DTYPE_FLOAT32, x_place(x))
     local keep_mask = paddle_core.pd_op_greater_equal(random_tensor, p_t)
-    local dt = x.dtype
+    -- x.dtype is the canonical name string; the C ABI wants the enum.
+    local dt = dtype_mod.to_pd_dtype(x.dtype)
     scale_input = paddle_core.pd_op_cast(scale_input, dt)
     keep_mask = paddle_core.pd_op_cast(keep_mask, dt)
     return paddle_core.pd_op_multiply(scale_input, keep_mask)

@@ -11,8 +11,7 @@ local dtype_mod = require "paddle.dtype"
 describe("paddle Tensor.to / device", function()
   it("exposes place/dtype attributes", function()
     local a = P.ones{ 2, 2 }
-    assert(dtype_mod.to_name(a.dtype) == "float32",
-      "a.dtype: " .. tostring(dtype_mod.to_name(a.dtype)))
+    assert(a.dtype == "float32", "a.dtype: " .. tostring(a.dtype))
     assert(tostring(a.place) == "Place(cpu)", "a.place: " .. tostring(a.place))
   end)
 
@@ -21,7 +20,7 @@ describe("paddle Tensor.to / device", function()
     assert(a:to("cpu") == a, "to(cpu) returns self")
     local c = a:to("float64")
     assert(tostring(c):match("float64"), "to(float64): " .. tostring(c))
-    assert(dtype_mod.to_name(a.dtype) == "float32", "source dtype unchanged")
+    assert(a.dtype == "float32", "source dtype unchanged")
     local d = a:to("cpu", "int32")
     assert(tostring(d):match("int32"), "to(cpu,int32): " .. tostring(d))
     local e = c:to(a)   -- other's place=cpu dtype=float32

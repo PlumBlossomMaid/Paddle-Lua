@@ -38,6 +38,7 @@
 local argrule = require "argrule"
 local rule = require "argrule.rule"
 local paddle_core = require "paddle_core"
+local dtype_mod = require "paddle.dtype"
 
 local device_mod
 local function x_place(x)
@@ -151,7 +152,9 @@ local function compute_fans(shape)
 end
 
 local function full_like_param(p, value)
-  return paddle_core.pd_op_full(p:shape(), value, p.dtype, x_place(p))
+  -- p.dtype is the canonical name string; the C ABI wants the enum.
+  return paddle_core.pd_op_full(p:shape(), value,
+                                dtype_mod.to_pd_dtype(p.dtype), x_place(p))
 end
 
 -- degenerate protection: uniform_random's infermeta requires min < max
@@ -214,7 +217,8 @@ M.TruncatedNormal = rule {
     -- normal.py:186 truncated_gaussian_random; shape/dtype/place follow the param,
     -- then copy back in place (_share_underline_tensor_to equivalent).
     local t = paddle_core.pd_op_truncated_gaussian_random(
-      p:shape(), mean, std, 0, a, b, p.dtype, x_place(p))
+      p:shape(), mean, std, 0, a, b, dtype_mod.to_pd_dtype(p.dtype),
+      x_place(p))
     p:copy_from(t)
   end
   return o
@@ -406,7 +410,7 @@ M.Assign = rule {
       return
     end
     if v.dtype ~= p.dtype then
-      v = paddle_core.pd_op_cast(v, p.dtype)      -- assign.py:148
+      v = paddle_core.pd_op_cast(v, dtype_mod.to_pd_dtype(p.dtype))  -- assign.py:148
     end
     local vs, ps = v:shape(), p:shape()
     if #vs ~= #ps then

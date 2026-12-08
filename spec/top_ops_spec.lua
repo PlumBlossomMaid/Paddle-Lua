@@ -48,7 +48,7 @@ describe("paddle top-level operators", function()
     local z = paddle.zeros{ 2, 2 }
     assert(type(z) == "userdata", "paddle.zeros returns a Tensor")
     assert(z:shape()[1] == 2 and z:shape()[2] == 2, "zeros shape {2,2}")
-    assert(z.dtype == core.PD_DTYPE_FLOAT32,
+    assert(z.dtype == "float32",
            "zeros default dtype float32 (pd enum)")
     local o = paddle.ones{ 3 }
     assert(o:to_host_bytes() == string.char(0, 0, 0x80, 0x3f)
@@ -60,16 +60,16 @@ describe("paddle top-level operators", function()
 
   it("cast accepts a dtype string and a paddle.* dtype constant", function()
     local z = paddle.zeros{ 2, 2 }
-    assert(paddle.cast{ z, dtype = "int32" }.dtype == core.PD_DTYPE_INT32,
+    assert(paddle.cast{ z, dtype = "int32" }.dtype == "int32",
            "cast{x,'int32'} dtype string accepted")
     assert(paddle.cast{ z, dtype = paddle.float64 }.dtype
-           == core.PD_DTYPE_FLOAT64, "cast accepts paddle.float64 constant")
+           == "float64", "cast accepts paddle.float64 constant")
   end)
 
   it("logic ops produce bool tensors", function()
     local a = paddle.full{ { 2 }, 1.0 }
     local b = paddle.full{ { 2 }, 1.0 }
-    assert(paddle.equal{ a, b }.dtype == core.PD_DTYPE_BOOL,
+    assert(paddle.equal{ a, b }.dtype == "bool",
            "equal output dtype bool")
     assert(paddle.greater_than{ b, a }:to_host_bytes()
            == string.char(0) .. string.char(0),
@@ -117,18 +117,18 @@ describe("paddle top-level operators", function()
      function()
     local ar = paddle.arange{ 5 }
     assert(ar:shape()[1] == 5, "arange(5) length 5")
-    assert(ar.dtype == core.PD_DTYPE_INT64, "arange(5) int64 (all-int)")
+    assert(ar.dtype == "int64", "arange(5) int64 (all-int)")
     local arb = ar:to_host_bytes()
     assert(i64_at(arb, 1) == 0 and i64_at(arb, 9) == 1 and i64_at(arb, 33) == 4,
            "arange(5) == 0..4")
     local ar2 = paddle.arange{ 3, 9, 2 }
-    assert(ar2.dtype == core.PD_DTYPE_INT64,
+    assert(ar2.dtype == "int64",
            "arange(3,9,2) int64 (integral bounds)")
     local ar2b = ar2:to_host_bytes()
     assert(i64_at(ar2b, 1) == 3 and i64_at(ar2b, 9) == 5 and i64_at(ar2b, 17) == 7,
            "arange(3,9,2) == 3,5,7")
     local ar3 = paddle.arange{ 0.5, 3, 1 }
-    assert(ar3.dtype == core.PD_DTYPE_FLOAT32, "arange(0.5,3,1) float32")
+    assert(ar3.dtype == "float32", "arange(0.5,3,1) float32")
     assert(math.abs(f32_at(ar3:to_host_bytes(), 1) - 0.5) < 1e-6,
            "arange(0.5,3,1) starts 0.5")
     local rg = paddle.range{ 1, 5, 2 }
@@ -151,26 +151,26 @@ describe("paddle top-level operators", function()
     assert(paddle.eye{ 2, 3 }:shape()[2] == 3, "eye(2,3) cols 3")
     local em = paddle.empty{ 3, 4 }
     assert(em:shape()[1] == 3 and em:shape()[2] == 4
-           and em.dtype == core.PD_DTYPE_FLOAT32, "empty(3,4) shape + f32")
+           and em.dtype == "float32", "empty(3,4) shape + f32")
     local ti = paddle.tril_indices{ 3 }
-    assert(ti.dtype == core.PD_DTYPE_INT64, "tril_indices default int64")
+    assert(ti.dtype == "int64", "tril_indices default int64")
     assert(ti:shape()[1] == 2, "tril_indices -> (2, k)")
   end)
 
   it("random family: shape/dtype contract (values are random)", function()
     local g = paddle.randn{ 2, 3 }
     assert(g:shape()[1] == 2 and g:shape()[2] == 3, "randn{2,3} shape")
-    assert(g.dtype == core.PD_DTYPE_FLOAT32, "randn default float32")
+    assert(g.dtype == "float32", "randn default float32")
     local u = paddle.rand{ 4 }
-    assert(u:shape()[1] == 4 and u.dtype == core.PD_DTYPE_FLOAT32,
+    assert(u:shape()[1] == 4 and u.dtype == "float32",
            "rand{4} shape + float32")
     local ri = paddle.randint{ 2, 10, { 2 } }
-    assert(ri:shape()[1] == 2 and ri.dtype == core.PD_DTYPE_INT64,
+    assert(ri:shape()[1] == 2 and ri.dtype == "int64",
            "randint(2,10,{2}) shape + int64")
     local rp = paddle.randperm{ 5 }
-    assert(rp:shape()[1] == 5 and rp.dtype == core.PD_DTYPE_INT64,
+    assert(rp:shape()[1] == 5 and rp.dtype == "int64",
            "randperm(5) length 5 + int64")
-    assert(paddle.randperm{ 4, dtype = "int32" }.dtype == core.PD_DTYPE_INT32,
+    assert(paddle.randperm{ 4, dtype = "int32" }.dtype == "int32",
            "randperm dtype int32")
   end)
 
@@ -179,9 +179,9 @@ describe("paddle top-level operators", function()
     local z64 = paddle.zeros{ 2 }
     local ls64 = paddle.linspace{ 0, 1, 2 }
     paddle.set_default_dtype("float32")  -- restore (shared process)
-    assert(z64.dtype == core.PD_DTYPE_FLOAT64,
+    assert(z64.dtype == "float64",
            "zeros honors set_default_dtype('float64')")
-    assert(ls64.dtype == core.PD_DTYPE_FLOAT64,
+    assert(ls64.dtype == "float64",
            "linspace honors set_default_dtype('float64')")
   end)
 
@@ -189,16 +189,16 @@ describe("paddle top-level operators", function()
     -- *_like output follows the SOURCE tensor (creation.py:1441)
     local z = paddle.zeros{ 2, 2 }
     assert(paddle.zeros_like{ z }:shape()[1] == 2
-           and paddle.zeros_like{ z }.dtype == core.PD_DTYPE_FLOAT32
+           and paddle.zeros_like{ z }.dtype == "float32"
            and tostring(paddle.zeros_like{ z }.place) == "Place(cpu)",
            "zeros_like keeps x shape/dtype/place")
     assert(paddle.ones_like{ z }:to_host_bytes():sub(1, 4)
            == string.char(0, 0, 0x80, 0x3f), "ones_like fills 1.0")
     local flk = paddle.full_like{ z, 7.0, dtype = "int32" }
-    assert(flk.dtype == core.PD_DTYPE_INT32
+    assert(flk.dtype == "int32"
            and flk:to_host_bytes():sub(1, 4) == string.char(7, 0, 0, 0),
            "full_like fill 7 int32")
-    assert(paddle.full_like{ z, 2.0 }.dtype == core.PD_DTYPE_FLOAT32,
+    assert(paddle.full_like{ z, 2.0 }.dtype == "float32",
            "full_like dtype omitted keeps x's float32")
     assert(paddle.empty_like{ z }:shape()[2] == 2
            and tostring(paddle.empty_like{ z }.place) == "Place(cpu)",
@@ -248,16 +248,16 @@ describe("paddle top-level operators", function()
     -- 2-D float table f32 byte by byte; all-int -> int64; ragged raises
     local tt = paddle.to_tensor{ { 1.5, -2.0 }, { 0.25, 4.0 } }
     assert(tt:shape()[1] == 2 and tt:shape()[2] == 2, "to_tensor 2x2 shape")
-    assert(tt.dtype == core.PD_DTYPE_FLOAT32, "to_tensor floats -> f32")
+    assert(tt.dtype == "float32", "to_tensor floats -> f32")
     local tb = tt:to_host_bytes()
     assert(f32_at(tb, 1) == 1.5 and f32_at(tb, 5) == -2.0
            and f32_at(tb, 9) == 0.25 and f32_at(tb, 13) == 4.0,
            "to_tensor float bytes 1.5/-2.0/0.25/4.0")
     assert(tt.stop_gradient == true, "to_tensor stop_gradient defaults true")
-    assert(paddle.to_tensor{ { 1, 2, 3 } }.dtype == core.PD_DTYPE_INT64,
+    assert(paddle.to_tensor{ { 1, 2, 3 } }.dtype == "int64",
            "to_tensor all-int -> int64")
     local ti32 = paddle.to_tensor{ { 1, 2 }, dtype = "int32" }
-    assert(ti32.dtype == core.PD_DTYPE_INT32
+    assert(ti32.dtype == "int32"
            and ti32:to_host_bytes():sub(1, 4) == string.char(1, 0, 0, 0)
            and ti32:to_host_bytes():sub(5, 8) == string.char(2, 0, 0, 0),
            "to_tensor dtype=int32 keeps 1,2")

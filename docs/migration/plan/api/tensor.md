@@ -33,6 +33,7 @@
 | `x:to(place/dtype)` | `tensor_patch_methods.py:759` | 换 place/换 dtype |
 | `x:cpu()` | `tensor_patch_methods.py:1111` | 拷贝到 CPU |
 | `x:register_hook(fn)` | `tensor_patch_methods.py:526` | 反向钩子:✅ 2026-12-05(C ABI `pd_tensor_register_grad_hook` + sol 注册表,返回 `:remove()` helper) |
+| `x:retain_grads()` / `x:retain_grad()` | `eager_method.cc:978`(别名 :1003) | ✅ 2026-12-08(C ABI `pd_tensor_retain_grads`):给**非叶子**张量装节点钩子,backward 后 `x.grad` 才有值;叶子本来就保留(空操作);没在记录梯度时空操作。不加的话 `x.grad` 是 nil,与 Python `None` 一致 |
 | `x:element_size()` | `framework.py:2306` | 单元素字节数 |
 | `x:tolist()` | 顶层同名 | Lua 返回嵌套表(D26 与 Insight 互转) |
 | `x:fill_(v)` / `x:copy_(src)` | 算子 in-place 族 | 随生成器 |
@@ -43,10 +44,10 @@
 |---|---|---|
 | `x.shape` | `framework.py:2483`;**C 侧 getter** `fluid/pybind/eager_properties.cc:1078` | **属性返回 `paddle.Size`**;`Size` 带 `__call`,所以 `x.shape` / `x.shape()` / `x:shape()` 三种写法等价(2026-12-06) |
 | `x.ndim` | 属性;C getter | `x.ndim`;number(旧方法形式已废) |
-| `x.dtype` | `framework.py:2507`;C getter `eager_properties.cc:1050` | `x.dtype`;`paddle_core.PD_DTYPE_*` 枚举值(旧 `x:dtype()` 已废) |
+| `x.dtype` | `framework.py:2507`;C getter `eager_properties.cc:1050` | `x.dtype`;**canonical 名字字符串**(`"float32"`,与 `paddle.float32` 同值;Python 的 `paddle.dtype` 对象底层值就是 `PD_DTYPE_*`,需要枚举时用 `paddle.dtype.to_pd_dtype(x.dtype)`)(旧 `x:dtype()` 已废) |
 | `x.place` | C getter `eager_properties.cc:1063` | `x.place`;`paddle.Place` 值(ATTRS 属性,与 `x.T` 同形) |
 | `x.stop_gradient` | `framework.py:2339/2372`;C getter | `x.stop_gradient` 值 + **`x:set_stop_gradient(v)`** setter(Lua 无属性赋值钩子,见 §6) |
-| `x.grad` | C getter `eager_properties.cc:276` | `x.grad`;无梯度时 nil |
+| `x.grad` | C getter `eager_properties.cc:276` | `x.grad`;**叶子张量** backward 后有值;非叶子为 nil(与 Python `None` 一致),要看中间张量先 `x:retain_grads()` |
 | `x.name` | `framework.py:2435/2479`;C getter | `x.name` 值 + `x:set_name(s)`(调试用) |
 | `x.T` | `framework.py:2589` | `x.T`;转置视图 |
 | `x.persistable` / `x.is_parameter` | `framework.py:2376/2408` | 静态侧属性,动态模式延后 |
@@ -219,7 +220,7 @@ print(x.shape)           -- paddle.Size({2, 3})
 print(x.shape())         -- 同上(Size 可调用)
 print(x:shape())         -- 同上(方法书写习惯)
 print(x.ndim)            -- 2
-print(x.dtype)           -- PD_DTYPE_FLOAT32 枚举值
+print(x.dtype)           -- "float32"(canonical 名字串;需枚举用 paddle.dtype.to_pd_dtype)
 x:set_stop_gradient(false)
 
 -- 算子方法(与顶层函数同签名)

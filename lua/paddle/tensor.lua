@@ -589,7 +589,7 @@ end
 local function index_tensor(t, idx)
   local ishape = idx:shape()
   local xshape = shape_of(t)
-  local dname = dtype_mod.to_name(idx.dtype) or "?"
+  local dname = idx.dtype or "?"
   if dname == "bool" then
     if #ishape > #xshape then
       error(("paddle.Tensor: bool mask has %d dims, more than the tensor's "
@@ -863,8 +863,8 @@ end
 local function tostring_tensor(t)
   local shape = t:shape()
   local dims = "{" .. table.concat(shape, ", ") .. "}"
-  local dt = t.dtype
-  local dname = dtype_mod.to_name(dt) or "?"
+  local dname = t.dtype or "?"                     -- canonical name string
+  local dt = dtype_mod.to_pd_dtype(dname)          -- enum, for the decoder
   local kind, idx = t:place_kind_index()
   local pname = paddle_core.place_kind_name(kind)
   local place = (pname == "CPU")
@@ -914,8 +914,7 @@ mt.__tostring = tostring_tensor
 local top_ops
 local function scalar_to_tensor(v, like)
   if top_ops == nil then top_ops = require "paddle.top_ops" end
-  return top_ops.full{ like:shape(), v,
-                       dtype = dtype_mod.to_name(like.dtype) }
+  return top_ops.full{ like:shape(), v, dtype = like.dtype }
 end
 
 local function arith(name, fn)
@@ -989,6 +988,23 @@ METHODS.numel = rule {
   { name = "self", type = is_tensor, doc = "the tensor" },
 }(function(t) return c_method("numel")(t) end)
 
+-- t:retain_grads() / t:retain_grad() -- populate t.grad of a NON-LEAF
+-- tensor after backward (Python eager_method.cc:978; retain_grad is the
+-- alias at :1003). Without it t.grad stays nil after backward, exactly
+-- like Python's None -- only leaf tensors keep grad. No-op on leaves and
+-- outside autograd recording.
+METHODS.retain_grads = rule {
+  { name = "self", type = is_tensor, doc = "the tensor" },
+}(function(t)
+  c_method("retain_grads")(t)
+end)
+
+METHODS.retain_grad = rule {
+  { name = "self", type = is_tensor, doc = "the tensor" },
+}(function(t)
+  c_method("retain_grad")(t)
+end)
+
 -- t:len() -- Python len(t) == shape[0] (math_op_patch.py:271-279 _len_;
 -- "len() of a 0-D tensor is wrong"). 5.1 has no __len on userdata, so the
 -- explicit method is the primary form; mt.__len below covers 5.2+ (#x).
@@ -1006,7 +1022,13 @@ end)
 -- userdata -- api/tensor.md sec.1.3 pitfall 2).
 mt.__len = function(t) return METHODS.len(t) end
 
-function ATTRS.dtype(t) return c_method("dtype")(t) end
+-- x.dtype -- the canonical dtype STRING ("float32", ...), the same dtype
+-- VALUE the rest of the surface speaks (dtype.lua: a dtype value IS the
+-- string, and paddle.float32 == "float32"). Python returns a paddle.dtype
+-- enum object whose underlying int is exactly paddle_core.PD_DTYPE_*; our
+-- readable spelling of the same thing is the canonical name. Callers that
+-- need the enum use paddle.dtype.to_pd_dtype(x.dtype).
+function ATTRS.dtype(t) return dtype_mod.to_name(c_method("dtype")(t)) end
 -- t:is_contiguous() -- a Python METHOD; the C ABI answers 0/1, Python
 -- returns a bool, so hand Lua a bool (reads naturally in conditions).
 METHODS.is_contiguous = rule {

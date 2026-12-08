@@ -323,6 +323,24 @@ void register_tensor(lua_State* L, int module_index) {
         pd::check();
         return 0;
       },
+      /* x:retain_grads() -- populate .grad of a NON-LEAF tensor after
+       * backward (eager_method.cc:978 tensor_retain_grads; the upstream
+       * helper RetainGradForTensor is TEST_API and NOT exported in
+       * release builds, so the C ABI replicates it). Leaf tensors are
+       * no-ops (they always retain); outside autograd recording it is a
+       * no-op too. "retain_grad" is the Python alias (eager_method.cc:1003). */
+      "retain_grads",
+      [](const LuaTensor& t) {
+        pd_tensor_retain_grads(t.h);
+        pd::check();
+        return 0;
+      },
+      "retain_grad",
+      [](const LuaTensor& t) {
+        pd_tensor_retain_grads(t.h);
+        pd::check();
+        return 0;
+      },
       "stop_gradient",
       [](const LuaTensor& t) { return pd_tensor_get_stop_gradient(t.h) != 0; },
       "set_stop_gradient",

@@ -148,8 +148,8 @@ describe("paddle.vision.transforms", function()
     } }
     local u8one = insight.from_dlpack({ 1, 1, 1 }, "u1", string.char(255))
     local out_u8 = pipe_u8(u8one)
-    assert(out_u8.dtype == core.PD_DTYPE_FLOAT32,
-           ("Compose uint8 chain dtype FLOAT32 (got %s)")
+    assert(out_u8.dtype == "float32",
+           ("Compose uint8 chain dtype float32 (got %s)")
              :format(tostring(out_u8.dtype)))
     assert(close_to(out_u8:item(), 1.0, 1e-6),
            ("Compose uint8 (255-127.5)/127.5 == 1.0 (got %s)")

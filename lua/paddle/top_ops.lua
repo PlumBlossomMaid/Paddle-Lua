@@ -718,7 +718,9 @@ end
 local function to_tensor_impl(data, dt, place, stop_gradient)
   if is_tensor(data) then
     local out = data
-    if dt ~= nil and out.dtype ~= dtype.to_pd_dtype(dt) then
+    -- x.dtype is the canonical NAME string now (dtype.lua value); compare
+    -- through the enum so aliases still match.
+    if dt ~= nil and dtype.to_pd_dtype(out.dtype) ~= dtype.to_pd_dtype(dt) then
       out = gen("cast")(data, dtype.to_pd_dtype(dt))
     end
     out:set_stop_gradient(stop_gradient)

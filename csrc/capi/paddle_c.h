@@ -258,6 +258,14 @@ int64_t    pd_tensor_register_grad_hook(pd_tensor t,
 /* Remove a previously registered hook by id (unknown id is a no-op). */
 pd_status  pd_tensor_remove_grad_hook(pd_tensor t, int64_t hook_id);
 
+/* Retain the gradient of a NON-LEAF tensor (Python Tensor.retain_grads /
+ * retain_grad; eager_method.cc:978-993 + hook_utils.cc:55-95). Installs a
+ * per-node hook that copies the incoming gradient into the tensor's own
+ * grad slot, so t.grad is populated after backward; without it a non-leaf
+ * tensor's grad stays nil exactly like Python's None. Leaf tensors always
+ * retain (no-op); no-op while autograd is not recording. */
+pd_status  pd_tensor_retain_grads(pd_tensor t);
+
 /* ------------------------------------------------------------------ */
 /* Group 5: device / stream (6 fns, 01-c-abi.md sec.3.3; impl 2.1.6)  */
 /* ------------------------------------------------------------------ */

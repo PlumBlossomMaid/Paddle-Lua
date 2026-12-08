@@ -21,7 +21,7 @@
 |---|---|
 | `x:shape()` | 形状,Lua 表(1-based 尺寸) |
 | `x.ndim` | 维数 |
-| `x.dtype` | 数据类型(`paddle_core.PD_DTYPE_*` 枚举值;显示名用 `paddle.to_name`——`paddle.dtype` 的成员在 require 时已展平到顶层) |
+| `x.dtype` | 数据类型,canonical 名字字符串(`"float32"`,与 `paddle.float32` 同值);需要 C 侧枚举时用 `paddle.dtype.to_pd_dtype(x.dtype)` |
 | `x:numel()` | 元素总数 |
 | `x:len()` | Python `len(x)` == 第一维尺寸(0-d 报错);5.1 用此显式方法,5.2+ 也绑了 `#x` |
 | `x.place` | 属性,`Place` 值(`x.place == paddle.CPUPlace()`;与 `x.T` 同为属性) |
@@ -34,6 +34,7 @@
 | `x:clear_gradient([set_to_zero])` / `x:clear_grad()` | 释放累积梯度;`set_to_zero=true`(默认)就地置零,`false` 释放缓冲 |
 | `x.name` / `x:set_name(s)` | 调试用名字(getter/setter 对) |
 | `x:register_hook(fn)` | 反向梯度钩子;`fn(grad)` 收到进来的梯度,可返回替换梯度或 nil 保留;返回带 `:remove()` 的 helper。`stop_gradient=true` 报错 |
+| `x:retain_grads()` / `x:retain_grad()` | 让**非叶子**张量在 backward 后也填 `x.grad`(叶子本来就保留,空操作)。不加的话非叶子的 `x.grad` 是 nil,与 Python 的 `None` 一致 |
 | `x:to_insight()` | 值 → `insight.Array`(D26:numpy 位置的互操作面;按 host 字节拷贝,需装 Insight7)。反向 `paddle.from_insight(arr)` → 新 CPU Tensor |
 | `x:element_size()` | 该 dtype 单元素字节数(float32=4,bool=1) |
 | `x:tolist()` | 嵌套 Lua 表(0-d 解包为标量;strided 视图走物化布局) |

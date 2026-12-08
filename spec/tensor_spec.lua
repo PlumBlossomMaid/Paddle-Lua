@@ -210,7 +210,7 @@ describe("paddle.Tensor lua face", function()
   it("keeps the sol2 methods reachable (orig_index lookup wins)", function()
     assert(x.ndim == 2, "ndim")
     assert(x:numel() == 6, "numel")
-    assert(x.dtype == core.PD_DTYPE_FLOAT32, "dtype")
+    assert(x.dtype == "float32", "dtype")
     assert(x:is_contiguous() == true, "is_contiguous (bool, Python-aligned)")
   end)
 
@@ -234,14 +234,14 @@ describe("paddle.Tensor lua face", function()
   it("promotes a number operand to the partner's shape and dtype", function()
     local o2 = core.pd_op_full({2, 2}, 1.0, core.PD_DTYPE_FLOAT32, cpu)
     local s1 = o2 + 5
-    assert(s1:item(1) == 6.0 and s1.dtype == core.PD_DTYPE_FLOAT32,
+    assert(s1:item(1) == 6.0 and s1.dtype == "float32",
       "t + 5 scalar promote")
     local s2 = 5 + o2
     assert(s2:item(4) == 6.0, "5 + t scalar promote")
     local s3 = o2 * 2 - 1
     assert(s3:item(1) == 1.0, "chained scalar arithmetic")
     local i64 = core.pd_op_full({3}, 2, core.PD_DTYPE_INT64, cpu)
-    assert((i64 + 1).dtype == core.PD_DTYPE_INT64, "int64 + 1 stays int64")
+    assert((i64 + 1).dtype == "int64", "int64 + 1 stays int64")
     local oke = pcall(function() return "a" + o2 end)
     assert(not oke, "string operand rejected")
   end)
@@ -297,13 +297,36 @@ describe("Tensor method contracts (argrule self rule)", function()
 
   it("exposes the metadata getters as properties", function()
     assert(x.ndim == 2, "x.ndim")
-    assert(x.dtype == core.PD_DTYPE_FLOAT32, "x.dtype")
+    assert(x.dtype == "float32", "x.dtype")
     assert(type(x.name) == "string", "x.name")
     assert(x.grad == nil, "x.grad nil before backward")
     x:set_stop_gradient{ value = true }
     assert(x.stop_gradient == true, "set via the named table")
     x:set_stop_gradient{ value = false }
     assert(x.stop_gradient == false, "restored")
+  end)
+
+  it("retain_grads populates t.grad of a NON-LEAF (Python eager_method.cc:978)",
+    function()
+    -- without retain: a non-leaf's grad stays nil, exactly like Python None
+    local a = paddle.to_tensor{ 1.5, 2.5 }
+    a:set_stop_gradient(false)
+    local out = paddle.add(a, a)
+    out:backward()
+    assert(out.grad == nil, "non-leaf grad nil without retain")
+    -- with retain_grads the per-node hook copies the incoming grad in
+    local c = paddle.to_tensor{ 2.5, 3.5 }
+    c:set_stop_gradient(false)
+    local o2 = paddle.multiply(c, c)
+    o2:retain_grads()
+    o2:backward()
+    local g = o2.grad
+    assert(g ~= nil, "retain_grads populated out.grad")
+    assert(g:shape()[1] == 2, "grad shape {2}")
+    -- the retained value is the gradient flowing AT o2 (the backward seed
+    -- ones), exactly like Python: out2.retain_grads(); out2.backward()
+    -- gives out2.grad == [1.]
+    assert(g:item(1) == 1.0 and g:item(2) == 1.0, "retained grad is the seed ones")
   end)
 
   it("keeps Python truthiness for 0/1 bool arguments", function()
