@@ -146,19 +146,22 @@ describe("paddle.Tensor lua face", function()
       "x[bool mask] same-rank -> masked_select 5.5")
 
     -- bool mask, lower rank (row mask) [true,false] picks row 1
-    local rowmask = core.pd_op_equal(paddle.to_tensor{ 1, 0 },
-      paddle.to_tensor{ 1, 1 })
+    local rowmask = core.pd_op_equal(
+      paddle.to_tensor{ { 1, 0 }, dtype = paddle.int64 },
+      paddle.to_tensor{ { 1, 1 }, dtype = paddle.int64 })
     local rsel = xv[rowmask]
     assert(#rsel:shape() == 2 and rsel:shape()[1] == 1
       and rsel:shape()[2] == 3, "x[1-D bool mask] shape {1,3}")
     assert(rsel:item(1) == 1.5 and rsel:item(3) == 3.5,
       "x[1-D bool mask] -> gather_nd(nonzero) picks row 1")
 
-    -- integer 1-D index, 1-based contents: {2} picks row 2 (value 4.5)
-    local picked = xv[paddle.to_tensor{ 2 }]
+    -- integer 1-D index, 1-based contents: {2} picks row 2 (value 4.5).
+    -- Index tensors carry INTEGER semantics, so they say dtype = paddle.int64
+    -- (to_tensor's default is the default dtype, float32).
+    local picked = xv[paddle.to_tensor{ { 2 }, dtype = paddle.int64 }]
     assert(#picked:shape() == 2 and picked:shape()[1] == 1
       and picked:item(1) == 4.5, "x[tensor{2}] is 1-based -> row 2")
-    local both = xv[paddle.to_tensor{ 1, 2 }]
+    local both = xv[paddle.to_tensor{ { 1, 2 }, dtype = paddle.int64 }]
     assert(both:shape()[1] == 2 and both:item(1) == 1.5
       and both:item(4) == 4.5, "x[tensor{1,2}] keeps 1-based order")
 
@@ -169,7 +172,7 @@ describe("paddle.Tensor lua face", function()
       and zsel:item(1) == 1.5, "x[0-d int tensor] -> row 1")
 
     -- integer N-D index: result shape = idx.shape + x.shape[2..]
-    local nd = paddle.to_tensor{ { 1, 2 }, { 2, 1 } }
+    local nd = paddle.to_tensor{ { { 1, 2 }, { 2, 1 } }, dtype = paddle.int64 }
     local ndsel = xv[nd]
     assert(#ndsel:shape() == 3 and ndsel:shape()[1] == 2
       and ndsel:shape()[2] == 2 and ndsel:shape()[3] == 3,
@@ -730,7 +733,7 @@ describe("Tensor <-> Insight7", function()
   end)
 
   it("int64 and 0-d round-trip", function()
-    local i = paddle.to_tensor{ 7, 8 }                -- int64
+    local i = paddle.to_tensor{ { 7, 8 }, dtype = paddle.int64 }
     local ib = paddle.from_insight(i:to_insight())
     assert(ib.dtype == i.dtype and ib:item(1) == 7 and ib:item(2) == 8,
       "int64 round-trip")

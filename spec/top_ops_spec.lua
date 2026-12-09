@@ -35,8 +35,7 @@ local function i64_at(s, idx)
   return b1 + b2 * 256 + b3 * 65536 + b4 * 16777216
 end
 
--- [[1,2,3],[4,5,6]] float32 (explicit f32 bytes; to_tensor would infer
--- int64 for all-integer data), used by reduction cases
+-- [[1,2,3],[4,5,6]] float32 (explicit f32 bytes), used by reduction cases
 local X = core.from_host_bytes(
   string.char(0, 0, 0x80, 0x3f, 0, 0, 0, 0x40, 0, 0, 0x40, 0x40,
               0, 0, 0x80, 0x40, 0, 0, 0xa0, 0x40, 0, 0, 0xc0, 0x40),
@@ -245,7 +244,8 @@ describe("paddle top-level operators", function()
   end)
 
   it("to_tensor: Lua table -> tensor (creation.py:1675)", function()
-    -- 2-D float table f32 byte by byte; all-int -> int64; ragged raises
+    -- 2-D float table f32 byte by byte; all-int stays float32 (default
+    -- dtype); ragged raises
     local tt = paddle.to_tensor{ { 1.5, -2.0 }, { 0.25, 4.0 } }
     assert(tt:shape()[1] == 2 and tt:shape()[2] == 2, "to_tensor 2x2 shape")
     assert(tostring(tt.dtype) == "float32", "to_tensor floats -> f32")
@@ -254,8 +254,10 @@ describe("paddle top-level operators", function()
            and f32_at(tb, 9) == 0.25 and f32_at(tb, 13) == 4.0,
            "to_tensor float bytes 1.5/-2.0/0.25/4.0")
     assert(tt.stop_gradient == true, "to_tensor stop_gradient defaults true")
-    assert(tostring(paddle.to_tensor{ { 1, 2, 3 } }.dtype) == "int64",
-           "to_tensor all-int -> int64")
+    assert(tostring(paddle.to_tensor{ { 1, 2, 3 } }.dtype) == "float32",
+           "to_tensor all-int -> default float32")
+    assert(tostring(paddle.to_tensor{ { 1, 2, 3 }, dtype = "int64" }.dtype)
+           == "int64", "to_tensor explicit int64")
     local ti32 = paddle.to_tensor{ { 1, 2 }, dtype = "int32" }
     assert(tostring(ti32.dtype) == "int32"
            and ti32:to_host_bytes():sub(1, 4) == string.char(1, 0, 0, 0)

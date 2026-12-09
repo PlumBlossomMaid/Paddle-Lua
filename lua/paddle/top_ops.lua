@@ -638,8 +638,15 @@ end)
 -- "paddle.to_tensor lands later" is filled in here).
 --
 -- alignment points with Python:
---   * dtype default: all whole ints -> int64, else float32 (to_tensor(1)=int64,
---     to_tensor(1.0)=float32, creation.py:1729-1760 inference);
+--   * dtype default: the DEFAULT dtype (float32), not an integer guess.
+--     Python infers from the literal's TYPE (creation.py:1729-1760:
+--     to_tensor(1) -> int64 because 1 is an int, to_tensor(1.0) -> float32
+--     because 1.0 is a float). Lua has no int/float split -- 1 == 1.0 and
+--     both are the same number value (5.1/LuaJIT: every number is a double;
+--     5.3+ integer subtype is invisible to a 5.1-subset codebase and would
+--     split the result across versions). So the Python signal simply does
+--     not exist here: we land on get_default_dtype() and let a caller that
+--     really wants int64 say dtype = paddle.int64 (2026-12-09, user decision).
 --   * stop_gradient defaults TRUE (different from zeros/ones -- this is upstream
 --     to_tensor's default, creation.py:1690);
 --   * passing a Tensor returns it as-is (cast if needed), does not copy data.
@@ -733,11 +740,7 @@ local function to_tensor_impl(data, dt, place, stop_gradient)
   end
   local flat, dims = flatten(data)
   if dt == nil then
-    local all_int = true
-    for _, v in ipairs(flat) do
-      if v ~= math.floor(v) then all_int = false; break end
-    end
-    dt = all_int and "int64" or "float32"
+    dt = dtype.get_default_dtype()
   end
   local pd = dtype.to_pd_dtype(dt)
   local parts = {}
@@ -762,7 +765,7 @@ local to_tensor_rule = rule {
   { name = "data", type = argrule.any,
     doc = "number / nested table of numbers / Tensor (creation.py:1689)" },
   { name = "dtype", type = argrule.Optional { dtype.check }, opt = true,
-    doc = "float32 / int32 / int64; nil infers from the values" },
+    doc = "float32 / int32 / int64; nil = the default dtype (float32)" },
   { name = "place", type = argrule.any, opt = true,
     doc = "core place handle; nil = current default device" },
   { name = "stop_gradient", type = argrule.boolean, opt = true,

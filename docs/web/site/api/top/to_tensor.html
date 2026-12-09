@@ -267,16 +267,21 @@
 <div class="wrap">
 <main class="content">
 <div class="crumbs"><a href="../../api/index.html">api</a><span class="sep">/</span><a href="../../api/top/index.html">top</a><span class="sep">/</span>paddle.to_tensor</div>
-<h1 id="paddle.totensor">paddle.to_tensor</h1><blockquote><p>由 <code>tools/gen/gen_api_docs.lua</code> 从 <code>lua/paddle/top_ops.lua</code> 的 argrule schema 自动生成。<strong>不要手改</strong> —— 改 API 请改源码再重跑生成器。</p></blockquote><p><code>paddle.to_tensor( data, [dtype], [place], [stop_gradient] )</code></p><p><strong>参数</strong></p><table><thead><tr><th>参数</th><th>类型</th><th>必填</th><th>默认</th><th>说明</th></tr></thead><tbody><tr><td><code>data</code></td><td><code>any</code></td><td>✓</td><td><code></code></td><td>number / nested table of numbers / Tensor (creation.py:1689)</td></tr><tr><td><code>dtype</code></td><td><code>Optional { string }</code></td><td></td><td><code></code></td><td>float32 / int32 / int64; nil infers from the values</td></tr><tr><td><code>place</code></td><td><code>any</code></td><td></td><td><code></code></td><td>core place handle; nil = current default device</td></tr><tr><td><code>stop_gradient</code></td><td><code>boolean</code></td><td></td><td><code>true</code></td><td>default true (creation.py:1690)</td></tr></tbody></table><h2 id="代码示例">代码示例</h2><pre data-lang="lua"><code>-- Example: paddle.to_tensor
+<h1 id="paddle.totensor">paddle.to_tensor</h1><blockquote><p>由 <code>tools/gen/gen_api_docs.lua</code> 从 <code>lua/paddle/top_ops.lua</code> 的 argrule schema 自动生成。<strong>不要手改</strong> —— 改 API 请改源码再重跑生成器。</p></blockquote><p><code>paddle.to_tensor( data, [dtype], [place], [stop_gradient] )</code></p><p><strong>参数</strong></p><table><thead><tr><th>参数</th><th>类型</th><th>必填</th><th>默认</th><th>说明</th></tr></thead><tbody><tr><td><code>data</code></td><td><code>any</code></td><td>✓</td><td><code></code></td><td>number / nested table of numbers / Tensor (creation.py:1689)</td></tr><tr><td><code>dtype</code></td><td><code>dtype</code></td><td></td><td><code></code></td><td>float32 / int32 / int64; nil = the default dtype (float32)</td></tr><tr><td><code>place</code></td><td><code>any</code></td><td></td><td><code></code></td><td>core place handle; nil = current default device</td></tr><tr><td><code>stop_gradient</code></td><td><code>boolean</code></td><td></td><td><code>true</code></td><td>default true (creation.py:1690)</td></tr></tbody></table><h2 id="代码示例">代码示例</h2><pre data-lang="lua"><code>-- Example: paddle.to_tensor
 local paddle = require &quot;paddle&quot;
 
--- 嵌套 Lua 表 → 张量:含小数默认 float32,全整数默认 int64
+-- nested Lua table -&gt; tensor: lands on the default dtype (float32) whether or
+-- not the values are whole; ask for int64 explicitly when you need integers.
 local a = paddle.to_tensor{ { 1.5, -2.0 }, { 0.25, 4.0 } }
 print(&quot;shape:&quot;, a:shape()[1], a:shape()[2])
 print(&quot;first:&quot;, a:item(1))
 
 local b = paddle.to_tensor{ { 1, 2, 3 }, dtype = &quot;int32&quot; }
 print(&quot;int32 third:&quot;, b:item(3))
+print(&quot;int32 dtype:&quot;, tostring(b.dtype))
+
+local c = paddle.to_tensor{ { 1, 2, 3 }, dtype = &quot;int64&quot; }
+print(&quot;int64 dtype:&quot;, tostring(c.dtype))
 </code></pre><div class="pager"><a href="../../api/top/sum.html">← paddle.sum</a><a href="../../api/top/topk.html">→ paddle.topk</a></div>
 </main>
 <aside class="toc"><div class="toc-title">本页目录</div>

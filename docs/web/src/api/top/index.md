@@ -41,6 +41,7 @@
 | [paddle.less_equal](less_equal.html) | `less_equal( x, y )` |
 | [paddle.not_equal](not_equal.html) | `not_equal( x, y )` |
 | [paddle.clone](clone.html) | `clone( x )` |
+| [paddle.to_tensor](to_tensor.html) | `to_tensor( data, dtype, place, stop_gradient )` |
 | [paddle.abs](abs.html) | `abs( x )` |
 | [paddle.sqrt](sqrt.html) | `sqrt( x )` |
 | [paddle.square](square.html) | `square( x )` |

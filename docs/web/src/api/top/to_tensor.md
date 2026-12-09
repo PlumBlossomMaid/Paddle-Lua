@@ -9,7 +9,7 @@
 | 参数 | 类型 | 必填 | 默认 | 说明 |
 |---|---|---|---|---|
 | `data` | `any` | ✓ | `` | number / nested table of numbers / Tensor (creation.py:1689) |
-| `dtype` | `Optional { string }` |  | `` | float32 / int32 / int64; nil infers from the values |
+| `dtype` | `dtype` |  | `` | float32 / int32 / int64; nil = the default dtype (float32) |
 | `place` | `any` |  | `` | core place handle; nil = current default device |
 | `stop_gradient` | `boolean` |  | `true` | default true (creation.py:1690) |
 
@@ -19,12 +19,17 @@
 -- Example: paddle.to_tensor
 local paddle = require "paddle"
 
--- 嵌套 Lua 表 → 张量:含小数默认 float32,全整数默认 int64
+-- nested Lua table -> tensor: lands on the default dtype (float32) whether or
+-- not the values are whole; ask for int64 explicitly when you need integers.
 local a = paddle.to_tensor{ { 1.5, -2.0 }, { 0.25, 4.0 } }
 print("shape:", a:shape()[1], a:shape()[2])
 print("first:", a:item(1))
 
 local b = paddle.to_tensor{ { 1, 2, 3 }, dtype = "int32" }
 print("int32 third:", b:item(3))
+print("int32 dtype:", tostring(b.dtype))
+
+local c = paddle.to_tensor{ { 1, 2, 3 }, dtype = "int64" }
+print("int64 dtype:", tostring(c.dtype))
 ```
 

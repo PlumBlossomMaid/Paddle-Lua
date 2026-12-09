@@ -796,7 +796,7 @@ mt.__index = tensor_index
 --          {{1., 1.},
 --           {1., 1.}})
 -- Value text mirrors np.array2string(separator=', '): integral floats
--- print "1.", ints plain, bool True/False, and >1000 elements truncate
+-- print "1.", ints plain, bool true/false, and >1000 elements truncate
 -- each dim to edgeitems=3 with "...". (Python paddle prints a tensor by
 -- handing its numpy view to array2string; these are that call's defaults,
 -- kept here only as the print thresholds -- no numpy dependency.)
@@ -814,7 +814,7 @@ local PLACE_PY = {
 
 local function fmt_scalar(dt, v)
   if v == nil then return "?" end                            -- undecodable
-  if dt == 1 then return v ~= 0 and "True" or "False" end     -- BOOL
+  if dt == 1 then return v ~= 0 and "true" or "false" end     -- BOOL
   if dt == 2 or dt == 3 or dt == 4 or dt == 5
      or dt == 6 or dt == 7 or dt == 8 or dt == 9 then
     return tostring(v)
@@ -872,7 +872,7 @@ local function tostring_tensor(t)
   local place = (pname == "CPU")
     and "Place(cpu)"
     or ("Place(" .. (PLACE_PY[pname] or string.lower(pname)) .. ":" .. idx .. ")")
-  local stop = t.stop_gradient and "True" or "False"
+  local stop = t.stop_gradient and "true" or "false"
   local numel = t:numel()
 
   local value

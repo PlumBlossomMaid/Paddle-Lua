@@ -138,9 +138,11 @@ string
 
 **③ 打印大张量会卡住。** `__tostring` 必须截断:超过 1000 个元素按 numpy 规则
 每维只打印首尾各 3 个(`...` 补中间),并显示 shape/dtype/place/stop_gradient。
-格式对齐 Python repr(`np.array2string(separator=', ')`),**仅把 `[]` 换成 `{}`**:
-`Tensor(shape={2, 2}, dtype=float32, place=Place(cpu), stop_gradient=False,\n       {{1., 1.},\n        {1., 1.}})`
-(浮点整数值打印 `1.`、bool 打 `True`/`False`)。**而且要先把数据搬到 host** ——
+布局照 Python repr(`np.array2string(separator=', ')`),**容器 `[]` 换成 `{}`、
+布尔字面量用小写 `true`/`false`**(2026-12-09 用户指示:首字母大写的 `True`/
+`False` 是 Python 的东西,Lua 侧一律小写,值块与 `stop_gradient=` 头同规则):
+`Tensor(shape={2, 2}, dtype=float32, place=Place(cpu), stop_gradient=false,\n       {{1., 1.},\n        {1., 1.}})`
+(浮点整数值打印 `1.`)。**而且要先把数据搬到 host** ——
 GPU 张量直接读指针是错的。
 
 **④ 0 维张量(标量)。** Paddle 有真正的 0 维张量。`x:item()` 返回 Lua number,

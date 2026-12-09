@@ -48,11 +48,17 @@ describe("paddle.to_tensor brace-rank", function()
       and v3:item(4) == 4, "3-D values")
   end)
 
-  it("infers int64 for all-int data and float32 for floats", function()
-    assert(tostring(paddle.to_tensor{1, 1}.dtype) == "int64",
-      "all-int infers int64")
+  it("defaults to the default dtype (float32); ints need an explicit dtype",
+  function()
+    -- Lua has no int/float literal split (1 == 1.0 and both are the same
+    -- number value), so integer-valued tables land on the default dtype too --
+    -- unlike Python, where the literal's TYPE picks int64 vs float32.
+    assert(tostring(paddle.to_tensor{1, 1}.dtype) == "float32",
+      "integer-valued table lands on the default dtype")
     assert(tostring(paddle.to_tensor{1.5}.dtype) == "float32",
-      "float infers float32")
+      "float lands on the default dtype")
+    assert(tostring(paddle.to_tensor{{1, 2}, dtype = paddle.int64}.dtype)
+      == "int64", "explicit dtype=int64 still works")
   end)
 
   it("treats an option as the ARGUMENT wrapper (data = first element)", function()

@@ -310,6 +310,29 @@ local function scan_module(lua_path)
     else di = oe + 1 end
   end
 
+  -- 3a2) wrapper 形态:<owner>.<name> 是普通函数,函数体 `return <var>(...)`,
+  --    且 `local <var> = rule { ... }`(例:top_ops.to_tensor 要先用纯数组
+  --    旁路绕开 argrule 的 table-call 解析,规则放在 local 里)。3a 只认
+  --    `X.y = rule ...`,这一形态此前整页不会被生成(旧文件停留在历史版本)。
+  for vname, entries in pairs(vars) do
+    local si = 1
+    while true do
+      local fs, fe = src:find("function%s+([%w_]+)%.([%w_]+)%s*%(", si)
+      if not fs then break end
+      local owner, mname = src:sub(fs, fe)
+        :match("^function%s+([%w_]+)%.([%w_]+)%s*%(")
+      if owner == "M" and mname then
+        local next_f = src:find("\nfunction%s+", fe) or #src
+        local next_lf = src:find("\nlocal%s+function%s+", fe) or #src
+        local body = src:sub(fe, math.min(next_f, next_lf))
+        if body:find("return%s+" .. vname .. "%s*%(") then
+          push("M", mname, entries)
+        end
+      end
+      si = fe + 1
+    end
+  end
+
   -- 3b) generator 调用展开:
   --   kind M/class: <gen>("name"[, ...]) / local X = <gen>("X", ...)
   --   kind returnrule: M.<name> = <gen>("name", ...)(规则来自 return rule{...})

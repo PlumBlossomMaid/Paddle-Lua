@@ -51,7 +51,7 @@
 | `x + y`、`x - y`、`x * y`、`x / y`、`-x` | 逐元素算术;**一侧是 `number` 时按另一侧的 shape/dtype 广播**(`x + 5`、`5 - x`,与 Python 的 `t + 5` 一致) |
 | `x == y` | **未绑定** `__eq`(Lua 要求布尔;逐元素比较用 `paddle.equal{x, y}`) |
 | `x:shape()` | 返回 **`paddle.Size`**(与 Python `Tensor.shape` 同型):物理数组 + 元表,`#s` / `s[i]`(1-based,负索引从尾) / `table.concat` / 作为 shape 实参传算子全部照旧;`tostring` 为 `paddle.Size({2, 3})`;两个 Size 之间 `==` 逐维比较 |
-| `tostring(x)` | Python 同款 repr,**`[]` 换成 `{}`**:`Tensor(shape={2, 3}, dtype=float32, place=Place(cpu), stop_gradient=..., {{1., 1., 1.}, ...})`;超过 1000 个元素按 numpy 规则截断(每维首尾 3 个 + `...`) |
+| `tostring(x)` | Paddle 同款 repr:**`[]` 换成 `{}`、布尔值小写 `true`/`false`**:`Tensor(shape={2, 3}, dtype=float32, place=Place(cpu), stop_gradient=true, {{1., 1., 1.}, ...})`;超过 1000 个元素按 numpy 规则截断(每维首尾 3 个 + `...`) |
 
 > 索引赋值(`x[i] = v`)尚未绑定(`__newindex` 随后续批次)。
 
@@ -90,9 +90,9 @@ w:clear_gradient{ set_to_zero = false }  -- 释放 grad 缓冲
 local a = paddle.to_tensor{ { 1.5, 2.5 }, { 3.5, 4.5 } }
 print(a:tolist()[2][1])      -- 3.5
 
--- print 输出 Python 同款 repr([] 换成 {})
+-- print 输出 Paddle 同款 repr([]→{},布尔小写 true/false)
 print(x)
--- Tensor(shape={2, 3}, dtype=float32, place=Place(cpu), stop_gradient=True,
+-- Tensor(shape={2, 3}, dtype=float32, place=Place(cpu), stop_gradient=true,
 --        {{1., 1., 1.},
 --         {1., 1., 1.}})
 ```
