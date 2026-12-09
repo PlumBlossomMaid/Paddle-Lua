@@ -184,6 +184,9 @@ local function humanize_type(t)
   if list then return "list<" .. list .. ">" end
   if t:match("^argrule%.List") then return "list" end
   if t:match("[Ff]unction") then return "function" end
+  -- dtype.check is a predicate slot (argrule sec.2.3); users pass a dtype
+  -- object or a name string, so the public type label is simply "dtype".
+  if t:match("dtype%.check") then return "dtype" end
   return (t:gsub("argrule%.", ""))
 end
 

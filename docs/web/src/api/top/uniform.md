@@ -9,7 +9,7 @@
 | 参数 | 类型 | 必填 | 默认 | 说明 |
 |---|---|---|---|---|
 | `shape` | `list<number>` | ✓ | `` | output shape |
-| `dtype` | `string` |  | `` | dtype name |
+| `dtype` | `dtype` |  | `` | dtype (object or name) |
 | `min` | `number` |  | `0.0` | lower bound (inclusive) |
 | `max` | `number` |  | `1.0` | upper bound (exclusive) |
 | `seed` | `number` |  | `0` | random seed |

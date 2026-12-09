@@ -44,7 +44,7 @@
 |---|---|---|
 | `x.shape` | `framework.py:2483`;**C 侧 getter** `fluid/pybind/eager_properties.cc:1078` | **属性返回 `paddle.Size`**;`Size` 带 `__call`,所以 `x.shape` / `x.shape()` / `x:shape()` 三种写法等价(2026-12-06) |
 | `x.ndim` | 属性;C getter | `x.ndim`;number(旧方法形式已废) |
-| `x.dtype` | `framework.py:2507`;C getter `eager_properties.cc:1050` | `x.dtype`;**canonical 名字字符串**(`"float32"`,与 `paddle.float32` 同值;Python 的 `paddle.dtype` 对象底层值就是 `PD_DTYPE_*`,需要枚举时用 `paddle.dtype.to_pd_dtype(x.dtype)`)(旧 `x:dtype()` 已废) |
+| `x.dtype` | `framework.py:2507`;C getter `eager_properties.cc:1050` | `x.dtype`;**dtype 对象**(每种 dtype 一个单例;`x.dtype == paddle.float32` 为真、`== "float32"` 为假,与 Python 一致;`tostring(x.dtype)` 给规范名 `"float32"`;需枚举时用 `paddle.dtype.to_pd_dtype(x.dtype)`)(旧 `x:dtype()` 已废) |
 | `x.place` | C getter `eager_properties.cc:1063` | `x.place`;`paddle.Place` 值(ATTRS 属性,与 `x.T` 同形) |
 | `x.stop_gradient` | `framework.py:2339/2372`;C getter | `x.stop_gradient` 值 + **`x:set_stop_gradient(v)`** setter(Lua 无属性赋值钩子,见 §6) |
 | `x.grad` | C getter `eager_properties.cc:276` | `x.grad`;**叶子张量** backward 后有值;非叶子为 nil(与 Python `None` 一致),要看中间张量先 `x:retain_grads()` |
@@ -220,7 +220,8 @@ print(x.shape)           -- paddle.Size({2, 3})
 print(x.shape())         -- 同上(Size 可调用)
 print(x:shape())         -- 同上(方法书写习惯)
 print(x.ndim)            -- 2
-print(x.dtype)           -- "float32"(canonical 名字串;需枚举用 paddle.dtype.to_pd_dtype)
+print(x.dtype)           -- dtype 对象;tostring(x.dtype) == "float32"
+                         -- x.dtype == paddle.float32 为真;需枚举用 paddle.dtype.to_pd_dtype
 x:set_stop_gradient(false)
 
 -- 算子方法(与顶层函数同签名)

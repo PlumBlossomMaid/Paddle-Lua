@@ -11,5 +11,5 @@
 | `start` | `number` | ✓ | `` | start of range |
 | `stop` | `number` | ✓ | `` | end of range |
 | `num` | `number` | ✓ | `` | number of values |
-| `dtype` | `string` |  | `` | dtype name |
+| `dtype` | `dtype` |  | `` | dtype (object or name) |
 

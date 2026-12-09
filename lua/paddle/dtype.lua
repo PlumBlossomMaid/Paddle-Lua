@@ -5,20 +5,37 @@
 -- Design: docs/migration/plan/api/dtype-device.md.
 --  - the API surface is Paddle's OWN dtype names (foundations.md sec.3.2:
 --    Insight7's constants are already Paddle-named), so no renaming layer;
---  - a dtype VALUE is the canonical string "float32" (dtype-device.md
---    sec.2.1: `paddle.cast{x, "float32"}` and `paddle.cast{x,
---    paddle.float32}` are the same thing; api/README.md sec.2.1.1: enum
---    params accept a string OR a typed constant, never a bare number --
---    the constant IS the string here, bare numbers still rejected);
+--  - a dtype VALUE is a dtype OBJECT (paddle.float32, a singleton), NOT a
+--    string -- `t.dtype` in Python is a paddle.dtype instance and
+--    `t.dtype == "float32"` is False there (2026-12-09 measured). Name
+--    strings ("float32") are still accepted as dtype INPUTS everywhere
+--    (M.check); x.dtype == paddle.float32 is the comparison form;
 --  - the bridge to the C extension is paddle_core.PD_DTYPE_* integers
 --    (paddle_c.h:58-79 pd_dtype, 1:1 with phi::DataType), owned by
---    enums_place.cc (csrc/sol/enums_place.cc:39). The string table below
+--    enums_place.cc (csrc/sol/enums_place.cc:39). The table below
 --    is the ONLY place the Lua name -> C enum mapping lives; both the
 --    generated _ops wrappers and the public creation APIs consult it.
 
 local paddle_core = require "paddle_core"
 
 local M = {}
+
+-- ----------------------------------------------------------------------
+-- dtype OBJECTS (Python parity: t.dtype is a paddle.dtype instance)
+-- ----------------------------------------------------------------------
+-- Python (3.5.0.dev20260703 measured): `t.dtype` is a `paddle.dtype`
+-- OBJECT, not a str -- `isinstance(t.dtype, str)` is False,
+-- `t.dtype == "float32"` is False, only `t.dtype == paddle.float32` is
+-- True, and `str(t.dtype)` shows "paddle.float32". The Lua side mirrors
+-- that with one shared metatable + a per-dtype SINGLETON object, so
+-- identity (`x.dtype == y.dtype`, `x.dtype == paddle.float32`) is plain
+-- `==` without an __eq metamethod.
+
+local DT_MT = {}
+DT_MT.__index = DT_MT
+DT_MT.__tostring = function(self) return self.name end
+
+local OBJECTS = {}
 
 -- ----------------------------------------------------------------------
 -- dtype values (api/dtype-device.md sec.1.1 / sec.2.1)
@@ -63,39 +80,58 @@ local ALIAS = {
   raw = "pstring",
 }
 
--- Exported constants: the canonical string IS the value. Paddle.float32
--- must be settable as a top-level paddle table field -- init.lua copies
--- these entries onto the top-level table after requiring this module.
+-- Exported constants: each IS a dtype object (the singleton). Like
+-- Python, `paddle.float32 == "float32"` is FALSE -- use the object in
+-- comparisons. Both objects and name strings are accepted as dtype
+-- INPUTS everywhere (see M.check).
 for name in pairs(CANONICAL) do
-  M[name] = name
+  OBJECTS[name] = setmetatable({ name = name }, DT_MT)
+  M[name] = OBJECTS[name]
 end
--- Aliases POINT TO the primary value (dtype.py:80-98: `float = float32`
+-- Aliases POINT TO the primary object (dtype.py:80-98: `float = float32`
 -- -- the same object in Python), so paddle.float == paddle.float32
--- here too ("float32").
+-- here too.
 for alias, canonical in pairs(ALIAS) do
-  M[alias] = canonical
+  M[alias] = OBJECTS[canonical]
 end
 
--- name (canonical or alias) -> paddle_core.PD_DTYPE_* integer.
+-- type slot for argrule rules (D32: the type slot is a contract) -- a
+-- dtype is either a dtype OBJECT (paddle.float32) or its NAME string
+-- ("float32", paddle.float).
+function M.check(v)
+  if type(v) == "table" then
+    return getmetatable(v) == DT_MT
+  end
+  if type(v) == "string" then
+    return CANONICAL[v] ~= nil or ALIAS[v] ~= nil
+  end
+  return false
+end
+
+-- dtype object OR name (canonical or alias) -> paddle_core.PD_DTYPE_*.
 -- Error on anything else (no bare numbers -- api/README.md sec.2.1.1).
-function M.to_pd_dtype(name)
-  local v = CANONICAL[name]
-  if not v then
+function M.to_pd_dtype(v)
+  if type(v) == "table" and getmetatable(v) == DT_MT then
+    return CANONICAL[v.name]
+  end
+  local name = type(v) == "string" and v or nil
+  local code = name and CANONICAL[name]
+  if not code and name then
     local c = ALIAS[name]
-    if c then v = CANONICAL[c] end
+    if c then code = CANONICAL[c] end
   end
-  if not v then
+  if not code then
     error(("paddle: unknown dtype '%s' (expected a paddle.dtype value "
-      .. "like 'float32', or a string; bare numbers are rejected)")
-      :format(tostring(name)), 2)
+      .. "like paddle.float32, or a name string; bare numbers are rejected)")
+      :format(tostring(v)), 2)
   end
-  return v
+  return code
 end
 
--- paddle_core.PD_DTYPE_* integer -> canonical name (for tensor.dtype
--- and friends). Reverse map built lazily.
+-- paddle_core.PD_DTYPE_* integer -> the dtype OBJECT. Reverse map built
+-- lazily; used by tensor.dtype.
 local pd_to_name = nil
-function M.to_name(pd_dtype)
+function M.from_pd(pd_dtype)
   if pd_to_name == nil then
     pd_to_name = {}
     for name, id in pairs(CANONICAL) do
@@ -106,7 +142,20 @@ function M.to_name(pd_dtype)
   if not n then
     error(("paddle: unknown pd_dtype %s"):format(tostring(pd_dtype)), 2)
   end
-  return n
+  return OBJECTS[n]
+end
+
+-- dtype object -> canonical name (string). Also accepts the enum, kept
+-- for the internal callers that already have a PD_DTYPE_* value.
+function M.to_name(v)
+  if type(v) == "table" and getmetatable(v) == DT_MT then
+    return v.name
+  end
+  if type(v) == "string" then
+    local c = ALIAS[v] or v
+    if CANONICAL[c] ~= nil then return c end
+  end
+  return M.from_pd(v).name
 end
 
 -- ----------------------------------------------------------------------
@@ -206,16 +255,17 @@ end
 -- its own copy in the vm (documented in dtype-device.md sec.6.4).
 local default_dtype = "float32"
 
+-- Python returns the dtype object here too (framework.py:127).
 function M.get_default_dtype()
-  return default_dtype
+  return OBJECTS[default_dtype]
 end
 
 function M.set_default_dtype(dtype)
-  local name = tostring(dtype)
-  if not CANONICAL[name] and not ALIAS[name] then
-    error(("paddle.set_default_dtype: unknown dtype '%s'"):format(name), 2)
+  if not M.check(dtype) then
+    error(("paddle.set_default_dtype: unknown dtype '%s'"):format(
+      tostring(dtype)), 2)
   end
-  default_dtype = name
+  default_dtype = M.to_name(dtype)
 end
 
 return M

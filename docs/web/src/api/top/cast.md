@@ -9,7 +9,7 @@
 | 参数 | 类型 | 必填 | 默认 | 说明 |
 |---|---|---|---|---|
 | `x` | `Tensor` | ✓ | `` | input tensor |
-| `dtype` | `string` | ✓ | `` | target dtype name |
+| `dtype` | `dtype` | ✓ | `` | target dtype (object or name) |
 
 ## 代码示例
 

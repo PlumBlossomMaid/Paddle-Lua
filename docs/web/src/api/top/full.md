@@ -10,7 +10,7 @@
 |---|---|---|---|---|
 | `shape` | `list<number>` | ✓ | `` | output shape |
 | `fill_value` | `number` | ✓ | `` | constant fill value |
-| `dtype` | `string` |  | `` | dtype name, default float32 |
+| `dtype` | `dtype` |  | `` | dtype (object or name), default float32 |
 
 ## 代码示例
 

@@ -11,5 +11,5 @@
 | `row` | `number` | ✓ | `` | matrix rows |
 | `col` | `number` |  | `` | matrix cols; default = row |
 | `offset` | `number` |  | `0` | diagonal offset |
-| `dtype` | `string` |  | `` | index dtype, default int64 |
+| `dtype` | `dtype` |  | `` | index dtype (object or name), default int64 |
 

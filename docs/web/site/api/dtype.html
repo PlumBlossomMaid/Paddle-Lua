@@ -267,17 +267,25 @@
 <div class="wrap">
 <main class="content">
 <div class="crumbs"><a href="../api/index.html">api</a><span class="sep">/</span>数据类型(dtype)</div>
-<h1 id="数据类型dtype">数据类型(dtype)</h1><p>数据类型常量与数值范围查询(全部挂在 <code>paddle</code> 顶层:<code>paddle.float32</code>、
-<code>paddle.finfo</code> 等;<strong>没有 <code>paddle.dtype</code> 子表</strong>)。</p><h2 id="数据类型常量">数据类型常量</h2><p><code>paddle.&lt;dtype&gt;</code> 的值就是<strong>规范名字符串本身</strong>(<code>paddle.float32 == &quot;float32&quot;</code>),
-所以传常量与传字符串等价:</p><pre data-lang="lua"><code>paddle.cast{ x, paddle.float32 }   -- 与 paddle.cast{ x, &quot;float32&quot; } 相同
-</code></pre><table><thead><tr><th>常量</th><th>说明</th></tr></thead><tbody><tr><td><code>paddle.bool</code></td><td>布尔</td></tr><tr><td><code>paddle.uint8</code> / <code>int8</code></td><td>8 位整数</td></tr><tr><td><code>paddle.uint16</code> / <code>int16</code></td><td>16 位整数</td></tr><tr><td><code>paddle.uint32</code> / <code>int32</code></td><td>32 位整数</td></tr><tr><td><code>paddle.uint64</code> / <code>int64</code></td><td>64 位整数</td></tr><tr><td><code>paddle.float16</code> / <code>bfloat16</code></td><td>半精度</td></tr><tr><td><code>paddle.float32</code> / <code>float64</code></td><td>单/双精度</td></tr><tr><td><code>paddle.complex64</code> / <code>complex128</code></td><td>复数</td></tr><tr><td><code>paddle.pstring</code></td><td>字符串(上游 <code>raw</code>)</td></tr><tr><td><code>paddle.float8_e4m3fn</code> / <code>float8_e5m2</code></td><td>8 位浮点(计算支持随 C++ 侧)</td></tr></tbody></table><p><strong>别名</strong>(与上游 <code>dtype.py</code> 一致,指向同一值):<code>short</code>→int16、<code>int</code>→int32、
-<code>long</code>→int64、<code>float</code>→float32、<code>half</code>→float16、<code>double</code>→float64、
-<code>cfloat</code>→complex64、<code>cdouble</code>→complex128、<code>raw</code>→pstring。</p><h2 id="函数">函数</h2><table><thead><tr><th>函数</th><th>说明</th></tr></thead><tbody><tr><td><code>paddle.finfo(dtype)</code></td><td>浮点范围:<code>bits</code> / <code>eps</code> / <code>min</code> / <code>max</code> / <code>tiny</code> / <code>smallest_normal</code> / <code>resolution</code></td></tr><tr><td><code>paddle.iinfo(dtype)</code></td><td>整数范围:<code>bits</code> / <code>min</code> / <code>max</code></td></tr><tr><td><code>paddle.get_default_dtype()</code></td><td>当前默认 dtype(默认 <code>float32</code>)</td></tr><tr><td><code>paddle.set_default_dtype(dtype)</code></td><td>设置默认 dtype</td></tr></tbody></table><h2 id="示例">示例</h2><pre data-lang="lua"><code>local paddle = require &quot;paddle&quot;
+<h1 id="数据类型dtype">数据类型(dtype)</h1><p>数据类型常量与数值范围查询(常量挂在 <code>paddle</code> 顶层:<code>paddle.float32</code>、
+<code>paddle.finfo</code> 等;<code>paddle.dtype</code> 是藏着这几个转换/查询函数的模块表,
+对应 Python 的 <code>paddle.dtype</code> 类)。</p><h2 id="数据类型常量">数据类型常量</h2><p><code>paddle.&lt;dtype&gt;</code> 的值是一个 <strong>dtype 对象</strong>(每种 dtype 一个单例),
+不是裸字符串 —— 与 Python 一致:<code>t.dtype</code> 是 <code>paddle.dtype</code> 的实例,
+<code>t.dtype == &quot;float32&quot;</code> 为 <strong>假</strong>,只有 <code>t.dtype == paddle.float32</code> 为真。
+所以比较一律写成:</p><pre data-lang="lua"><code>if x.dtype == paddle.float32 then ... end        -- 真
+print(tostring(x.dtype))                          -- &quot;float32&quot;
+</code></pre><p><strong>传参</strong>时对象与名字串都收 —— 两者等价:</p><pre data-lang="lua"><code>paddle.cast{ x, paddle.float32 }   -- 与 paddle.cast{ x, &quot;float32&quot; } 相同
+paddle.cast{ x, &quot;float32&quot; }
+</code></pre><table><thead><tr><th>常量</th><th>说明</th></tr></thead><tbody><tr><td><code>paddle.bool</code></td><td>布尔</td></tr><tr><td><code>paddle.uint8</code> / <code>int8</code></td><td>8 位整数</td></tr><tr><td><code>paddle.uint16</code> / <code>int16</code></td><td>16 位整数</td></tr><tr><td><code>paddle.uint32</code> / <code>int32</code></td><td>32 位整数</td></tr><tr><td><code>paddle.uint64</code> / <code>int64</code></td><td>64 位整数</td></tr><tr><td><code>paddle.float16</code> / <code>bfloat16</code></td><td>半精度</td></tr><tr><td><code>paddle.float32</code> / <code>float64</code></td><td>单/双精度</td></tr><tr><td><code>paddle.complex64</code> / <code>complex128</code></td><td>复数</td></tr><tr><td><code>paddle.pstring</code></td><td>字符串(上游 <code>raw</code>)</td></tr><tr><td><code>paddle.float8_e4m3fn</code> / <code>float8_e5m2</code></td><td>8 位浮点(计算支持随 C++ 侧)</td></tr></tbody></table><p><strong>别名</strong>(与上游 <code>dtype.py</code> 一致,<strong>指向同一个 dtype 对象</strong>):<code>short</code>→int16、
+<code>int</code>→int32、<code>long</code>→int64、<code>float</code>→float32、<code>half</code>→float16、
+<code>double</code>→float64、<code>cfloat</code>→complex64、<code>cdouble</code>→complex128、<code>raw</code>→pstring。
+因此 <code>paddle.float == paddle.float32</code> 为真。</p><h2 id="函数">函数</h2><table><thead><tr><th>函数</th><th>说明</th></tr></thead><tbody><tr><td><code>paddle.finfo(dtype)</code></td><td>浮点范围:<code>bits</code> / <code>eps</code> / <code>min</code> / <code>max</code> / <code>tiny</code> / <code>smallest_normal</code> / <code>resolution</code></td></tr><tr><td><code>paddle.iinfo(dtype)</code></td><td>整数范围:<code>bits</code> / <code>min</code> / <code>max</code></td></tr><tr><td><code>paddle.get_default_dtype()</code></td><td>当前默认 dtype(默认 <code>float32</code>,返回 dtype 对象)</td></tr><tr><td><code>paddle.set_default_dtype(dtype)</code></td><td>设置默认 dtype(接受对象或名字串)</td></tr><tr><td><code>paddle.dtype.to_pd_dtype(v)</code></td><td>转 C 侧枚举值(对象、名字串、枚举都收)</td></tr><tr><td><code>paddle.dtype.to_name(v)</code></td><td>取规范名字串</td></tr></tbody></table><h2 id="示例">示例</h2><pre data-lang="lua"><code>local paddle = require &quot;paddle&quot;
 
-print(paddle.float32)              -- float32
+print(paddle.float32)                     -- float32
+print(paddle.float32 == &quot;float32&quot;)        -- false(与 Python 一致)
 print(paddle.finfo(paddle.float32).eps)   -- 1.1920928955078125e-07
 print(paddle.iinfo(&quot;int32&quot;).max)          -- 2147483647
-</code></pre><blockquote><p>📌 参数只接受 <strong>dtype 值</strong>(字符串/常量),<strong>裸数字被拒绝</strong>
+</code></pre><blockquote><p>📌 参数只接受 <strong>dtype 值</strong>(dtype 对象 / 字符串),<strong>裸数字被拒绝</strong>
 (<code>paddle.cast{x, 5}</code> 报错)——防止内部枚举值泄漏到用户侧。</p></blockquote><div class="pager"><a href="../api/device.html">← paddle.device(place)</a><a href="../api/gc.html">→ paddle 显存追踪(GC)</a></div>
 </main>
 <aside class="toc"><div class="toc-title">本页目录</div>

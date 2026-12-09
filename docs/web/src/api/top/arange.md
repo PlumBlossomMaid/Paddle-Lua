@@ -11,5 +11,5 @@
 | `start` | `number` | ✓ | `` | start (used as end when end is omitted) |
 | `end` | `number` |  | `` | end (exclusive); omit for [0, start) |
 | `step` | `number` |  | `1` | step |
-| `dtype` | `string` |  | `` | dtype name; int64 for all-integer bounds |
+| `dtype` | `dtype` |  | `` | dtype (object or name); int64 for all-integer bounds |
 

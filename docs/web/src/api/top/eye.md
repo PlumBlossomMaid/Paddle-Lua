@@ -10,5 +10,5 @@
 |---|---|---|---|---|
 | `num_rows` | `number` | ✓ | `` | rows |
 | `num_columns` | `number` |  | `` | columns; default = num_rows |
-| `dtype` | `string` |  | `` | dtype name, default float32 |
+| `dtype` | `dtype` |  | `` | dtype (object or name), default float32 |
 

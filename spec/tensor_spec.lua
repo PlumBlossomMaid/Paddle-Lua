@@ -210,7 +210,7 @@ describe("paddle.Tensor lua face", function()
   it("keeps the sol2 methods reachable (orig_index lookup wins)", function()
     assert(x.ndim == 2, "ndim")
     assert(x:numel() == 6, "numel")
-    assert(x.dtype == "float32", "dtype")
+    assert(tostring(x.dtype) == "float32", "dtype")
     assert(x:is_contiguous() == true, "is_contiguous (bool, Python-aligned)")
   end)
 
@@ -234,14 +234,14 @@ describe("paddle.Tensor lua face", function()
   it("promotes a number operand to the partner's shape and dtype", function()
     local o2 = core.pd_op_full({2, 2}, 1.0, core.PD_DTYPE_FLOAT32, cpu)
     local s1 = o2 + 5
-    assert(s1:item(1) == 6.0 and s1.dtype == "float32",
+    assert(s1:item(1) == 6.0 and tostring(s1.dtype) == "float32",
       "t + 5 scalar promote")
     local s2 = 5 + o2
     assert(s2:item(4) == 6.0, "5 + t scalar promote")
     local s3 = o2 * 2 - 1
     assert(s3:item(1) == 1.0, "chained scalar arithmetic")
     local i64 = core.pd_op_full({3}, 2, core.PD_DTYPE_INT64, cpu)
-    assert((i64 + 1).dtype == "int64", "int64 + 1 stays int64")
+    assert(tostring((i64 + 1).dtype) == "int64", "int64 + 1 stays int64")
     local oke = pcall(function() return "a" + o2 end)
     assert(not oke, "string operand rejected")
   end)
@@ -297,7 +297,7 @@ describe("Tensor method contracts (argrule self rule)", function()
 
   it("exposes the metadata getters as properties", function()
     assert(x.ndim == 2, "x.ndim")
-    assert(x.dtype == "float32", "x.dtype")
+    assert(tostring(x.dtype) == "float32", "x.dtype")
     assert(type(x.name) == "string", "x.name")
     assert(x.grad == nil, "x.grad nil before backward")
     x:set_stop_gradient{ value = true }
@@ -405,6 +405,16 @@ describe("Tensor clone (== assign, stays in the graph)", function()
     assert(c.stop_gradient == false,
       "cast keeps stop_gradient=false (tensor_patch_methods.py:738)")
     assert(a:to{}.stop_gradient == false, "no-op to() keeps it too")
+  end)
+
+  it("to() accepts a dtype OBJECT as the positional target (Python parity)",
+  function()
+    local a = paddle.full{ { 2, 2 }, 3.0 }
+    local c = a:to(paddle.float64)
+    assert(c.dtype == paddle.float64, "positional dtype object casts")
+    assert(tostring(c.dtype) == "float64", "canonical name via tostring")
+    local d = a:to{ dtype = paddle.float32 }
+    assert(d.dtype == paddle.float32, "named dtype object casts")
   end)
 end)
 

@@ -71,15 +71,23 @@ Lua 侧 `CPUPlace()` 返回 usertype,底层是 `Place` 的 RAII 包装。
 
 ```lua
 local paddle = require "paddle"
-paddle.float32      -- dtype 值(usertype 或字符串?见 §6)
+paddle.float32      -- dtype OBJECT(单例;Python 是 paddle.dtype 实例)
 paddle.int64
 paddle.bool
 ```
 
-**dtype 表示**:Lua 侧 dtype 是 C ABI 层的一个值类型(`01-c-abi.md` 的枚举
-+ 字符串双向映射)。`paddle.cast{x, "float32"}` 与 `paddle.cast{x,
-paddle.float32}` 等价 —— `api/README.md` §2.1.1(枚举参数一律不接受裸数字)
-的下半句:字符串和类型化常量都收,裸数字不收。
+**dtype 表示(2026-12-09 修正)**:dtype 值是一个 **dtype 对象**(共享元表、
+每种 dtype 一个单例),不是裸字符串 —— Python 实测 `t.dtype` 是
+`paddle.dtype` 对象,`isinstance(t.dtype, str)` 为 False、
+`t.dtype == "float32"` 为 **False**,只有 `t.dtype == paddle.float32` 为 True;
+`str(t.dtype)` 显示 `"paddle.float32"`(我们的 `tostring` 给 canonical 名
+`"float32"`,与 tensor repr 的 `dtype=float32` 一致)。比较一律用
+`x.dtype == paddle.float32`(单例 ⇒ 普通 `==`)。
+
+**输入侧**仍同时接受对象与名字串:`paddle.cast{x, "float32"}` 与
+`paddle.cast{x, paddle.float32}` 等价 —— `api/README.md` §2.1.1(枚举参数
+一律不接受裸数字)的下半句:字符串和类型化常量都收,裸数字不收。需要 C 枚举
+时用 `paddle.dtype.to_pd_dtype(x.dtype)`(对象、名字串、枚举都收)。
 
 ### 2.2 place 构造器
 
@@ -155,7 +163,7 @@ local x = paddle.to_tensor{1, 2, 3, dtype = paddle.float64,
 -- 默认 dtype(全局)
 paddle.set_default_dtype(paddle.float64)
 local y = paddle.zeros{2, 3}            -- float64
-print(y:dtype() == paddle.float64)      -- true
+print(y.dtype == paddle.float64)     -- true(对象比较)
 ```
 
 ---

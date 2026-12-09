@@ -9,5 +9,5 @@
 | 参数 | 类型 | 必填 | 默认 | 说明 |
 |---|---|---|---|---|
 | `n` | `number` | ✓ | `` | upper bound (0..n-1) |
-| `dtype` | `string` |  | `` | dtype name, default int64 |
+| `dtype` | `dtype` |  | `` | dtype (object or name), default int64 |
 

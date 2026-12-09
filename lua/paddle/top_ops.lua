@@ -74,8 +74,8 @@ end
 M.zeros = rule {
   { name = "shape", type = argrule.List { argrule.number },
     doc = "output shape (1-based, e.g. {2,3})" },
-  { name = "dtype", type = argrule.string, opt = true, default = nil,
-    doc = "dtype name, default float32" },
+  { name = "dtype", type = dtype.check, opt = true, default = nil,
+    doc = "dtype (object or name), default float32" },
 }(function(shape, d)
   return gen("zeros")(shape, default_dtype(d), device_mod._default_core_place())
 end)
@@ -84,8 +84,8 @@ end)
 M.ones = rule {
   { name = "shape", type = argrule.List { argrule.number },
     doc = "output shape" },
-  { name = "dtype", type = argrule.string, opt = true, default = nil,
-    doc = "dtype name, default float32" },
+  { name = "dtype", type = dtype.check, opt = true, default = nil,
+    doc = "dtype (object or name), default float32" },
 }(function(shape, d)
   return gen("ones")(shape, default_dtype(d), device_mod._default_core_place())
 end)
@@ -97,8 +97,8 @@ M.full = rule {
     doc = "output shape" },
   { name = "fill_value", type = argrule.number,
     doc = "constant fill value" },
-  { name = "dtype", type = argrule.string, opt = true, default = nil,
-    doc = "dtype name, default float32" },
+  { name = "dtype", type = dtype.check, opt = true, default = nil,
+    doc = "dtype (object or name), default float32" },
 }(function(shape, fill, d)
   return gen("full")(shape, fill, default_dtype(d),
                      device_mod._default_core_place())
@@ -163,8 +163,8 @@ M.arange = rule {
     doc = "end (exclusive); omit for [0, start)" },
   { name = "step", type = argrule.number, opt = true, default = 1,
     doc = "step" },
-  { name = "dtype", type = argrule.string, opt = true, default = nil,
-    doc = "dtype name; int64 for all-integer bounds" },
+  { name = "dtype", type = dtype.check, opt = true, default = nil,
+    doc = "dtype (object or name); int64 for all-integer bounds" },
 }(function(start, stop, step, d)
   local s, e = start, stop
   if e == nil then s, e = 0, start end
@@ -183,8 +183,8 @@ M.range = rule {
     doc = "end (inclusive); omit for [0, start]" },
   { name = "step", type = argrule.number, opt = true, default = 1,
     doc = "step" },
-  { name = "dtype", type = argrule.string, opt = true, default = nil,
-    doc = "dtype name; int64 for all-integer bounds" },
+  { name = "dtype", type = dtype.check, opt = true, default = nil,
+    doc = "dtype (object or name); int64 for all-integer bounds" },
 }(function(start, stop, step, d)
   local s, e = start, stop
   if e == nil then s, e = 0, start end
@@ -200,8 +200,8 @@ M.linspace = rule {
   { name = "start", type = argrule.number, doc = "start of range" },
   { name = "stop", type = argrule.number, doc = "end of range" },
   { name = "num", type = argrule.number, doc = "number of values" },
-  { name = "dtype", type = argrule.string, opt = true, default = nil,
-    doc = "dtype name" },
+  { name = "dtype", type = dtype.check, opt = true, default = nil,
+    doc = "dtype (object or name)" },
 }(function(a, b, num, d)
   local cp = cpu_core_place()
   local dtname = default_dtype_name(d)
@@ -221,8 +221,8 @@ M.logspace = rule {
   { name = "num", type = argrule.number, doc = "number of values" },
   { name = "base", type = argrule.number, opt = true, default = 10.0,
     doc = "log base" },
-  { name = "dtype", type = argrule.string, opt = true, default = nil,
-    doc = "dtype name" },
+  { name = "dtype", type = dtype.check, opt = true, default = nil,
+    doc = "dtype (object or name)" },
 }(function(a, b, num, base, d)
   local cp = cpu_core_place()
   local dtname = default_dtype_name(d)
@@ -241,8 +241,8 @@ M.eye = rule {
   { name = "num_rows", type = argrule.number, doc = "rows" },
   { name = "num_columns", type = argrule.number, opt = true, default = nil,
     doc = "columns; default = num_rows" },
-  { name = "dtype", type = argrule.string, opt = true, default = nil,
-    doc = "dtype name, default float32" },
+  { name = "dtype", type = dtype.check, opt = true, default = nil,
+    doc = "dtype (object or name), default float32" },
 }(function(rows, cols, d)
   if cols == nil then cols = rows end
   return gen("eye")(rows, cols, default_dtype(d),
@@ -253,8 +253,8 @@ end)
 M.empty = rule {
   { name = "shape", type = argrule.List { argrule.number },
     doc = "output shape" },
-  { name = "dtype", type = argrule.string, opt = true, default = nil,
-    doc = "dtype name, default float32" },
+  { name = "dtype", type = dtype.check, opt = true, default = nil,
+    doc = "dtype (object or name), default float32" },
 }(function(shape, d)
   return gen("empty")(shape, default_dtype(d),
                       device_mod._default_core_place())
@@ -268,8 +268,8 @@ M.tril_indices = rule {
     doc = "matrix cols; default = rows" },
   { name = "offset", type = argrule.number, opt = true, default = 0,
     doc = "diagonal offset" },
-  { name = "dtype", type = argrule.string, opt = true, default = nil,
-    doc = "index dtype, default int64" },
+  { name = "dtype", type = dtype.check, opt = true, default = nil,
+    doc = "index dtype (object or name), default int64" },
 }(function(rows, cols, offset, d)
   if cols == nil then cols = rows end
   return gen("tril_indices")(rows, cols, offset,
@@ -284,8 +284,8 @@ M.triu_indices = rule {
     doc = "matrix cols; default = row" },
   { name = "offset", type = argrule.number, opt = true, default = 0,
     doc = "diagonal offset" },
-  { name = "dtype", type = argrule.string, opt = true, default = nil,
-    doc = "index dtype, default int64" },
+  { name = "dtype", type = dtype.check, opt = true, default = nil,
+    doc = "index dtype (object or name), default int64" },
 }(function(row, col, offset, d)
   if col == nil then col = row end
   return gen("triu_indices")(row, col, offset,
@@ -304,8 +304,8 @@ M.gaussian = rule {
     doc = "standard deviation" },
   { name = "seed", type = argrule.number, opt = true, default = 0,
     doc = "random seed" },
-  { name = "dtype", type = argrule.string, opt = true, default = nil,
-    doc = "dtype name" },
+  { name = "dtype", type = dtype.check, opt = true, default = nil,
+    doc = "dtype (object or name)" },
 }(function(shape, mean, std, seed, d)
   return gen("gaussian")(shape, mean, std, seed, default_dtype(d),
                          device_mod._default_core_place())
@@ -315,8 +315,8 @@ end)
 M.randn = rule {
   { name = "shape", type = argrule.List { argrule.number },
     doc = "output shape" },
-  { name = "dtype", type = argrule.string, opt = true, default = nil,
-    doc = "dtype name" },
+  { name = "dtype", type = dtype.check, opt = true, default = nil,
+    doc = "dtype (object or name)" },
 }(function(shape, d)
   return gen("gaussian")(shape, 0.0, 1.0, 0, default_dtype(d),
                          device_mod._default_core_place())
@@ -327,8 +327,8 @@ end)
 M.uniform = rule {
   { name = "shape", type = argrule.List { argrule.number },
     doc = "output shape" },
-  { name = "dtype", type = argrule.string, opt = true, default = nil,
-    doc = "dtype name" },
+  { name = "dtype", type = dtype.check, opt = true, default = nil,
+    doc = "dtype (object or name)" },
   { name = "min", type = argrule.number, opt = true, default = 0.0,
     doc = "lower bound (inclusive)" },
   { name = "max", type = argrule.number, opt = true, default = 1.0,
@@ -344,8 +344,8 @@ end)
 M.rand = rule {
   { name = "shape", type = argrule.List { argrule.number },
     doc = "output shape" },
-  { name = "dtype", type = argrule.string, opt = true, default = nil,
-    doc = "dtype name" },
+  { name = "dtype", type = dtype.check, opt = true, default = nil,
+    doc = "dtype (object or name)" },
 }(function(shape, d)
   return gen("uniform")(shape, default_dtype(d), 0.0, 1.0, 0,
                         device_mod._default_core_place())
@@ -359,8 +359,8 @@ M.randint = rule {
   { name = "high", type = argrule.number, doc = "upper bound (exclusive)" },
   { name = "shape", type = argrule.List { argrule.number }, opt = true,
     default = nil, doc = "output shape, default {1}" },
-  { name = "dtype", type = argrule.string, opt = true, default = nil,
-    doc = "dtype name, default int64" },
+  { name = "dtype", type = dtype.check, opt = true, default = nil,
+    doc = "dtype (object or name), default int64" },
 }(function(lo, hi, shape, d)
   if shape == nil then shape = { 1 } end
   return gen("randint")(lo, hi, shape, pd_dtype(d),
@@ -370,8 +370,8 @@ end)
 -- randperm{n, dtype} -- random.py:2231; dtype defaults int64 (the output does not fill it).
 M.randperm = rule {
   { name = "n", type = argrule.number, doc = "upper bound (0..n-1)" },
-  { name = "dtype", type = argrule.string, opt = true, default = nil,
-    doc = "dtype name, default int64" },
+  { name = "dtype", type = dtype.check, opt = true, default = nil,
+    doc = "dtype (object or name), default int64" },
 }(function(n, d)
   return gen("randperm")(n, pd_dtype(d or "int64"),
                          device_mod._default_core_place())
@@ -382,8 +382,8 @@ end)
 M.full_like = rule {
   { name = "x", type = Tensor, doc = "source tensor" },
   { name = "value", type = argrule.number, doc = "fill value" },
-  { name = "dtype", type = argrule.string, opt = true, default = nil,
-    doc = "dtype name; omit to keep x's dtype" },
+  { name = "dtype", type = dtype.check, opt = true, default = nil,
+    doc = "dtype (object or name); omit to keep x's dtype" },
 }(function(x, value, d)
   return gen("full_like")(x, value, pd_dtype(d), tensor_place(x))
 end)
@@ -392,8 +392,8 @@ end)
 local function like(name)
   return rule {
     { name = "x", type = Tensor, doc = "source tensor" },
-    { name = "dtype", type = argrule.string, opt = true, default = nil,
-      doc = "dtype name; omit to keep x's dtype" },
+    { name = "dtype", type = dtype.check, opt = true, default = nil,
+      doc = "dtype (object or name); omit to keep x's dtype" },
   }(function(x, d)
     return gen(name)(x, pd_dtype(d), tensor_place(x))
   end)
@@ -410,7 +410,7 @@ M.empty_like = like("empty_like")
 -- cast{x, dtype} -- manipulation.py:251-259; dtype is a required string/constant.
 M.cast = rule {
   { name = "x", type = Tensor, doc = "input tensor" },
-  { name = "dtype", type = argrule.string, doc = "target dtype name" },
+  { name = "dtype", type = dtype.check, doc = "target dtype (object or name)" },
 }(function(x, d)
   pd_dtype(d)  -- error up front: an unknown dtype fails before the op is called
   return gen("cast")(x, pd_dtype(d))
@@ -436,8 +436,8 @@ M.sum = rule {
   { name = "x", type = Tensor, doc = "input tensor" },
   { name = "axis", type = argrule.any, opt = true, default = nil,
     doc = "1-based axis or axis list; omit for full reduce" },
-  { name = "dtype", type = argrule.string, opt = true, default = nil,
-    doc = "dtype name (optional downcast)" },
+  { name = "dtype", type = dtype.check, opt = true, default = nil,
+    doc = "dtype (object or name) (optional downcast)" },
   { name = "keepdim", type = argrule.boolean, opt = true, default = false,
     doc = "keep reduced dims as size-1" },
 }(function(x, axis, d, keepdim)
@@ -545,8 +545,8 @@ M.argmax = rule {
     doc = "keep reduced dims as size-1" },
   { name = "flatten", type = argrule.boolean, opt = true, default = false,
     doc = "flatten then argmax (single index)" },
-  { name = "dtype", type = argrule.string, opt = true, default = nil,
-    doc = "index dtype (default int64)" },
+  { name = "dtype", type = dtype.check, opt = true, default = nil,
+    doc = "index dtype (object or name, default int64)" },
 }(function(x, axis, keepdims, flatten, d)
   return gen("argmax")(x, axis, keepdims, flatten, pd_dtype(d))
 end)
@@ -761,7 +761,7 @@ end
 local to_tensor_rule = rule {
   { name = "data", type = argrule.any,
     doc = "number / nested table of numbers / Tensor (creation.py:1689)" },
-  { name = "dtype", type = argrule.Optional { argrule.string }, opt = true,
+  { name = "dtype", type = argrule.Optional { dtype.check }, opt = true,
     doc = "float32 / int32 / int64; nil infers from the values" },
   { name = "place", type = argrule.any, opt = true,
     doc = "core place handle; nil = current default device" },

@@ -1,7 +1,9 @@
 -- busted port of tools/smoke/dtype_device_smoke.lua.
 -- paddle.dtype / paddle.device surface (P5, layout.md P5 step 1). Verifies:
---   - dtype constants are Paddle's OWN names, canonical string IS the
---     value, aliases point to the primary (dtype.py:77-126);
+--   - dtype constants are Paddle's OWN names; the VALUE is a dtype OBJECT
+--     (Python: t.dtype is a paddle.dtype instance, and
+--     t.dtype == "float32" is False -- 2026-12-09 measured); aliases
+--     point to the primary object (dtype.py:77-126);
 --   - finfo/iinfo numbers match pybind.cc:487-591 + IEEE-754;
 --   - default dtype global state (framework.py:31/127);
 --   - place is a VALUE with fieldwise equality (dtype-device.md sec.6.2);
@@ -12,19 +14,27 @@ package.cpath = "./build-test/?.dll;" .. package.cpath
 
 local ok, P = pcall(require, "paddle")
 assert(ok, "require paddle: " .. tostring(P))
+local core = require "paddle_core"
 
 describe("paddle.dtype / paddle.device", function()
-  it("exposes Paddle's own dtype names + aliases", function()
-    assert(P.float32 == "float32", "float32")
-    assert(P.float == "float32", "float alias -> float32 (dtype.py:89)")
-    assert(P.int64 == "int64", "int64")
-    assert(P.long == "int64", "long alias")
-    assert(P.bool == "bool", "bool")
-    assert(P.float16 == "float16", "float16")
-    assert(P.half == "float16", "half alias")
-    assert(P.raw == "pstring", "raw alias")
-    -- bare numbers must be rejected (api/README.md sec.2.1.1)
+  it("exposes Paddle's own dtype names + aliases (dtype OBJECTS)", function()
+    -- Python parity: t.dtype is a paddle.dtype OBJECT, isinstance(...,str)
+    -- is False and t.dtype == "float32" is False (2026-12-09 measured).
+    assert(tostring(P.float32) == "float32", "float32 name")
+    assert(P.float == P.float32, "float alias -> same object (dtype.py:89)")
+    assert(P.float32 ~= "float32", "dtype object is not its name string")
+    assert(tostring(P.int64) == "int64", "int64")
+    assert(P.long == P.int64, "long alias")
+    assert(tostring(P.bool) == "bool", "bool")
+    assert(tostring(P.float16) == "float16", "float16")
+    assert(P.half == P.float16, "half alias")
+    assert(P.raw == P.pstring, "raw alias")
+    -- bare numbers must be rejected (api/README.md sec.2.1.1), and an
+    -- unknown name still errors instead of slipping through the predicate.
     assert(not pcall(P.to_pd_dtype, 5), "dtype enum rejects bare numbers")
+    assert(not pcall(P.to_pd_dtype, "float33"), "unknown dtype name rejected")
+    assert(P.to_pd_dtype(P.float32) == core.PD_DTYPE_FLOAT32,
+           "object -> PD_DTYPE enum")
   end)
 
   it("finfo/iinfo numbers match IEEE-754 (pybind.cc:487-591)", function()
@@ -46,11 +56,11 @@ describe("paddle.dtype / paddle.device", function()
   end)
 
   it("keeps a process-global default dtype (framework.py:31/127)", function()
-    assert(P.get_default_dtype() == "float32", "default float32")
+    assert(P.get_default_dtype() == P.float32, "default float32")
     P.set_default_dtype(P.float64)
-    assert(P.get_default_dtype() == "float64", "set_default float64")
+    assert(P.get_default_dtype() == P.float64, "set_default float64")
     P.set_default_dtype("float32")  -- restore (shared process: no insulation)
-    assert(P.get_default_dtype() == "float32", "restored float32")
+    assert(P.get_default_dtype() == P.float32, "restored float32")
   end)
 
   it("place is a value with fieldwise equality (dtype-device.md sec.6.2)", function()

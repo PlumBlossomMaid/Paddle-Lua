@@ -43,8 +43,8 @@ M._version = paddle_core.version()
 paddle_core.init()
 
 -- ---- P5 dtype surface (dtype-device.md sec.1.1/1.3) ------------------
--- dtype constants: paddle.float32 etc (the canonical string IS the
--- value; dtype.lua also carries the alias names on itself, but the
+-- dtype constants: paddle.float32 etc (each is a dtype OBJECT, the
+-- singleton; dtype.lua also carries the alias names on itself, but the
 -- TOP-level table is what users touch -- dtype-device.md sec.2.1).
 for name in pairs(dtype) do
   M[name] = dtype[name]
@@ -53,6 +53,10 @@ M.finfo = dtype.finfo
 M.iinfo = dtype.iinfo
 M.get_default_dtype = dtype.get_default_dtype
 M.set_default_dtype = dtype.set_default_dtype
+-- Python exposes the dtype class itself as paddle.dtype (measured:
+-- type(t.dtype) is paddle.dtype); our module table stands in for it and
+-- carries the helpers (paddle.dtype.to_pd_dtype / to_name / from_pd).
+M.dtype = dtype
 
 -- ---- top-level operator layer (top.md sec.2, 4.4 metrics-lua prerequisite) ---------------
 -- paddle.zeros/cast/sum/... are public APIs -- metrics-lua can only call public APIs

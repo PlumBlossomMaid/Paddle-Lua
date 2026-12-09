@@ -12,5 +12,5 @@
 | `stop` | `number` | ✓ | `` | end exponent |
 | `num` | `number` | ✓ | `` | number of values |
 | `base` | `number` |  | `10.0` | log base |
-| `dtype` | `string` |  | `` | dtype name |
+| `dtype` | `dtype` |  | `` | dtype (object or name) |
 

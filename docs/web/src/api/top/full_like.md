@@ -10,5 +10,5 @@
 |---|---|---|---|---|
 | `x` | `Tensor` | ✓ | `` | source tensor |
 | `value` | `number` | ✓ | `` | fill value |
-| `dtype` | `string` |  | `` | dtype name; omit to keep x's dtype |
+| `dtype` | `dtype` |  | `` | dtype (object or name); omit to keep x's dtype |
 

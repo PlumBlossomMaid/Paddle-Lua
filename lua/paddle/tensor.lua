@@ -113,27 +113,28 @@ end
 local function to_dtype_enum(dt)
   if dt == nil then return nil end
   if type(dt) == "number" then return dt end
-  return dtype_mod.to_pd_dtype(tostring(dt))
+  return dtype_mod.to_pd_dtype(dt)
 end
 
 -- to(device|dtype|other, ...) -- Python's OVERLOADED to()
 -- (tensor_patch_methods.py:599 _to, :759 to): one positional target may be
--- a device string, a Place value, a dtype string or another tensor, and
--- what the later slots mean depends on that target (Python's overloads):
+-- a device string, a Place value, a dtype object/name or another tensor,
+-- and what the later slots mean depends on that target (Python's overloads):
 --   to(device, dtype, blocking, copy) / to(dtype, blocking, copy) /
 --   to(other, blocking, copy)
 -- The rule names follow the dominant (device) branch; the impl shifts the
 -- slots exactly like Python's _to. The named form is the natural Lua
--- spelling: t:to{ dtype = "float64", blocking = false }.
+-- spelling: t:to{ dtype = paddle.float64, blocking = false }.
 METHODS.to = rule {
   { name = "self", type = is_tensor, doc = "the tensor" },
   { name = "device", opt = true,
-    type = argrule.Union { argrule.string, device_mod.is_place, is_tensor },
-    doc = "device string / Place / dtype string / another tensor "
+    type = argrule.Union { argrule.string, device_mod.is_place, is_tensor,
+                           dtype_mod.check },
+    doc = "device string / Place / dtype object or name / another tensor "
        .. "(overloaded)" },
   { name = "dtype", opt = true,
-    type = argrule.Union { argrule.string, BoolLike },
-    doc = "dtype string after a device target, else blocking" },
+    type = argrule.Union { argrule.string, dtype_mod.check, BoolLike },
+    doc = "dtype (object or name) after a device target, else blocking" },
   { name = "blocking", type = BoolLike, opt = true, default = true,
     doc = "copy synchronously" },
   { name = "copy", type = BoolLike, opt = true, default = false,
@@ -141,6 +142,7 @@ METHODS.to = rule {
 }(function(t, target, second, third, fourth)
   local device, dtype, blocking, copy
   if target ~= nil and (is_tensor(target)
+      or dtype_mod.check(target)
       or (type(target) == "string"
           and VALID_DTYPES[string.lower(target)])) then
     -- Python's to(dtype, blocking, copy) / to(other, blocking, copy)
@@ -589,7 +591,7 @@ end
 local function index_tensor(t, idx)
   local ishape = idx:shape()
   local xshape = shape_of(t)
-  local dname = idx.dtype or "?"
+  local dname = tostring(idx.dtype)
   if dname == "bool" then
     if #ishape > #xshape then
       error(("paddle.Tensor: bool mask has %d dims, more than the tensor's "
@@ -863,7 +865,7 @@ end
 local function tostring_tensor(t)
   local shape = t:shape()
   local dims = "{" .. table.concat(shape, ", ") .. "}"
-  local dname = t.dtype or "?"                     -- canonical name string
+  local dname = tostring(t.dtype)                     -- canonical name string
   local dt = dtype_mod.to_pd_dtype(dname)          -- enum, for the decoder
   local kind, idx = t:place_kind_index()
   local pname = paddle_core.place_kind_name(kind)
@@ -1022,13 +1024,13 @@ end)
 -- userdata -- api/tensor.md sec.1.3 pitfall 2).
 mt.__len = function(t) return METHODS.len(t) end
 
--- x.dtype -- the canonical dtype STRING ("float32", ...), the same dtype
--- VALUE the rest of the surface speaks (dtype.lua: a dtype value IS the
--- string, and paddle.float32 == "float32"). Python returns a paddle.dtype
--- enum object whose underlying int is exactly paddle_core.PD_DTYPE_*; our
--- readable spelling of the same thing is the canonical name. Callers that
--- need the enum use paddle.dtype.to_pd_dtype(x.dtype).
-function ATTRS.dtype(t) return dtype_mod.to_name(c_method("dtype")(t)) end
+-- x.dtype -- the dtype OBJECT (paddle.float32), mirroring Python where
+-- t.dtype is a paddle.dtype instance: `x.dtype == paddle.float32` is the
+-- comparison form, `tostring(x.dtype)` is "float32"; `x.dtype ==
+-- "float32"` is FALSE exactly like Python (2026-12-09 measured). The
+-- objects are singletons (dtype.lua), so == is plain identity. Callers
+-- that need the C enum use paddle.dtype.to_pd_dtype(x.dtype).
+function ATTRS.dtype(t) return dtype_mod.from_pd(c_method("dtype")(t)) end
 -- t:is_contiguous() -- a Python METHOD; the C ABI answers 0/1, Python
 -- returns a bool, so hand Lua a bool (reads naturally in conditions).
 METHODS.is_contiguous = rule {

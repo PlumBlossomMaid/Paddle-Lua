@@ -21,7 +21,7 @@
 |---|---|
 | `x:shape()` | 形状,Lua 表(1-based 尺寸) |
 | `x.ndim` | 维数 |
-| `x.dtype` | 数据类型,canonical 名字字符串(`"float32"`,与 `paddle.float32` 同值);需要 C 侧枚举时用 `paddle.dtype.to_pd_dtype(x.dtype)` |
+| `x.dtype` | 数据类型,**dtype 对象**(`x.dtype == paddle.float32`;`tostring(x.dtype)` 给规范名 `"float32"`);需 C 侧枚举时用 `paddle.dtype.to_pd_dtype(x.dtype)` |
 | `x:numel()` | 元素总数 |
 | `x:len()` | Python `len(x)` == 第一维尺寸(0-d 报错);5.1 用此显式方法,5.2+ 也绑了 `#x` |
 | `x.place` | 属性,`Place` 值(`x.place == paddle.CPUPlace()`;与 `x.T` 同为属性) |

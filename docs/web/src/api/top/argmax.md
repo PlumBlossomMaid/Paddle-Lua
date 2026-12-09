@@ -12,7 +12,7 @@
 | `axis` | `any` |  | `` | 1-based axis (omit for flatten->single index) |
 | `keepdims` | `boolean` |  | `false` | keep reduced dims as size-1 |
 | `flatten` | `boolean` |  | `false` | flatten then argmax (single index) |
-| `dtype` | `string` |  | `` | index dtype (default int64) |
+| `dtype` | `dtype` |  | `` | index dtype (object or name, default int64) |
 
 ## 代码示例
 

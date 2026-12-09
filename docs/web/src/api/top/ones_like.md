@@ -9,5 +9,5 @@
 | 参数 | 类型 | 必填 | 默认 | 说明 |
 |---|---|---|---|---|
 | `x` | `Tensor` | ✓ | `` | source tensor |
-| `dtype` | `string` |  | `` | dtype name; omit to keep x's dtype |
+| `dtype` | `dtype` |  | `` | dtype (object or name); omit to keep x's dtype |
 

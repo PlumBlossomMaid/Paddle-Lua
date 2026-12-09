@@ -12,5 +12,5 @@
 | `mean` | `number` |  | `0.0` | mean |
 | `std` | `number` |  | `1.0` | standard deviation |
 | `seed` | `number` |  | `0` | random seed |
-| `dtype` | `string` |  | `` | dtype name |
+| `dtype` | `dtype` |  | `` | dtype (object or name) |
 

@@ -46,12 +46,12 @@ local function item(t)
 end
 local a = paddle.load{ path = TMP .. "_a.tensor" }
 assert(a:numel() == 6 and a.ndim == 2, "a numel/ndim")
-assert(a.dtype == "float32", "a dtype float32")
+assert(tostring(a.dtype) == "float32", "a dtype float32")
 local shp = a:shape()
 assert(shp[1] == 2 and shp[2] == 3, "a shape 2x3")
 assert(math.abs(item(a) - 8.5) < 1e-6, "a value 8.5 (overwrite applied)")
 local b = paddle.load{ path = TMP .. "_b.tensor" }
-assert(b:numel() == 1 and b.dtype == "float64", "b dtype float64")
+assert(b:numel() == 1 and tostring(b.dtype) == "float64", "b dtype float64")
 assert(math.abs(item(b) - 3.25) < 1e-12, "b value exact")
 print("SERIALIZATION_LOAD_PHASE PASS")
 ]]

@@ -11,5 +11,5 @@
 | `low` | `number` |  | `0` | lower bound (inclusive) |
 | `high` | `number` | ✓ | `` | upper bound (exclusive) |
 | `shape` | `list<number>` |  | `` | output shape, default {1} |
-| `dtype` | `string` |  | `` | dtype name, default int64 |
+| `dtype` | `dtype` |  | `` | dtype (object or name), default int64 |
 

@@ -10,7 +10,7 @@
 |---|---|---|---|---|
 | `x` | `Tensor` | ✓ | `` | input tensor |
 | `axis` | `any` |  | `` | 1-based axis or axis list; omit for full reduce |
-| `dtype` | `string` |  | `` | dtype name (optional downcast) |
+| `dtype` | `dtype` |  | `` | dtype (object or name) (optional downcast) |
 | `keepdim` | `boolean` |  | `false` | keep reduced dims as size-1 |
 
 ## 代码示例
